@@ -7,6 +7,7 @@ export type CoachPaymentProduct = {
 type PaymentConfig = {
   products:CoachPaymentProduct[];
   manualEnabled:boolean;bachsEnabled:boolean;manualInstructions:string;
+  manualBank:null|{bankName:string;accountName:string;accountNumber:string;transferNote:string};
 };
 type AdminPayment = {
   id:string;user_id:string;product_id:string;amount_minor_units:number;
@@ -129,12 +130,45 @@ export function mountCoachPaymentControls(
       addPaymentHistory();
       return;
     }
-    if (state.manualEnabled) {
-      const instructions=document.createElement("p");
-      instructions.className="coach-payment-instructions";
-      instructions.textContent=state.manualInstructions ||
-        "Verify the payment details from an administrator before sending money.";
-      productsNode.append(instructions);
+    if (state.manualEnabled && state.manualBank) {
+      const details=document.createElement("section");
+      details.className="coach-bank-details";
+      const title=document.createElement("strong");
+      title.textContent="Bank transfer details";
+      const intro=document.createElement("p");
+      intro.textContent="Transfer the exact price shown for your chosen product to the account below. Keep your bank transaction reference for manual review.";
+      details.append(title,intro);
+      const addField=(label:string,value:string)=>{
+        const row=document.createElement("div");
+        row.className="coach-bank-row";
+        const key=document.createElement("small");key.textContent=label;
+        const text=document.createElement("span");text.textContent=value;
+        row.append(key,text);details.append(row);
+      };
+      addField("Bank",state.manualBank.bankName);
+      addField("Account name",state.manualBank.accountName);
+      addField("Account number",state.manualBank.accountNumber);
+      const copy=document.createElement("button");
+      copy.type="button";
+      copy.className="coach-copy-account";
+      copy.textContent="Copy account number";
+      const number=state.manualBank.accountNumber;
+      copy.addEventListener("click",()=>{
+        void navigator.clipboard.writeText(number)
+          .then(()=>status("Bank account number copied."))
+          .catch(()=>status("Please select the displayed account number and copy it manually."));
+      });
+      details.append(copy);
+      if(state.manualBank.transferNote){
+        const note=document.createElement("p");
+        note.className="coach-payment-instructions";
+        note.textContent=state.manualBank.transferNote;
+        details.append(note);
+      }
+      const warning=document.createElement("small");
+      warning.textContent="Your credits or pass are issued only after Cedar verifies the incoming bank transfer. Do not send payment to any account shared through chat.";
+      details.append(warning);
+      productsNode.append(details);
     }
     for (const product of state.products.slice(0,8)) {
       const card=document.createElement("div");
