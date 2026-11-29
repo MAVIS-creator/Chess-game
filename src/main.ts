@@ -1,4 +1,6 @@
 import "./styles.css";
+import "./cedarTheme.css";
+import { mountCedarHub } from "./hub/CedarHub";
 import { mountCoachClassroom } from "./coach/CoachClassroom";
 import { archiveCedarGame } from "./coach/cedarGames";
 import { mountCedarAdmin } from "./admin/CedarAdmin";
@@ -83,9 +85,9 @@ const renderAuth = () => {
             <strong>Player Access</strong>
           </div>
         </div>
-        <h1>Sign in before the board opens.</h1>
+        <h1>Play sharper. Learn smarter. Enjoy every move.</h1>
         <p class="lede">
-          Use your player name or linked email and password to open the board and start a match.
+          Sign in to play Cedar Chess, track your progress, save your games and explore the optional Coach Arena.
         </p>
         <div class="menu-notes">
           <div class="menu-chip"><span>Login</span><strong>Name or email + password</strong></div>
@@ -397,6 +399,21 @@ const renderCedarAdmin=()=>{
     void loadCedarHome();
   });
 };
+const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help"="overview")=>{
+  activeSessionCleanup?.();activeSessionCleanup=null;
+  if(!activePlayer){renderAuth();return;}
+  if(!(await ensureCedarAccess("site")))return;
+  const player=activePlayer;
+  document.body.classList.remove("game-mode");
+  window.history.replaceState(null,"","/?mode=hub&tab="+tab);
+  activeSessionCleanup=mountCedarHub(app,{
+    userId:player.id,
+    onBack:()=>{activeSessionCleanup=null;void loadCedarHome();},
+    onCoach:()=>{activeSessionCleanup=null;void renderCoach();},
+    onSupport:()=>{activeSessionCleanup=null;renderCedarSupport();},
+    onAccount:()=>{activeSessionCleanup=null;void renderAccountSettings();}
+  },tab);
+};
 const loadCedarHome=async()=>{
   if(!activePlayer){renderAuth();return;}
   if(!(await ensureCedarAccess("site")))return;
@@ -426,7 +443,7 @@ const renderMenu = () => {
   playerName = activePlayer.displayName;
   document.body.classList.remove("game-mode");
   app.innerHTML = `
-    <main class="menu-shell">
+    <main class="menu-shell cedar-public-home">
       <section class="menu-hero">
         <div class="brand-mark" aria-hidden="true">
           <div class="brand-emblem">
@@ -440,10 +457,10 @@ const renderMenu = () => {
             <strong>${escapeHtml(activePlayer.displayName)}</strong>
           </div>
         </div>
-        <h1>A clean wooden chess table, a focused match, and a strong AI opponent.</h1>
+        <h1>Chess is better when every move has purpose.</h1>
         <p class="lede">
-          Start from a simple match menu, choose your name and difficulty, then step straight into
-          the board. The game keeps the screen calm, the moves legal, and the match easy to read.
+          Challenge Cedar's chess engine, improve through real game analysis, and explore
+          optional coaching when you want a deeper lesson. Your board stays at the centre of everything.
         </p>
         <div class="menu-notes">
           <div class="menu-chip"><span>Board</span><strong>Floating 3D wooden set</strong></div>
@@ -499,7 +516,13 @@ const renderMenu = () => {
         </div>
         <button class="start-button" id="start-match" type="button">Start game</button>
         <button class="start-button" id="start-coach" type="button">✦ Enter Coach Arena</button>
-        <button class="account-link-button" id="open-cedar-support" type="button">Contact Cedar support · Payments &amp; appeals</button>
+        <div class="cedar-home-actions" role="navigation" aria-label="Cedar account and tools">
+          <button class="account-link-button" id="open-cedar-hub" type="button">My Dashboard</button>
+          <button class="account-link-button" id="open-cedar-progress" type="button">Progress &amp; Training</button>
+          <button class="account-link-button" id="open-cedar-billing" type="button">Billing &amp; Credits</button>
+          <button class="account-link-button" id="open-cedar-library" type="button">Game Library</button>
+          <button class="account-link-button" id="open-cedar-support" type="button">Help &amp; Support</button>
+        </div>
         <button class="account-link-button" id="open-cedar-admin" type="button" hidden>♜ Cedar Administration</button>
         <button class="account-link-button" id="open-account-settings" type="button">♔ Account settings · Change email or password</button>
       </aside>
@@ -540,6 +563,14 @@ const renderMenu = () => {
     void renderCoach();
   });
   document.querySelector<HTMLButtonElement>("#open-cedar-support")?.addEventListener("click", renderCedarSupport);
+  for(const [id,tab] of [
+    ["open-cedar-hub","overview"],["open-cedar-progress","progress"],
+    ["open-cedar-billing","billing"],["open-cedar-library","library"]
+  ] as const){
+    document.querySelector<HTMLButtonElement>("#"+id)?.addEventListener("click",()=>{
+      void renderCedarHub(tab);
+    });
+  }
   const adminButton = document.querySelector<HTMLButtonElement>("#open-cedar-admin");
   adminButton?.addEventListener("click",renderCedarAdmin);
   void (async()=>{
@@ -1282,6 +1313,11 @@ const initApp = async () => {
   if (activePlayer) {
     const mode=searchParams.get("mode");
     if(mode==="support")renderCedarSupport();
+    else if(mode==="hub"){
+      const tab=searchParams.get("tab")||"overview";
+      const supported=["overview","billing","progress","library","privacy","notifications","rewards","help"];
+      void renderCedarHub((supported.includes(tab)?tab:"overview") as "overview");
+    }
     else if(mode==="admin")renderCedarAdmin();
     else if(["coach","coach-arena"].includes(mode??""))void renderCoach();
     else await loadCedarHome();
