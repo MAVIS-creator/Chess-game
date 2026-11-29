@@ -2,8 +2,8 @@ import { sendJson } from "./_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "./_cedarAdmin.js";
 
 const sections=new Set(["overview","players","player","matches","ai","finance","plans","support",
-  "knowledge","security","audit"]);
-const ownerOnly=new Set(["ai","finance","plans","knowledge","audit"]);
+  "knowledge","security","staff","audit"]);
+const ownerOnly=new Set(["ai","finance","plans","knowledge","staff","audit"]);
 const norm=(s,max=500)=>typeof s==="string"?s.trim().slice(0,max):"";
 const jsonBody=req=>{
   if(typeof req.body==="string") {
@@ -173,6 +173,13 @@ export default async function handler(req,res) {
         return sendJson(res,200,{section,restrictions:restrictions.data||[],
           staff:staff.data||[]});
       }
+      if(section==="staff"){
+        const {data:staff,error}=await db.from("coach_admin_roles")
+          .select("user_id,role,created_at").order("created_at",{ascending:false}).limit(60);
+        if(error)throw Error("Staff accounts unavailable");
+        return sendJson(res,200,{section,staff:staff||[],
+          info:"Staff sign in with standard Cedar credentials. Only pre-authorized accounts can access the admin area. Owner bootstrap must happen through trusted Supabase administration."});
+      }
       if(section==="audit"){
         const [cedar,coach,manual]=await Promise.all([
           records(db,"cedar_admin_audit","id,actor_id,target_user_id,action,reason,created_at",60),
@@ -204,6 +211,17 @@ export default async function handler(req,res) {
       return sendJson(res,data?.ok?200:409,data);
     }
     if(role!=="owner")return sendJson(res,403,{error:"Owner required"});
+    if(action==="staff_grant"||action==="staff_revoke"){
+      if(!UUID.test(target)||!["moderator","support"].includes(body.role)||
+         reason.length<10||reason.length>500)
+        return sendJson(res,400,{error:"Valid existing account, staff role and audit reason required"});
+      const {data,error}=await db.rpc("cedar_manage_staff",{
+        p_actor:player.id,p_target:target,p_action:action==="staff_grant"?"grant":"revoke",
+        p_role:body.role,p_reason:reason
+      });
+      if(error)throw Error("Could not update Cedar staff role");
+      return sendJson(res,data?.ok?200:409,data?.ok?data:{error:data?.reason||"Staff change denied"});
+    }
     if(["gift_credits","grant_plan","revoke_plan"].includes(action)){
       if(!UUID.test(target)||reason.length<10)
         return sendJson(res,400,{error:"Target account and meaningful reason required"});
