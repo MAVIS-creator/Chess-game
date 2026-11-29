@@ -1,5 +1,6 @@
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
+import { getApiAuthHeaders } from "../auth/apiSession";
 import "./coach.css";
 
 const PIECES: Record<string, string> = {
@@ -25,7 +26,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
   let fens = [START_FEN], moves: string[] = [], ply = 0;
   let selected: Square | null = null;
   let best: { from: Square; to: Square; san: string } | null = null;
-  let busy = false, dead = false, flipped = false, version = 0;
+  let busy = false, chatBusy = false, dead = false, flipped = false, version = 0;
+  let mode: "teach" | "analyze" = "teach";
+  let level: "beginner" | "intermediate" | "advanced" = "beginner";
+  let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
   let title = "Exploration board";
   let recognition: Recognition | null = null;
   const messages: Message[] = [{
@@ -47,11 +51,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Your chess learning companion</small></div><span class="coach-available">● Study ready</span></div>',
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
+    '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button></div>',
     '<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" title="Speech input, if supported">🎙</button><button type="submit" id="coach-send">➤</button></form>',
     '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
-    '<p class="coach-preview-note">MVP: rules, PGN, FEN and Stockfish are functional. Natural expressive laughter, full conversational model, cloud memory and enhanced subscriptions are not yet enabled. Engine assistance is for permitted study only.</p>',
+    '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Neural expressive laughter, cloud memory and paid subscriptions are not enabled. Do not use engine help during competitive games.</p>',
     '</aside></section></main>'
   ].join("");
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
@@ -183,18 +188,62 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
       if (!dead) byId<HTMLButtonElement>("coach-analyze").disabled = false;
     }
   };
-  const ask = (question: string) => {
-    const q = question.trim().slice(0, 500);
-    if (!q) return;
-    messages.push({ role: "student", text: q }); renderChat();
-    byId<HTMLInputElement>("coach-question").value = "";
+  const offlineExplanation = (q: string): string => {
     const lower = q.toLowerCase();
-    if (/best|analy|strongest|evaluate|stockfish/.test(lower)) { void analyze(); return; }
-    if (/fork/.test(lower)) { reply("A fork attacks multiple targets with one piece. Knights can fork kings, queens and rooks. Look for checking jumps first."); return; }
-    if (/pin/.test(lower)) { reply("A pin occurs when moving a piece would expose something more valuable behind it. Let's look for pieces lined up on files, ranks or diagonals."); return; }
-    if (/opening|center|develop/.test(lower)) { reply("In the opening, control the center, develop your minor pieces, and keep your king safe. The best plan depends on the position."); return; }
-    if (/castle/.test(lower)) { reply("Castling moves your king two squares toward a rook, then the rook beside it. Your king cannot castle out of, through, or into check."); return; }
-    reply("I can currently help with opening principles, forks, pins, castling, and Stockfish-backed move suggestions. Open-ended AI coaching and expressive neural voice will be enabled after the secure backend and limits are configured.");
+    if (/fork/.test(lower)) return "A fork attacks two or more targets with one piece. Knights are especially good at this. Look for checking jumps first.";
+    if (/pin/.test(lower)) return "A pin occurs when moving a piece exposes something more valuable behind it. Look for pieces aligned on a file, rank, or diagonal.";
+    if (/opening|center|develop/.test(lower)) return "In the opening, control the center, develop your minor pieces, and keep your king safe. Your plan should fit the current position.";
+    if (/castle/.test(lower)) return "Castling protects your king and helps connect the rooks. You cannot castle out of, through, or into check.";
+    if (/stalemate/.test(lower)) return "Stalemate means a player has no legal move but their king is not in check, so the result is a draw.";
+    return "I can offer local chess explanations and Stockfish move suggestions. Open-ended conversations require the optional, authenticated AI service.";
+  };
+  const ask = async (question: string) => {
+    const q = question.trim().slice(0, 500);
+    if (!q || chatBusy || dead) return;
+    const context = messages.slice(-4).map(item => ({ role: item.role, text: item.text.slice(0, 500) }));
+    messages.push({ role: "student", text: q });
+    renderChat();
+    byId<HTMLInputElement>("coach-question").value = "";
+    if (/best move|strongest move|stockfish|analy[sz]e/.test(q.toLowerCase())) {
+      await analyze();
+      return;
+    }
+    const queryFen = gameAt().fen();
+    const queryVersion = version;
+    chatBusy = true;
+    byId<HTMLButtonElement>("coach-send").disabled = true;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), 11_000);
+    try {
+      const headers = await getApiAuthHeaders();
+      if (headers.Authorization) {
+        const response = await fetch("/api/coach", {
+          method: "POST", headers, signal: abort.signal,
+          body: JSON.stringify({
+            question: q,
+            fen: queryFen, mode, level, style,
+            recentMoves: moves.slice(Math.max(0, ply - 8), ply),
+            bestMove: best ? best.from + best.to : null,
+            dialogue: context
+          })
+        });
+        if (dead) return;
+        if (response.ok) {
+          const result = await response.json() as { answer?: string };
+          if (queryVersion === version && typeof result.answer === "string" && result.answer.trim()) {
+            reply(result.answer.trim().slice(0, 1800));
+            return;
+          }
+        }
+      }
+      if (!dead) reply(offlineExplanation(q));
+    } catch {
+      if (!dead) reply(offlineExplanation(q));
+    } finally {
+      window.clearTimeout(timer);
+      chatBusy = false;
+      if (!dead) byId<HTMLButtonElement>("coach-send").disabled = false;
+    }
   };
   byId("coach-first").addEventListener("click", () => goto(0));
   byId("coach-prev").addEventListener("click", () => goto(ply - 1));
@@ -229,12 +278,19 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
     b.addEventListener("click", () => ask(b.dataset.question || ""));
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-mode]"))
     b.addEventListener("click", () => {
+      mode = b.dataset.mode === "analyze" ? "analyze" : "teach";
       for (const button of root.querySelectorAll<HTMLButtonElement>("[data-mode]"))
         button.classList.toggle("active", button === b);
-      reply(b.dataset.mode === "analyze"
-        ? "Analysis mode selected. You can request Stockfish moves and inspect different continuations."
-        : "Teaching mode selected. Let's focus on understanding the ideas behind each move.");
+      reply(mode === "analyze"
+        ? "Analysis mode selected. We can directly discuss Stockfish-backed alternatives."
+        : "Teaching mode selected. I'll guide you with questions and chess concepts.");
     });
+  byId<HTMLSelectElement>("coach-level").addEventListener("change", e => {
+    level = (e.target as HTMLSelectElement).value as typeof level;
+  });
+  byId<HTMLSelectElement>("coach-style").addEventListener("change", e => {
+    style = (e.target as HTMLSelectElement).value as typeof style;
+  });
   byId("coach-mic").addEventListener("click", () => {
     const w = window as Window & { SpeechRecognition?: RecognitionFactory; webkitSpeechRecognition?: RecognitionFactory };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
