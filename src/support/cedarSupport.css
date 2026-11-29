@@ -36,3 +36,32 @@ body.cedar-support-mode{background:linear-gradient(145deg,#111c16,#263a28);color
 #cs-notice{font-size:12px;color:#e6cf9e;padding:10px;min-height:20px}
 @media(max-width:700px){.cs-grid{grid-template-columns:1fr}.cs-sidebar,.cs-thread{padding:13px}#cs-tickets{max-height:180px}.cs-hero{padding:18px 0}.cs-header strong{font-size:12px}}
 @media(max-width:360px){.cs-header button{font-size:10px;padding:9px}}
+
+/* CEDAR PROFESSIONAL LIGHT SUPPORT */
+body.cedar-support-mode{background:linear-gradient(125deg,#eff8f4,#f4f9ff)!important;color:#17475f!important}
+.cedar-support-mode #app{background:transparent!important}
+.cedar-support-mode .cs-header{border-color:#cfdfe8}
+.cedar-support-mode .cs-header strong{color:#135d53}
+.cedar-support-mode .cs-header button,.cedar-support-mode .cs-shell button{background:#eaf5fc;border-color:#bbd6e7;color:#17629a}
+.cedar-support-mode .cs-header button:hover,.cedar-support-mode .cs-shell button:hover{background:#dceffb}
+.cedar-support-mode .cs-shell form>button{background:#138158;color:#fff;border-color:#138158}
+.cedar-support-mode .cs-hero small{color:#158263}
+.cedar-support-mode .cs-hero h1{color:#174d65;font-family:Inter,system-ui,sans-serif;font-weight:850;letter-spacing:-.04em}
+.cedar-support-mode .cs-hero p{color:#557888}
+.cedar-support-mode .cs-sidebar,.cedar-support-mode .cs-thread{background:#fff;border-color:#d3e3ea;box-shadow:0 9px 29px #17456a12}
+.cedar-support-mode .cs-side-title h2,.cedar-support-mode #cs-thread-header h2{color:#1a4c67}
+.cedar-support-mode #cs-thread-header{border-color:#dbe9f0}
+.cedar-support-mode #cs-thread-header p{color:#658191}
+.cedar-support-mode .cs-ticket{background:#f3f8fb;border-color:#d0e1e9;color:#194e65}
+.cedar-support-mode .cs-ticket small{color:#658393}
+.cedar-support-mode .cs-muted{color:#647a87}
+.cedar-support-mode #cs-new{border-color:#dce9ef}
+.cedar-support-mode #cs-new summary{color:#137d57}
+.cedar-support-mode .cs-shell label{color:#315d71}
+.cedar-support-mode .cs-shell input,.cedar-support-mode .cs-shell textarea{background:#fff;color:#1a465b;border-color:#bdd5e1}
+.cedar-support-mode .cs-bubble{background:#f1f7fb;color:#174b62;border-color:#d6e5ed}
+.cedar-support-mode .cs-bubble.staff{background:#e4f6ed;border-color:#bce1cd}
+.cedar-support-mode .cs-bubble small{color:#167f5c}
+.cedar-support-mode .cs-bubble p{color:#1b455b}
+.cedar-support-mode #cs-notice{color:#136e9a}
+.cedar-support-mode .cs-shell button:focus-visible,.cedar-support-mode .cs-shell textarea:focus-visible{outline:2px solid #117ac7;outline-offset:2px}
