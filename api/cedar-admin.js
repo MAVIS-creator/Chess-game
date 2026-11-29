@@ -126,14 +126,19 @@ export default async function handler(req,res) {
           requests,usage:days.data||[],controlsEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
       }
       if(section==="finance"){
-        const [payments,ledger,wallets,products]=await Promise.all([
+        const [payments,ledger,wallets,products,bank]=await Promise.all([
           records(db,"coach_payments","id,user_id,provider,product_id,amount_minor_units,currency,purpose,status,receipt_reference,created_at,processed_at",60),
           records(db,"coach_credit_ledger","user_id,delta,event_type,reference_id,created_at",50),
           db.from("coach_wallets").select("user_id,available_credits,reserved_credits").limit(30),
-          db.from("coach_payment_products").select("*").limit(30)
+          db.from("coach_payment_products").select("*").limit(30),
+          db.from("cedar_manual_payment_settings")
+            .select("bank_name,account_name,account_number,transfer_note,enabled,updated_at")
+            .eq("singleton",1).maybeSingle()
         ]);
         return sendJson(res,200,{section,payments,ledger,wallets:wallets.data||[],
-          products:products.data||[]});
+          products:products.data||[],bank:bank.data||null,
+          bankWritesEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1",
+          manualDeploymentEnabled:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"});
       }
       if(section==="plans"){
         const [plans,models,products,budget]=await Promise.all([
@@ -215,7 +220,7 @@ export default async function handler(req,res) {
       if(error)throw Error("Gift/revocation failed");
       return sendJson(res,data?.ok?200:409,data);
     }
-    if(["set_model","set_plan","set_budget","set_product","publish_knowledge"].includes(action)){
+    if(["set_model","set_plan","set_budget","set_product","set_bank","publish_knowledge"].includes(action)){
       if(process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED!=="1")
         return sendJson(res,403,{error:"Configuration writes must be explicitly enabled"});
       if(reason.length<10)return sendJson(res,400,{error:"Reason required"});
@@ -247,6 +252,28 @@ export default async function handler(req,res) {
         if(error||!data)return sendJson(res,409,{error:"Plan not found"});
         await cedarAudit(db,player.id,null,"plan_limits",reason,{planId,...patch});
         return sendJson(res,200,{ok:true,plan:data});
+      }
+      if(action==="set_bank"){
+        const bankName=norm(body.bankName,100);
+        const accountName=norm(body.accountName,120);
+        const accountNumber=norm(body.accountNumber,18);
+        const transferNote=norm(body.transferNote,500);
+        if(bankName.length<2||accountName.length<2||!/^[0-9]{10}$/.test(accountNumber)||
+          typeof body.enabled!=="boolean"){
+          return sendJson(res,400,{
+            error:"Enter the receiving bank, account holder name, and complete 10-digit account number."
+          });
+        }
+        const {data,error}=await db.rpc("cedar_set_manual_bank_details",{
+          p_actor:player.id,p_bank_name:bankName,p_account_name:accountName,
+          p_account_number:accountNumber,p_transfer_note:transferNote,
+          p_enabled:body.enabled,p_reason:reason
+        });
+        if(error)throw Error("Could not save bank details");
+        if(!data?.ok)return sendJson(res,409,{error:data?.reason||"Bank update refused"});
+        return sendJson(res,200,{
+          ok:true,enabled:data.enabled,accountLast4:data.account_last4
+        });
       }
       if(action==="set_product"){
         const id=norm(body.productId,80),name=norm(body.name,120);
