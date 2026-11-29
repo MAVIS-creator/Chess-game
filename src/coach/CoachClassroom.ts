@@ -5,6 +5,7 @@ import { renderFlatPiece } from "../render/flatPieceArtwork";
 import type { PieceRole } from "../game/types";
 import { CoachHistoryStore } from "./coachHistory";
 import { CoachLiveVoice } from "./coachLiveVoice";
+import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
 import "./coach.css";
 
 const PIECE_ROLES: Record<string, PieceRole> = {
@@ -53,10 +54,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button></div>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<div class="coach-moves" id="coach-moves"></div>',
-    '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
+    '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
     '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
-    '<div class="coach-import-tabs" role="group" aria-label="Choose import source"><button type="button" data-import-tab="pgn" class="active">PGN / FEN</button><button type="button" data-import-tab="chesscom">Chess.com</button><button type="button" data-import-tab="lichess">Lichess</button></div>',
+    '<div class="coach-import-tabs" role="group" aria-label="Choose import source"><button type="button" data-import-tab="cedar">My Cedar Games</button><button type="button" data-import-tab="pgn" class="active">PGN / FEN</button><button type="button" data-import-tab="chesscom">Chess.com</button><button type="button" data-import-tab="lichess">Lichess</button></div>',
     '<section id="coach-pgn-tools" class="coach-import-pane"><label>Upload PGN file<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Or paste chess notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN position<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button type="button" id="coach-import-fen">Load FEN</button></section>',
+    '<section id="coach-cedar-tools" class="coach-import-pane" hidden><p>Completed games against Cedar AI are saved automatically. Select one to review with Cedar Coach.</p><div id="coach-cedar-list" class="coach-online-list"></div></section>',
     '<section id="coach-online-tools" class="coach-import-pane" hidden><p class="coach-service-explain" id="coach-provider-note">Import recently completed public games by username. No password required.</p><form id="coach-online-form" class="coach-online-form"><label>Player username<input id="coach-online-username" maxlength="30" autocomplete="off" placeholder="Chess username" /></label><button type="submit" id="coach-online-fetch">Find games</button></form><div id="coach-online-list" class="coach-online-list"></div></section>',
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
@@ -78,6 +80,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
 
   let liveVoice: CoachLiveVoice | null = null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
+  let recentCedarGames: CedarArchivedGame[] = [];
   const persistSaved = () => {
     if (!savedChatId) return;
     historyStore.save({
@@ -389,10 +392,40 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
   byId("coach-new-chat").addEventListener("click", resetConversation);
 
-  const showImportTab = (tab: "pgn" | "chesscom" | "lichess") => {
+  const renderCedarGames = () => {
+    const list = byId("coach-cedar-list");
+    list.replaceChildren();
+    if (!recentCedarGames.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No completed Cedar matches archived yet. Finish a game in Play, then return here.";
+      list.append(empty); return;
+    }
+    for (const game of recentCedarGames) {
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.className = "coach-online-game";
+      choose.textContent = (game.human_result === "win" ? "Won" : game.human_result === "loss" ? "Lost" : "Draw")
+        + " vs Cedar AI · " + game.difficulty + " · " + game.move_count + " plies · "
+        + new Date(game.created_at).toLocaleDateString();
+      choose.addEventListener("click", () => {
+        loadPgn(game.pgn);
+        byId<HTMLDetailsElement>("coach-import-panel").open = false;
+      });
+      list.append(choose);
+    }
+  };
+  const refreshCedarGames = async () => {
+    try {
+      recentCedarGames = await listCedarGames(playerId, 12);
+      if (!dead && !byId("coach-cedar-tools").hidden) renderCedarGames();
+    } catch { if (!dead) notify("Could not sync Cedar match archive. PGN upload remains available."); }
+  };
+  void refreshCedarGames();
+  const showImportTab = (tab: "pgn" | "chesscom" | "lichess" | "cedar") => {
     selectedPlatform = tab === "lichess" ? "lichess" : "chesscom";
     byId("coach-pgn-tools").hidden = tab !== "pgn";
-    byId("coach-online-tools").hidden = tab === "pgn";
+    byId("coach-online-tools").hidden = tab === "pgn" || tab === "cedar";
+    byId("coach-cedar-tools").hidden = tab !== "cedar";
     for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
       btn.classList.toggle("active", btn.dataset.importTab === tab);
       btn.setAttribute("aria-pressed", String(btn.dataset.importTab === tab));
@@ -404,16 +437,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       tab === "chesscom" ? "Chess.com username" : "Lichess username";
     byId<HTMLDetailsElement>("coach-import-panel").open = true;
     byId("coach-online-list").replaceChildren();
+    if (tab === "cedar") renderCedarGames();
   };
   for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
     btn.addEventListener("click", () => showImportTab(
-      btn.dataset.importTab === "lichess" ? "lichess" : btn.dataset.importTab === "chesscom" ? "chesscom" : "pgn"
+      btn.dataset.importTab === "cedar" ? "cedar" : btn.dataset.importTab === "lichess" ? "lichess" : btn.dataset.importTab === "chesscom" ? "chesscom" : "pgn"
     ));
   }
   for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-open-import]")) {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.openImport;
-      showImportTab(tab === "chesscom" ? "chesscom" : tab === "lichess" ? "lichess" : "pgn");
+      showImportTab(tab === "cedar" ? "cedar" : tab === "chesscom" ? "chesscom" : tab === "lichess" ? "lichess" : "pgn");
       byId("coach-import-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   }
