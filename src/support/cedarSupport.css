@@ -1,0 +1,38 @@
+body.cedar-support-mode{background:linear-gradient(145deg,#111c16,#263a28);color:#efe8d8;overflow:auto}
+.cs-shell{width:min(1150px,100%);margin:auto;padding:clamp(12px,3vw,35px);min-height:100dvh;font-family:Inter,system-ui,sans-serif}
+.cs-shell *{box-sizing:border-box}
+.cs-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:15px;border-bottom:1px solid #516f52}
+.cs-header strong{letter-spacing:.1em;color:#f3ddaa}
+.cs-header button,.cs-shell button{cursor:pointer;font:650 12px Inter,system-ui,sans-serif;border:1px solid #688268;border-radius:9px;background:#294631;color:#f4ebd8;padding:9px 12px;min-height:41px}
+.cs-header button:hover,.cs-shell button:hover{background:#3c5a40}
+.cs-shell button:focus-visible,.cs-shell input:focus-visible,.cs-shell textarea:focus-visible{outline:2px solid #e2c38c;outline-offset:2px}
+.cs-hero{padding:25px 0}
+.cs-hero small{color:#d9bf87;font-size:10px;letter-spacing:.18em}
+.cs-hero h1{font-family:Georgia,serif;font-size:clamp(27px,4vw,43px);margin:9px 0}
+.cs-hero p{font-size:13px;line-height:1.6;color:#bbcdba;max-width:680px}
+.cs-grid{display:grid;grid-template-columns:minmax(235px,350px) minmax(0,1fr);align-items:stretch;gap:14px;min-height:390px}
+.cs-sidebar,.cs-thread{border:1px solid #4b694f;background:#172b1e;border-radius:14px;min-width:0;padding:16px}
+.cs-side-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cs-side-title h2,#cs-thread-header h2{font-size:16px;color:#f3e8d2}
+#cs-tickets{display:grid;gap:8px;margin-bottom:15px;max-height:370px;overflow-y:auto}
+.cs-ticket{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left}
+.cs-ticket strong{font-size:12px}
+.cs-ticket small{font-size:10px;color:#bbcdbb}
+.cs-muted{font-size:12px;color:#bfcebb}
+#cs-new{border-top:1px solid #4a6650;padding-top:15px}
+#cs-new summary{cursor:pointer;color:#e6c98e;font-weight:750;font-size:13px}
+.cs-shell form{display:grid;gap:12px;margin-top:13px}
+.cs-shell label{display:grid;gap:6px;font-size:11px;color:#d8e1d1}
+.cs-shell input,.cs-shell textarea{width:100%;min-width:0;background:#0e2116;color:#f7f0dc;border:1px solid #658568;border-radius:9px;padding:11px;font:13px Inter,system-ui,sans-serif}
+.cs-thread{display:flex;flex-direction:column}
+#cs-thread-header{border-bottom:1px solid #455d48;padding-bottom:10px}
+#cs-thread-header p{font-size:12px;color:#acbcad}
+#cs-messages{min-height:200px;max-height:460px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:15px 0;flex:1}
+.cs-bubble{background:#102217;border:1px solid #4a6450;border-radius:12px;padding:11px;max-width:86%;align-self:flex-start}
+.cs-bubble.staff{background:#324f35;align-self:flex-end}
+.cs-bubble small{color:#e1c689;font-size:10px}
+.cs-bubble p{white-space:pre-wrap;overflow-wrap:anywhere;color:#f0ebdf;font-size:13px;line-height:1.55;margin:6px 0 0}
+#cs-reply[hidden]{display:none}
+#cs-notice{font-size:12px;color:#e6cf9e;padding:10px;min-height:20px}
+@media(max-width:700px){.cs-grid{grid-template-columns:1fr}.cs-sidebar,.cs-thread{padding:13px}#cs-tickets{max-height:180px}.cs-hero{padding:18px 0}.cs-header strong{font-size:12px}}
+@media(max-width:360px){.cs-header button{font-size:10px;padding:9px}}
