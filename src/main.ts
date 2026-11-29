@@ -672,6 +672,7 @@ const startGame = async () => {
     throw new Error("Required game UI nodes were not found.");
   }
 
+  const matchPlayerId = activePlayer.id;
   const playerColor: PieceColor = selectedPlayerColor;
   const chessScene: BoardRenderer =
     isMobileChessDevice() ? new FlatChessBoard(boardStage) : new ChessScene(boardStage);
@@ -841,7 +842,7 @@ const startGame = async () => {
             snapshot.statusText.startsWith("Black wins") ? (playerColor === "black" ? "win" : "loss") :
             "draw";
           void archiveCedarGame({
-            playerId: activePlayer.id,
+            playerId: matchPlayerId,
             playerName,
             gameKey: archiveGameKey,
             pgn: controller.getPgn(),
