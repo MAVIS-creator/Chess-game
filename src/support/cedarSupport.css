@@ -65,3 +65,17 @@ body.cedar-support-mode{background:linear-gradient(125deg,#eff8f4,#f4f9ff)!impor
 .cedar-support-mode .cs-bubble p{color:#1b455b}
 .cedar-support-mode #cs-notice{color:#136e9a}
 .cedar-support-mode .cs-shell button:focus-visible,.cedar-support-mode .cs-shell textarea:focus-visible{outline:2px solid #117ac7;outline-offset:2px}
+
+
+/* Support readability: strong dark text on light conversations and cards. */
+.cedar-support-mode #cs-thread-header p,
+.cedar-support-mode .cs-ticket small,.cedar-support-mode .cs-muted,
+.cedar-support-mode .cs-hero p,.cedar-support-mode .cs-shell label,
+.cedar-support-mode .cs-bubble small,.cedar-support-mode .cs-bubble p{
+  color:#445f70;
+}
+.cedar-support-mode .cs-ticket small,.cedar-support-mode .cs-muted,
+.cedar-support-mode #cs-thread-header p{font-size:12px;line-height:1.55}
+.cedar-support-mode .cs-bubble.staff small{color:#116849}
+.cedar-support-mode .cs-hero small{color:#126e50;font-size:11px}
+.cedar-support-mode .cs-shell button{font-size:12px}
