@@ -97,3 +97,70 @@ body:not(.game-mode):has(.menu-shell) .auth-error{background:#fff1f1;color:#a02b
  .cedar-home-actions{grid-template-columns:1fr}
  body:not(.game-mode):has(.menu-shell) .menu-hero{padding:19px!important}
 }
+
+/* CEDAR PLAY CONTROL SKIN — consistent surface chrome, original chess set unchanged.
+   All selectors are limited to UI/HUD. Board squares and 3D piece materials stay intact. */
+body.game-mode .timer-bar,
+body.game-mode .info-bar,
+body.game-mode .info-note,
+body.game-mode .action-strip,
+body.game-mode .control-drawer,
+body.game-mode .mini-card,
+body.game-mode .turn-badge,
+body.game-mode .status-pills span,
+body.game-mode .match-alert,
+body.game-mode .promotion-panel,
+body.game-mode .meta-toggle-button,
+body.game-mode .zoom-controls,
+body.game-mode .mobile-meta-panel .mini-card,
+body.game-mode .cedar-settings,
+body.game-mode .cedar-history-panel{
+  background:rgba(250,253,255,.95);
+  border-color:rgba(160,194,208,.75);
+  color:#16435a;
+  box-shadow:0 10px 30px rgba(19,57,77,.15);
+}
+body.game-mode .timer-bar.is-active,
+body.game-mode .top-hud.is-thinking .turn-badge{border-color:#18865e;box-shadow:0 0 0 1px #b6e8d0,0 10px 25px #114f6c18}
+body.game-mode .timer-side,
+body.game-mode .mini-card span,
+body.game-mode .turn-badge p,
+body.game-mode .match-alert p,
+body.game-mode .promotion-panel span{color:#577584}
+body.game-mode .timer-bar strong,
+body.game-mode .mini-card strong,
+body.game-mode .turn-badge strong,
+body.game-mode .info-note strong,
+body.game-mode .match-alert strong{color:#154b62}
+body.game-mode .info-pill{
+  color:#1d667d;background:#edf7fa;border-color:#c8dfe9;
+}
+body.game-mode .icon-button,
+body.game-mode .zoom-button{
+  color:#14648b;background:#eaf4fb;border:1px solid #c7ddeb;
+}
+body.game-mode .icon-button:hover,
+body.game-mode .zoom-button:hover{background:#d9eef9}
+body.game-mode .pill-button.secondary,
+body.game-mode .drawer-button,
+body.game-mode .promotion-options button{
+  background:#147f58;color:#fff;border:1px solid #147f58;box-shadow:none;
+}
+body.game-mode .drawer-button.danger{background:#b33b47;color:#fff;border-color:#b33b47}
+body.game-mode .meta-toggle-button{color:#175477;font-weight:750}
+body.game-mode .meta-toggle-button.is-open{background:#e6f5ee;border-color:#a9dbc0}
+body.game-mode .play-hud button:focus-visible,
+body.game-mode .play-hud [role="button"]:focus-visible{
+  outline:3px solid #1683cd;outline-offset:2px;
+}
+body.game-mode .zoom-controls{border-radius:999px}
+body.game-mode .match-alert-check{border-color:#d3958e;background:#fff2f0;color:#9f3e38}
+body.game-mode .match-alert-end{border-color:#b7dacc;background:#f0f9f5}
+@media(max-width:640px){
+ body.game-mode{background:#eaf5ef}
+ body.game-mode .space-stage{
+   background:radial-gradient(circle at 50% 18%,rgba(255,255,255,.78),transparent 30%),
+     linear-gradient(155deg,#e5f3ed 0%,#bad8cb 60%,#90bcae 100%);
+ }
+ body.game-mode .space-stage::before{background:none}
+}
