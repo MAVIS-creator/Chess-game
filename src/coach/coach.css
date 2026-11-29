@@ -379,3 +379,37 @@ body.coach-mode #app{background:linear-gradient(145deg,#f0f8f4,#f6fbff 50%,#fff)
 #coach-video-list a{color:#1b698b;border-color:#c8e1ea}
 body.coach-mode button:focus-visible{outline:2px solid #1279bb;outline-offset:2px}
 @media(max-width:690px){.coach-hero{padding:20px 2px}.coach-hero h1{font-size:clamp(30px,7vw,42px)}.coach-layout{gap:12px}.coach-top{flex-wrap:wrap}.coach-board-side{padding:9px}}
+
+/* CEDAR COACH DRAWER POLISH — ensure hidden/secondary panels match light UI. */
+.coach-preferences label{color:#496f7e}
+.coach-preferences select{background:#fff;color:#1d5268;border-color:#bcd6e3}
+.coach-study-nav button,
+.coach-import-tabs button,
+.coach-session-tools button{
+ background:#edf6fb;color:#1c6387;border:1px solid #ccdfeb;border-radius:9px;
+}
+.coach-study-nav button:hover,
+.coach-import-tabs button:hover,
+.coach-session-tools button:hover{background:#e1f3f8;border-color:#9ccfd9}
+.coach-import-tabs button.active,
+.coach-study-nav button.active,
+.coach-session-tools button.active{background:#138059;color:#fff;border-color:#138059}
+.coach-import-pane p{color:#5d7d89}
+.coach-online-form button{background:#127b56;color:#fff}
+.coach-history-panel{background:#f6fbfe;border-color:#d4e5eb}
+.coach-history-panel p{color:#647e89}
+.coach-saved-item button{background:#fff;color:#1c6387;border-color:#c8deea}
+.coach-saved-item .coach-saved-delete{color:#ab3e4c;border-color:#e3bbc1;background:#fff7f7}
+.coach-live-control{background:#f4fbf6;border-color:#cee5d8}
+.coach-live-control button{background:#137d56;color:#fff}
+.coach-live-control button.is-active{background:#0f6644;color:#fff}
+.coach-live-control span[role="status"]{color:#537a82}
+.coach-payment-instructions,#coach-payments-status{color:#4e7788}
+#coach-admin-toggle{background:#e5f5ed;color:#137d56;border-color:#b9dec9}
+.coach-admin-panel>p{color:#597a8a}
+.coach-admin-payment p{color:#41677c}
+#coach-video-list a:hover{background:#dff2f8}
+.coach-my-payment .coach-payment-state[data-status="pending"]{color:#8e6b25;border-color:#e6d6ad}
+.coach-model-selector select:focus-visible,
+.coach-preferences select:focus-visible,
+.coach-import-tabs button:focus-visible{outline:2px solid #1577c0;outline-offset:2px}
