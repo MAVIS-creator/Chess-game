@@ -230,3 +230,24 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
  .coach-wallet-stats {gap:5px;}
  .coach-wallet-stats>div {padding:8px;}
 }
+
+.coach-products { display:grid;gap:8px;margin:8px 0 12px; }
+.coach-products > p { font-size:.72rem;color:#aebbab;line-height:1.6; }
+.coach-product { background:#102318;border:1px solid #49644b;border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px; }
+.coach-product strong {color:#f4e6ce;flex:1;font-size:.82rem;}
+.coach-product small {color:#d5c392;white-space:nowrap;font-size:.76rem;}
+.coach-product > button {background:#d2b47c;color:#122418;border:none;border-radius:8px;padding:9px 11px;font-size:.73rem;font-weight:700;}
+.coach-product label {display:grid;gap:6px;flex:1 1 100%;color:#d3decd;font-size:.73rem;}
+.coach-product input {background:#0e2017;border:1px solid #5b735a;color:#f3e9d8;border-radius:8px;padding:10px;min-width:0;}
+.coach-payment-instructions {white-space:pre-wrap;line-height:1.55;color:#f1e4c9;font-size:.74rem;}
+#coach-payments-status {font-size:.75rem;color:#c6d4bf;line-height:1.5;}
+#coach-admin-toggle { background:#394935; color:#eedfbd; padding:9px 12px;border:1px solid #768060;border-radius:8px;font-size:.74rem;width:100%; }
+#coach-admin-toggle[hidden],.coach-admin-panel[hidden] {display:none!important;}
+.coach-admin-panel { display:grid;gap:10px;padding:10px 0; }
+.coach-admin-panel > p {font-size:.73rem;color:#d0e0d0;line-height:1.5;}
+.coach-admin-payment {border:1px solid #6a755c;border-radius:10px;padding:12px;display:grid;gap:9px;background:#0c2016;}
+.coach-admin-payment p {font-size:.71rem;line-height:1.5;overflow-wrap:anywhere;}
+.coach-admin-payment textarea {border:1px solid #5a7459;background:#122718;color:#f7e6c9;font:inherit;padding:9px;border-radius:7px;}
+.coach-payment-actions {display:flex;gap:7px;}
+.coach-payment-actions button {flex:1;border-radius:8px;background:#d7b97f;border:0;padding:9px;color:#21311f;font-weight:700;font-size:.73rem;}
+.coach-payment-actions button:disabled {opacity:.55;}
