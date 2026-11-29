@@ -8,7 +8,7 @@ const roleMap: Record<"p"|"n"|"b"|"r"|"q"|"k",PieceRole> = {
   p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"
 };
 /** Real Cedar chess artwork, not Unicode stand-ins or generic stock imagery. */
-function renderBoardPreview(root:HTMLElement) {
+export function renderBoardPreview(root:HTMLElement) {
   const mount=root.querySelector<HTMLElement>("[data-landing-demo]");
   if(!mount)return;
   const game=new Chess();
