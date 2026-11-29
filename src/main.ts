@@ -310,7 +310,7 @@ const renderCoach = () => {
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   if (!activePlayer) { renderAuth(); return; }
-  window.history.replaceState(null, "", "/?mode=coach");
+  window.history.replaceState(null, "", "/?mode=coach-arena");
   activeSessionCleanup = mountCoachClassroom(app, activePlayer.displayName, () => {
     activeSessionCleanup = null;
     window.history.replaceState(null, "", "/");
@@ -400,7 +400,7 @@ const renderMenu = () => {
           <p>Each clock counts down only while that side is to move. No reset after each move and no increment.</p>
         </div>
         <button class="start-button" id="start-match" type="button">Start game</button>
-        <button class="start-button" id="start-coach" type="button">✦ Explore Cedar AI Coach</button>
+        <button class="start-button" id="start-coach" type="button">✦ Enter Coach Arena</button>
         <button class="account-link-button" id="open-account-settings" type="button">♔ Account settings · Change email or password</button>
       </aside>
     </main>
@@ -1141,7 +1141,7 @@ const initApp = async () => {
   }
 
   if (activePlayer) {
-    if (searchParams.get("mode") === "coach") renderCoach();
+    if (["coach", "coach-arena"].includes(searchParams.get("mode") ?? "")) renderCoach();
     else renderMenu();
     return;
   }
