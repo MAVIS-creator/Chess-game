@@ -5,6 +5,7 @@ import { renderFlatPiece } from "../render/flatPieceArtwork";
 import type { PieceRole } from "../game/types";
 import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
 import { CoachCloudHistory } from "./coachCloudHistory";
+import { mountCoachPaymentControls, type CoachPaymentProduct } from "./coachPayments";
 import { CoachLiveVoice } from "./coachLiveVoice";
 import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
 import "./coach.css";
@@ -66,7 +67,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
-    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Browser voice is not metered</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
+    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Browser voice is not metered</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
     '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><button id="coach-save-chat" type="button">Save chat</button><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
@@ -94,8 +95,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       voiceSeconds:number;voiceSecondsLimit:number;resetsAt:string};
     plans:Array<{id:string;name:string;enabled:boolean;priceMinor:number|null;currency:string}>;
     models:Array<{key:string;name:string;minTier:string;creditCost:number;enabled:boolean;unlocked:boolean;usable:boolean}>;
-    paymentsEnabled:boolean;
+    paymentsEnabled:boolean;manualEnabled:boolean;bachsEnabled:boolean;manualInstructions:string;
+    products:CoachPaymentProduct[];
   };
+  let paymentControls:ReturnType<typeof mountCoachPaymentControls>|null=null;
   const updateAccountDisplay = (data: CoachAccountState) => {
     if (dead) return;
     byId("coach-tier-title").textContent = "✦ " + data.tier.charAt(0).toUpperCase() + data.tier.slice(1);
@@ -143,6 +146,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     byId("coach-model-note").textContent=usable.length ?
       "Only models included in your active plan are selectable." :
       "Cloud AI is disabled or your model provider is not configured. Local study still works.";
+    paymentControls?.render({products:data.products,manualEnabled:data.manualEnabled,
+      bachsEnabled:data.bachsEnabled,manualInstructions:data.manualInstructions});
     byId("coach-account-status").textContent=data.paymentsEnabled ?
       "Payment products are available subject to verification; no credits are granted until confirmed." :
       "Daily passes, rewarded ads and credit top-ups are not enabled yet.";
@@ -164,6 +169,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     selectedModelKey=(e.target as HTMLSelectElement).value;
   });
   byId("coach-account-refresh").addEventListener("click",()=>{void refreshAccount();});
+  paymentControls=mountCoachPaymentControls(root,refreshAccount);
   void refreshAccount();
 
   let recentCedarGames: CedarArchivedGame[] = [];
@@ -769,7 +775,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       historyStore.save(finalChat);
       void syncSavedChat(finalChat);
     }
-    dead = true; liveVoice?.stop(); recognition?.stop();
+    dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
   };

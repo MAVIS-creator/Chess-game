@@ -26,7 +26,6 @@ export function mountCoachPaymentControls(
   const statusNode=byId("coach-payments-status");
   const adminNode=byId("coach-admin-panel");
   const adminToggle=byId("coach-admin-toggle") as HTMLButtonElement;
-  let config:PaymentConfig={products:[],manualEnabled:false,bachsEnabled:false,manualInstructions:""};
   let dead=false;
   const status=(message:string)=>{if (!dead) statusNode.textContent=message;};
   async function signedFetch(path:string, options:RequestInit={}) {
@@ -59,7 +58,6 @@ export function mountCoachPaymentControls(
   }
 
   const render=(state:PaymentConfig)=>{
-    config=state;
     productsNode.replaceChildren();
     if (!state.products?.length || !(state.bachsEnabled || state.manualEnabled)) {
       const note=document.createElement("p");
