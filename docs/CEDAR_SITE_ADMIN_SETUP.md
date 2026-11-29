@@ -21,7 +21,14 @@ The database has **no seeded owner account yet**. We do not guess which Cedar ac
    ~~~
 3. Sign in as that account. Confirm \`/api/cedar-admin-access\` responds \`allowed: true\`. An ordinary account must get \`allowed: false\`.
 4. Do not provide a public "become admin" form, use emails in place of UUID role authority, or expose the service-role key to the browser.
-5. Add moderators/support only after owner verification, using the same trusted SQL Editor with their verified Auth UUIDs.
+5. After the first owner is verified, open **Admin > Staff access** to grant an existing Cedar account the `moderator` or `support` role, or revoke an existing role. These actions are separately checked in SQL, audited, and cannot grant another `owner` role. Public registration never authorizes staff.
+
+## Staff login and new public account pages
+- The direct staff login URL is `/?mode=admin`; unauthenticated visitors see **Cedar staff access** and the normal secure Cedar login form. This route does **not** offer public administrator signup.
+- Existing users can register using the normal Cedar signup page, but remain ordinary players until the owner grants them a staff role from the **Staff access** page.
+- The new player dashboard is `/?mode=hub`, with `?tab=billing`, `?tab=progress`, `?tab=library`, `?tab=notifications`, `?tab=rewards`, `?tab=privacy`, and `?tab=help` as supported tabs.
+- Staff sign-in verifies the user session, active site restrictions, and a database-owned staff role; all sensitive actions enforce the same role server-side.
+- White, green and blue design overrides are scoped to Cedar's public, Account Hub, Coach Arena, Admin and Support pages. The Play board remains visually unchanged.
 
 ## Required backend configuration
 The \`api/_coachData.js\` backend requires \`SUPABASE_SERVICE_ROLE_KEY\` or \`SUPABASE_SECRET_KEY\` as a **server-only** secret. Configure \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` for existing Cedar login, or \`SUPABASE_URL\` for server-only URL. Never use a service-role key in any \`VITE_*\` variable.
