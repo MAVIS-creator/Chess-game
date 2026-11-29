@@ -36,6 +36,68 @@ export function mountCoachPaymentControls(
     if (!response.ok) throw Error(payload?.error||"Payment request failed.");
     return payload;
   }
+  const addPaymentHistory=()=>{
+    const holder=document.createElement("section");
+    holder.className="coach-my-payments";
+    const head=document.createElement("div");
+    head.className="coach-my-payments-head";
+    const label=document.createElement("strong");
+    label.textContent="My payment requests";
+    const refresh=document.createElement("button");
+    refresh.type="button";refresh.textContent="Refresh status";
+    refresh.addEventListener("click",()=>{void refreshPayments();});
+    head.append(label,refresh);
+    const list=document.createElement("div");
+    list.className="coach-my-payments-list";
+    holder.append(head,list);
+    const help=document.createElement("a");
+    help.href="/?mode=support";
+    help.textContent="Payment issue? Contact Cedar support";
+    help.className="coach-payment-help";
+    holder.append(help);
+    productsNode.append(holder);
+    void refreshPayments();
+  };
+  const refreshPayments=async()=>{
+    const list=root.querySelector<HTMLElement>(".coach-my-payments-list");
+    if(!list)return;
+    list.replaceChildren();
+    const loading=document.createElement("p");loading.textContent="Checking payments…";
+    list.append(loading);
+    try{
+      const data=await signedFetch("/api/coach-payments") as {
+        payments?:Array<{id:string;product_id:string|null;amount_minor_units:number;currency:string;
+          purpose:string;status:string;provider:string;processed_at:string|null}>
+      };
+      if(dead||!list.isConnected)return;
+      list.replaceChildren();
+      if(!data.payments?.length){
+        const empty=document.createElement("p");empty.textContent="No payments submitted yet.";
+        list.append(empty);return;
+      }
+      for(const payment of data.payments){
+        const row=document.createElement("div");row.className="coach-my-payment";
+        const name=document.createElement("strong");
+        name.textContent=(payment.product_id||payment.purpose)+" · "+payment.currency+
+          " "+(payment.amount_minor_units/100).toFixed(2);
+        const source=document.createElement("small");
+        source.textContent=payment.provider==="manual"?"Manual transfer":"Bachs checkout";
+        const state=document.createElement("span");
+        state.className="coach-payment-state";state.dataset.status=payment.status;
+        state.textContent=payment.status==="approved"&&payment.processed_at?"Approved · credited":
+          payment.status==="verified"&&payment.processed_at?"Verified · credited":
+          payment.status==="rejected"?"Rejected":
+          payment.status==="pending"?"Awaiting admin review":payment.status;
+        row.append(name,source,state);list.append(row);
+      }
+    }catch(error){
+      if(dead||!list.isConnected)return;
+      list.replaceChildren();
+      const note=document.createElement("p");
+      note.textContent=error instanceof Error?error.message:"Could not check payment status.";
+      list.append(note);
+    }
+  };
   async function requestPurchase(product:CoachPaymentProduct, method:"manual"|"bachs", reference:string|null) {
     const payload={productId:product.id,method,receiptReference:reference};
     status("Submitting payment request…");
@@ -50,8 +112,9 @@ export function mountCoachPaymentControls(
         window.location.assign(data.checkoutUrl);
         return;
       }
-      status("Request received. Credits remain unchanged until you verify payment with the administrator.");
+      status("Request received. Credits remain unchanged until an administrator verifies the bank transfer.");
       await onAccountChanged();
+      void refreshPayments();
     } catch(error) {
       status(error instanceof Error ? error.message : "Payment request failed.");
     }
@@ -63,6 +126,7 @@ export function mountCoachPaymentControls(
       const note=document.createElement("p");
       note.textContent="No paid passes or credit packs are on sale yet. Cedar Lite and local analysis remain accessible.";
       productsNode.append(note);
+      addPaymentHistory();
       return;
     }
     if (state.manualEnabled) {
@@ -105,6 +169,7 @@ export function mountCoachPaymentControls(
       }
       productsNode.append(card);
     }
+    addPaymentHistory();
   };
   const listAdmin = async () => {
     const payload=await signedFetch("/api/coach-admin-payments");
