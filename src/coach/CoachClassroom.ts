@@ -100,6 +100,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     plans:Array<{id:string;name:string;enabled:boolean;priceMinor:number|null;currency:string}>;
     models:Array<{key:string;name:string;minTier:string;creditCost:number;enabled:boolean;unlocked:boolean;usable:boolean}>;
     paymentsEnabled:boolean;manualEnabled:boolean;bachsEnabled:boolean;manualInstructions:string;
+    manualBank:null|{bankName:string;accountName:string;accountNumber:string;transferNote:string};
     products:CoachPaymentProduct[];
   };
   let paymentControls:ReturnType<typeof mountCoachPaymentControls>|null=null;
@@ -153,7 +154,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       "Only models included in your active plan are selectable." :
       "Cloud AI is disabled or your model provider is not configured. Local study still works.";
     paymentControls?.render({products:data.products,manualEnabled:data.manualEnabled,
-      bachsEnabled:data.bachsEnabled,manualInstructions:data.manualInstructions});
+      bachsEnabled:data.bachsEnabled,manualInstructions:data.manualInstructions,
+      manualBank:data.manualBank});
     byId("coach-account-status").textContent=data.paymentsEnabled ?
       "Payment products are available subject to verification; no credits are granted until confirmed." :
       "Daily passes, rewarded ads and credit top-ups are not enabled yet.";
