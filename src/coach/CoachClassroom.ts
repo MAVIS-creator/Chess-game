@@ -163,8 +163,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       + (m.role === "coach" ? "✦ Cedar" : escapeHtml(playerName))
       + '</small><p>' + escapeHtml(m.text) + "</p></div>").join("");
     container.scrollTop = container.scrollHeight;
+    persistSaved();
   };
   const say = (text: string) => {
+    if (liveVoice?.active) { liveVoice.speakReply(text); return; }
     if (!byId<HTMLInputElement>("coach-read-aloud").checked || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -181,6 +183,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     ply = Math.max(0, Math.min(moves.length, index));
     selected = null; best = null; version++;
     renderBoard();
+    persistSaved();
   };
   const renderBoard = () => {
     const game = gameAt();
@@ -346,6 +349,121 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (!dead) byId<HTMLButtonElement>("coach-send").disabled = false;
     }
   };
+
+  liveVoice = new CoachLiveVoice(
+    async spokenText => { await ask(spokenText); },
+    (status, active) => {
+      const label = byId("coach-live-label");
+      const statusNode = byId("coach-live-status");
+      label.textContent = active ? "End Live Talk" : "Start Live Talk";
+      statusNode.textContent = status;
+      byId("coach-live-toggle").classList.toggle("is-active", active);
+    }
+  );
+  byId("coach-live-toggle").addEventListener("click", () => {
+    if (liveVoice?.active) liveVoice.stop();
+    else {
+      window.speechSynthesis?.cancel();
+      liveVoice?.start();
+    }
+  });
+  byId("coach-save-chat").addEventListener("click", () => {
+    if (!savedChatId) {
+      savedChatId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+        ? crypto.randomUUID() : "chat-" + Date.now().toString(36);
+    }
+    persistSaved();
+    renderSavedChats();
+    notify("Chat and its board position saved on this device.");
+  });
+  byId("coach-saved-toggle").addEventListener("click", () => {
+    const panel = byId("coach-history-panel");
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) renderSavedChats();
+  });
+  byId("coach-new-chat").addEventListener("click", resetConversation);
+
+  const showImportTab = (tab: "pgn" | "chesscom" | "lichess") => {
+    selectedPlatform = tab === "lichess" ? "lichess" : "chesscom";
+    byId("coach-pgn-tools").hidden = tab !== "pgn";
+    byId("coach-online-tools").hidden = tab === "pgn";
+    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
+      btn.classList.toggle("active", btn.dataset.importTab === tab);
+      btn.setAttribute("aria-pressed", String(btn.dataset.importTab === tab));
+    }
+    byId("coach-provider-note").textContent = tab === "chesscom"
+      ? "Chess.com: import recent completed public games by player username."
+      : "Lichess: import recent completed public games by player username.";
+    byId<HTMLInputElement>("coach-online-username").placeholder =
+      tab === "chesscom" ? "Chess.com username" : "Lichess username";
+    byId<HTMLDetailsElement>("coach-import-panel").open = true;
+    byId("coach-online-list").replaceChildren();
+  };
+  for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
+    btn.addEventListener("click", () => showImportTab(
+      btn.dataset.importTab === "lichess" ? "lichess" : btn.dataset.importTab === "chesscom" ? "chesscom" : "pgn"
+    ));
+  }
+  for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-open-import]")) {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.openImport;
+      showImportTab(tab === "chesscom" ? "chesscom" : tab === "lichess" ? "lichess" : "pgn");
+      byId("coach-import-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+  byId<HTMLFormElement>("coach-online-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = byId<HTMLInputElement>("coach-online-username").value.trim();
+    if (!/^[a-zA-Z0-9_-]{2,30}$/.test(username)) {
+      notify("Enter a valid Chess.com or Lichess username (2–30 characters).");
+      return;
+    }
+    const container = byId("coach-online-list");
+    container.replaceChildren();
+    notify("Checking recent public completed games…");
+    const fetchButton = byId<HTMLButtonElement>("coach-online-fetch");
+    fetchButton.disabled = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    try {
+      const headers = await getApiAuthHeaders();
+      if (!headers.Authorization) {
+        notify("Please sign in to Cedar Chess before importing platform history.");
+        return;
+      }
+      const url = "/api/coach-games?platform=" + selectedPlatform + "&username=" + encodeURIComponent(username);
+      const response = await fetch(url, { headers: { Authorization: headers.Authorization }, signal: controller.signal });
+      const data = await response.json() as {
+        error?: string;
+        games?: Array<{ id: string; white: string; black: string; result: string; date: string; pgn: string }>;
+      };
+      if (!response.ok) throw new Error(data.error || "Game history is unavailable.");
+      if (!Array.isArray(data.games) || data.games.length === 0) {
+        notify("No recent completed public games found. You can still upload a PGN.");
+        return;
+      }
+      const games = data.games.filter(x => x && typeof x.pgn === "string" && x.pgn.length < 40000).slice(0, 8);
+      for (const item of games) {
+        const choose = document.createElement("button");
+        choose.type = "button";
+        choose.className = "coach-online-game";
+        choose.textContent = item.white + " vs " + item.black +
+          " · " + item.result + (item.date ? " · " + item.date : "") + " · Review";
+        choose.addEventListener("click", () => {
+          loadPgn(item.pgn);
+          byId<HTMLDetailsElement>("coach-import-panel").open = false;
+        });
+        container.append(choose);
+      }
+      notify("Found " + games.length + " completed public games. Select one to review.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not load completed games. Try a PGN upload.");
+    } finally {
+      window.clearTimeout(timer);
+      fetchButton.disabled = false;
+    }
+  });
+
   byId("coach-first").addEventListener("click", () => goto(0));
   byId("coach-prev").addEventListener("click", () => goto(ply - 1));
   byId("coach-next").addEventListener("click", () => goto(ply + 1));
@@ -409,7 +527,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
   const dispose = () => {
     if (dead) return;
-    dead = true; recognition?.stop();
+    dead = true; persistSaved(); liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
   };
