@@ -67,6 +67,8 @@ const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 const renderAuth = () => {
+  const staffEntry=new URLSearchParams(window.location.search).get("mode")==="admin";
+  if(staffEntry)authMode="login";
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   document.body.classList.remove("game-mode");
@@ -85,9 +87,9 @@ const renderAuth = () => {
             <strong>Player Access</strong>
           </div>
         </div>
-        <h1>Play sharper. Learn smarter. Enjoy every move.</h1>
+        <h1>${staffEntry ? "Cedar staff access." : "Play sharper. Learn smarter. Enjoy every move."}</h1>
         <p class="lede">
-          Sign in to play Cedar Chess, track your progress, save your games and explore the optional Coach Arena.
+          ${staffEntry ? "Sign in with your existing Cedar account. Only authorized owner, moderator and support roles can open operations." : "Sign in to play Cedar Chess, track your progress, save your games and explore the optional Coach Arena."}
         </p>
         <div class="menu-notes">
           <div class="menu-chip"><span>Login</span><strong>Name or email + password</strong></div>
@@ -103,7 +105,7 @@ const renderAuth = () => {
         </div>
         <div class="auth-switch">
           <button class="auth-switch-button ${authMode === "login" ? "is-active" : ""}" type="button" data-auth-mode="login">Login</button>
-          <button class="auth-switch-button ${authMode === "signup" ? "is-active" : ""}" type="button" data-auth-mode="signup">Sign up</button>
+          ${staffEntry ? "" : `<button class="auth-switch-button ${authMode === "signup" ? "is-active" : ""}" type="button" data-auth-mode="signup">Sign up</button>`}
         </div>
         <label class="select-block">
           <span>${authMode === "login" ? "Player name or email" : "Player name"}</span>
@@ -123,7 +125,8 @@ const renderAuth = () => {
         ${authMode === "login" ? '<button class="account-link-button auth-forgot-link" id="auth-forgot" type="button">Forgot password?</button>' : ""}
         ${authError ? `<p class="auth-error" role="alert">${escapeHtml(authError)}</p>` : ""}
         ${authNotice ? `<p class="account-message is-success" role="status">${escapeHtml(authNotice)}</p>` : ""}
-        <button class="start-button" id="auth-submit" type="button">${authMode === "login" ? "Enter game" : "Create account"}</button>
+        <button class="start-button" id="auth-submit" type="button">${staffEntry ? "Verify staff access" : authMode === "login" ? "Enter Cedar" : "Create account"}</button>
+        ${staffEntry ? '<p class="account-note">Staff accounts are appointed by Cedar operators. Public signup never grants administrative privileges.</p>' : ""}
       </aside>
     </main>
   `;
@@ -177,7 +180,8 @@ const renderAuth = () => {
       authError = "";
       authNotice = "";
       playerName = activePlayer.displayName;
-      await loadCedarHome();
+      if(staffEntry)renderCedarAdmin();
+      else await loadCedarHome();
     } catch (error) {
       authError = error instanceof Error ? error.message : "Authentication failed.";
       renderAuth();
