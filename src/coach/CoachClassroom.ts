@@ -8,6 +8,7 @@ import { CoachCloudHistory } from "./coachCloudHistory";
 import { mountCoachPaymentControls, type CoachPaymentProduct } from "./coachPayments";
 import { CoachLiveVoice } from "./coachLiveVoice";
 import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
+import { saveImportedCoachGame, listImportedCoachGames } from "./importedGames";
 import "./coach.css";
 
 const PIECE_ROLES: Record<string, PieceRole> = {
@@ -39,6 +40,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
   let selectedModelKey = "cedar-lite";
   let title = "Exploration board";
+  let studentColour: "white" | "black" | "unknown" = "unknown";
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
   const cloudHistory = new CoachCloudHistory(playerId);
@@ -64,6 +66,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section id="coach-pgn-tools" class="coach-import-pane"><label>Upload PGN file<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Or paste chess notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN position<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button type="button" id="coach-import-fen">Load FEN</button></section>',
     '<section id="coach-cedar-tools" class="coach-import-pane" hidden><p>Completed games against Cedar AI are saved automatically. Select one to review with Cedar Coach.</p><div id="coach-cedar-list" class="coach-online-list"></div></section>',
     '<section id="coach-online-tools" class="coach-import-pane" hidden><p class="coach-service-explain" id="coach-provider-note">Import recently completed public games by username. No password required.</p><form id="coach-online-form" class="coach-online-form"><label>Player username<input id="coach-online-username" maxlength="30" autocomplete="off" placeholder="Chess username" /></label><button type="submit" id="coach-online-fetch">Find games</button></form><div id="coach-online-list" class="coach-online-list"></div></section>',
+    '<details id="coach-previous-imports" class="coach-previous-imports"><summary>Previously imported games</summary><div id="coach-imported-list" class="coach-online-list"></div></details>',
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
@@ -395,7 +398,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     for (const id of ["coach-first","coach-prev"]) byId<HTMLButtonElement>(id).disabled = ply === 0;
     for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = ply === moves.length;
   };
-  const loadPgn = (pgn: string) => {
+  const loadPgn = (pgn: string, colour: "white" | "black" | "unknown" = "unknown") => {
     if (pgn.length > 200000) { notify("PGN is too large for the preview."); return; }
     try {
       const imported = new Chess();
@@ -411,10 +414,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }
       if (!nextMoves.length) throw Error("No moves");
       moves = nextMoves; fens = nextFens;
+      studentColour = colour;
       title = [headers.White, headers.Black].filter(Boolean).join(" vs ") || "Imported game";
       goto(moves.length);
       notify("Loaded " + moves.length + " plies. " + title);
-      reply("Your game is loaded. Use the move controls to inspect any position. Which player were you, White or Black?");
+      reply(colour === "unknown"
+        ? "Your game is loaded. Which player were you, White or Black?"
+        : "Your game is loaded. You played " + colour + ". Let's review your key decisions.");
     } catch { notify("Could not parse PGN. Check its format and try again."); }
   };
   const analyze = async () => {
@@ -477,6 +483,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           body: JSON.stringify({
             question: q,
             fen: queryFen, mode, level, style,
+            studentColour,
             modelKey: selectedModelKey,
             requestKey: crypto.randomUUID(),
             recentMoves: moves.slice(Math.max(0, ply - 8), ply),
@@ -646,7 +653,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         choose.textContent = item.white + " vs " + item.black +
           " · " + item.result + (item.date ? " · " + item.date : "") + " · Review";
         choose.addEventListener("click", () => {
-          loadPgn(item.pgn);
+          const colour: "white" | "black" | "unknown" =
+            item.white.toLowerCase() === username.toLowerCase() ? "white" :
+            item.black.toLowerCase() === username.toLowerCase() ? "black" : "unknown";
+          loadPgn(item.pgn,colour);
+          void saveImportedCoachGame({
+            userId:playerId,source:selectedPlatform,pgn:item.pgn,username
+          }).then(ok=>{
+            if (!ok && !dead) notify("Game opened, but cloud import saving is unavailable.");
+          });
           byId<HTMLDetailsElement>("coach-import-panel").open = false;
         });
         container.append(choose);
@@ -703,6 +718,38 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       status.textContent = error instanceof Error ? error.message : "Video search unavailable.";
       list.replaceChildren(status);
     } finally { button.disabled = false; }
+  });
+
+  const refreshSavedImports = async () => {
+    const list=byId("coach-imported-list");
+    list.replaceChildren();
+    try {
+      const games=await listImportedCoachGames(playerId);
+      if (dead) return;
+      if (!games.length) {
+        const empty=document.createElement("p");
+        empty.textContent="Nothing imported yet. Select a Chess.com/Lichess game to save it here.";
+        list.append(empty);
+      }
+      for (const game of games) {
+        const choose=document.createElement("button");
+        choose.type="button";choose.className="coach-online-game";
+        choose.textContent=(game.white_player||"White")+" vs "+(game.black_player||"Black")
+          +" · "+game.source+" · Review saved game";
+        choose.addEventListener("click",()=>{
+          loadPgn(game.pgn,game.user_color);
+          byId<HTMLDetailsElement>("coach-import-panel").open=false;
+        });
+        list.append(choose);
+      }
+    } catch {
+      const note=document.createElement("p");
+      note.textContent="Cloud saved imports unavailable. You may still upload PGN files.";
+      list.append(note);
+    }
+  };
+  byId<HTMLDetailsElement>("coach-previous-imports").addEventListener("toggle",e=>{
+    if ((e.target as HTMLDetailsElement).open) void refreshSavedImports();
   });
 
   byId("coach-first").addEventListener("click", () => goto(0));
