@@ -353,12 +353,16 @@ const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privac
   const player=activePlayer;
   document.body.classList.remove("game-mode");
   window.history.replaceState(null,"","/?mode=hub&tab="+tab);
+  const leaveHub=()=>{
+    activeSessionCleanup?.();
+    activeSessionCleanup=null;
+  };
   activeSessionCleanup=mountCedarHub(app,{
     userId:player.id,
-    onBack:()=>{activeSessionCleanup=null;void loadCedarHome();},
-    onCoach:()=>{activeSessionCleanup=null;void renderCoach();},
-    onSupport:()=>{activeSessionCleanup=null;renderCedarSupport();},
-    onAccount:()=>{activeSessionCleanup=null;void renderAccountSettings();}
+    onBack:()=>{leaveHub();void loadCedarHome();},
+    onCoach:()=>{leaveHub();void renderCoach();},
+    onSupport:()=>{leaveHub();renderCedarSupport();},
+    onAccount:()=>{leaveHub();void renderAccountSettings();}
   },tab);
 };
 const loadCedarHome=async()=>{
