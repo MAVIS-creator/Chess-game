@@ -3,7 +3,8 @@ import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
 import { renderFlatPiece } from "../render/flatPieceArtwork";
 import type { PieceRole } from "../game/types";
-import { CoachHistoryStore } from "./coachHistory";
+import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
+import { CoachCloudHistory } from "./coachCloudHistory";
 import { CoachLiveVoice } from "./coachLiveVoice";
 import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
 import "./coach.css";
@@ -38,6 +39,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let title = "Exploration board";
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
+  const cloudHistory = new CoachCloudHistory(playerId);
   let savedChatId: string | null = null;
   const messages: Message[] = [{
     role: "coach",
@@ -64,7 +66,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><button id="coach-save-chat" type="button">Save chat</button><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
-    '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Stored on this device for your Cedar account, not yet cloud synced. You can reopen or delete saved chats.</p><div id="coach-saved-list"></div></section>',
+    '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
@@ -82,28 +84,53 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let liveVoice: CoachLiveVoice | null = null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
   let recentCedarGames: CedarArchivedGame[] = [];
+  let cloudChats: SavedCoachChat[] = [];
+  let syncTimer: number | null = null;
+  let syncInFlight = false;
+  const snapshotChat = (): SavedCoachChat | null => savedChatId ? {
+    id: savedChatId,
+    label: (messages.find(m => m.role === "student")?.text || title || "Chess study").slice(0, 55),
+    updatedAt: Date.now(),
+    messages: messages.slice(-100),
+    initialFen: fens[0],
+    moves: moves.slice(0, 400),
+    ply,
+    gameTitle: title
+  } : null;
+  const syncSavedChat = async (chat: SavedCoachChat, report = false) => {
+    if (!cloudHistory.available || syncInFlight) return;
+    syncInFlight = true;
+    try {
+      await cloudHistory.save(chat);
+      if (report && !dead) byId("coach-cloud-status").textContent = "Synced to your Supabase account";
+    } catch {
+      if (report && !dead) byId("coach-cloud-status").textContent =
+        "Chat saved on this device. Cloud sync failed; retry from Saved chats.";
+    } finally { syncInFlight = false; }
+  };
   const persistSaved = () => {
-    if (!savedChatId) return;
-    historyStore.save({
-      id: savedChatId,
-      label: (messages.find(m => m.role === "student")?.text || title || "Chess study").slice(0, 55),
-      updatedAt: Date.now(),
-      messages: messages.slice(),
-      initialFen: fens[0],
-      moves: moves.slice(),
-      ply,
-      gameTitle: title
-    });
+    const chat = snapshotChat();
+    if (!chat) return;
+    historyStore.save(chat);
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(() => {
+      syncTimer = null;
+      if (!dead) void syncSavedChat(chat);
+    }, 4000);
   };
   const renderSavedChats = () => {
     const list = byId("coach-saved-list");
     list.replaceChildren();
-    const chats = historyStore.list();
+    const all = new Map<string, SavedCoachChat>();
+    for (const chat of [...cloudChats, ...historyStore.list()]) {
+      const old = all.get(chat.id);
+      if (!old || chat.updatedAt > old.updatedAt) all.set(chat.id, chat);
+    }
+    const chats = [...all.values()].sort((x,y) => y.updatedAt-x.updatedAt).slice(0,20);
     if (!chats.length) {
       const empty = document.createElement("p");
-      empty.textContent = "No saved chats on this device yet. Tap Save chat to preserve this session.";
-      list.append(empty);
-      return;
+      empty.textContent = "No saved chats yet. Tap Save chat to preserve this session.";
+      list.append(empty); return;
     }
     for (const chat of chats) {
       const row = document.createElement("div");
@@ -119,20 +146,18 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         try { replay = new Chess(chat.initialFen); } catch { return; }
         const rebuilt = [replay.fen()];
         try {
-          for (const san of chat.moves) {
-            replay.move(san);
-            rebuilt.push(replay.fen());
-          }
+          for (const san of chat.moves) { replay.move(san); rebuilt.push(replay.fen()); }
         } catch { return; }
         savedChatId = chat.id;
         fens = rebuilt;
         moves = chat.moves.slice();
         title = chat.gameTitle;
         messages.splice(0, messages.length, ...chat.messages);
+        historyStore.save(chat);
         goto(chat.ply);
         renderChat();
         byId("coach-history-panel").hidden = true;
-        notify("Restored chat and its chess position.");
+        notify("Restored chat and chess position.");
       });
       const remove = document.createElement("button");
       remove.type = "button";
@@ -140,12 +165,45 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       remove.textContent = "Delete";
       remove.setAttribute("aria-label", "Delete saved chat " + chat.label);
       remove.addEventListener("click", () => {
+        if (savedChatId === chat.id) {
+          savedChatId = null;
+          if (syncTimer !== null) window.clearTimeout(syncTimer);
+          syncTimer = null;
+        }
         historyStore.delete(chat.id);
-        if (savedChatId === chat.id) savedChatId = null;
+        cloudChats = cloudChats.filter(item => item.id !== chat.id);
         renderSavedChats();
+        void cloudHistory.remove(chat.id).catch(() => {
+          if (!dead) byId("coach-cloud-status").textContent =
+            "Cloud deletion failed. This chat may appear again until deletion is retried.";
+        });
       });
-      row.append(open, remove);
+      row.append(open,remove);
       list.append(row);
+    }
+  };
+  const refreshSavedChats = async () => {
+    renderSavedChats();
+    if (!cloudHistory.available) {
+      byId("coach-cloud-status").textContent = "Cloud sync not configured. Device history is available.";
+      return;
+    }
+    byId("coach-cloud-status").textContent = "Loading your cloud chats…";
+    try {
+      cloudChats = await cloudHistory.list();
+      if (dead) return;
+      renderSavedChats();
+      byId("coach-cloud-status").textContent = "Cloud history connected";
+      // Only sync device-only chats, never overwrite a newer cloud copy.
+      for (const local of historyStore.list().slice(0, 10)) {
+        const remote = cloudChats.find(x=>x.id===local.id);
+        if ((!remote || local.updatedAt > remote.updatedAt) && !dead) {
+          await cloudHistory.save(local).catch(()=>{});
+        }
+      }
+    } catch {
+      if (!dead) byId("coach-cloud-status").textContent =
+        "Cloud history unavailable; device chats remain available.";
     }
   };
   const resetConversation = () => {
@@ -383,13 +441,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         ? crypto.randomUUID() : "chat-" + Date.now().toString(36);
     }
     persistSaved();
+    const current = snapshotChat();
+    if (current) void syncSavedChat(current, true);
     renderSavedChats();
-    notify("Chat and its board position saved on this device.");
+    notify("Chat saved on this device; cloud sync is attempted when available.");
   });
   byId("coach-saved-toggle").addEventListener("click", () => {
     const panel = byId("coach-history-panel");
     panel.hidden = !panel.hidden;
-    if (!panel.hidden) renderSavedChats();
+    if (!panel.hidden) void refreshSavedChats();
   });
   byId("coach-new-chat").addEventListener("click", resetConversation);
 
@@ -613,7 +673,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
   const dispose = () => {
     if (dead) return;
-    dead = true; persistSaved(); liveVoice?.stop(); recognition?.stop();
+    const finalChat = snapshotChat();
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = null;
+    if (finalChat) {
+      historyStore.save(finalChat);
+      void syncSavedChat(finalChat);
+    }
+    dead = true; liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
   };
