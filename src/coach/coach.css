@@ -185,3 +185,7 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
   .coach-online-form {display:block;}
   .coach-online-form button {width:100%; margin-top:5px;}
 }
+
+/* Four compact review sources; two columns on phones. */
+.coach-study-nav,.coach-import-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media(max-width:620px) { .coach-study-nav,.coach-import-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
