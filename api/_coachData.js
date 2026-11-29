@@ -15,6 +15,28 @@ export function coachDb() {
   });
 }
 export const tierRank = name => name === "master" ? 3 : name === "advanced" ? 2 : 1;
+/**
+ * Bank recipient is visible only when the owner has configured and enabled
+ * a complete account AND the deployment permits manual payments.
+ */
+export async function getManualBankDetails(db) {
+  if (process.env.COACH_MANUAL_PAYMENTS_ENABLED !== "1") return null;
+  const {data,error}=await db.from("cedar_manual_payment_settings")
+    .select("bank_name,account_name,account_number,transfer_note,enabled")
+    .eq("singleton",1).maybeSingle();
+  if (error) throw Error("Bank transfer settings unavailable");
+  if (!data?.enabled ||
+    !/^[0-9]{10}$/.test(String(data.account_number||"")) ||
+    String(data.bank_name||"").trim().length<2 ||
+    String(data.account_name||"").trim().length<2) return null;
+  return {
+    bankName:String(data.bank_name).trim().slice(0,100),
+    accountName:String(data.account_name).trim().slice(0,120),
+    accountNumber:String(data.account_number),
+    transferNote:String(data.transfer_note||"").slice(0,500)
+  };
+}
+
 export const isProviderReady = provider => {
   if (provider === "groq") return Boolean(process.env.COACH_GROQ_API_KEY);
   if (provider === "gemini") return Boolean(process.env.COACH_GEMINI_API_KEY);
@@ -32,7 +54,8 @@ export async function getCoachAccount(db, userId) {
     {data: daily,error: dailyError},
     {data: grant,error: grantError},
     {data: products,error: productError},
-    {data: bonuses,error: bonusError}
+    {data: bonuses,error: bonusError},
+    manualBank
   ] = await Promise.all([
     db.from("coach_entitlements").select("plan_id,expires_at")
       .eq("user_id",userId).eq("status","active").lte("starts_at",now.toISOString())
@@ -47,7 +70,8 @@ export async function getCoachAccount(db, userId) {
       .like("idempotency_key","daily:"+userId+":"+today+":%").limit(1),
     db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,amount_minor_units,currency,enabled").eq("enabled",true),
     db.from("coach_bonus_credits").select("credits_remaining,expires_at").eq("user_id",userId)
-      .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100)
+      .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100),
+    getManualBankDetails(db)
   ]);
   if ([entitlementError,plansError,modelsError,walletError,dailyError,grantError,productError,bonusError].some(Boolean)) {
     throw Error("Account data temporarily unavailable");
@@ -87,14 +111,13 @@ export async function getCoachAccount(db, userId) {
       id:p.id,name:p.name,purpose:p.purpose,planId:p.plan_id,credits:p.credits,
       priceMinor:p.amount_minor_units,currency:p.currency
     })),
-    manualEnabled:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1" &&
-      Boolean(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS),
+    manualEnabled:Boolean(manualBank),
+    manualBank,
     bachsEnabled:process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" &&
       Boolean(process.env.BACHS_API_KEY) && Boolean(process.env.COACH_PUBLIC_ORIGIN),
     manualInstructions:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"
       ? String(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS||"").slice(0,600) : "",
-    paymentsEnabled:((process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1" &&
-       Boolean(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS)) ||
+    paymentsEnabled:(Boolean(manualBank) ||
        (process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" && Boolean(process.env.BACHS_API_KEY)))
        && (products || []).length > 0
   };
