@@ -278,3 +278,104 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
 .coach-bank-row span{font-size:.94rem;font-weight:720;letter-spacing:.02em;color:#fff1da;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;user-select:text}
 .coach-copy-account{padding:10px;border-radius:9px;border:1px solid #a6b58b;background:#d4b77f;color:#203020;font-size:.77rem;font-weight:750;min-height:42px}
 .coach-copy-account:focus-visible{outline:2px solid #fff4d7;outline-offset:2px}
+
+/* CEDAR PROFESSIONAL LIGHT COACH — white, emerald green and clear blue.
+   Board squares, piece graphics, target highlights, and chess colors remain unchanged. */
+body.coach-mode{background:#f4f8fc!important;color:#17435a!important}
+body.coach-mode #app{background:linear-gradient(145deg,#f0f8f4,#f6fbff 50%,#fff)!important}
+.coach-top{border-color:#dbe8eb}
+.coach-brand>span{background:#dcf3e6;color:#137751}
+.coach-brand strong{color:#154d58;font-family:Inter,system-ui,sans-serif}
+.coach-brand small{color:#64808a}
+.coach-top button{background:#fff;color:#1c638b;border-color:#c5dce6}
+.coach-tier{border-color:#b8e2ce;color:#167850;background:#e8f7ef}
+.coach-eyebrow{color:#158065}
+.coach-hero h1{font-family:Inter,system-ui,sans-serif;color:#174a61;font-weight:850;letter-spacing:-.04em}
+.coach-hero h1 em{color:#118055}
+.coach-hero p{color:#62808b}
+.coach-hero-mark{border-color:#c3e3d4;background:#e6f7ee;color:#137750}
+.coach-board-side,.coach-talk-side{background:#fff;border:1px solid #d9e7eb;box-shadow:0 10px 32px #1b4e6a14}
+.coach-card-head strong,.coach-profile strong{font-family:Inter,system-ui,sans-serif;color:#1b4f63}
+.coach-card-head small,.coach-profile small{color:#66808b}
+.coach-card-head button,.coach-playback button,.coach-inline button,.coach-import>button{background:#f2f8fc;color:#205f84;border-color:#c8dfe9}
+.coach-engine-strip span{color:#4d7484}
+.coach-engine-strip button{background:#11805a;color:#fff}
+.coach-playback{border-color:#deeaee}
+.coach-playback strong{color:#1c5066}
+.coach-playback small{color:#6f8792}
+.coach-moves{background:#f0f6f9;color:#557a8a}
+.coach-moves button{color:#225d7d;background:#fff;border-color:#cde0e8}
+.coach-moves button.active{background:#117f58;color:#fff}
+.coach-import{border-color:#d7e7ec;color:#345e73}
+.coach-import summary{color:#116e58}
+.coach-import input,.coach-import textarea{background:#fff;color:#17475b;border-color:#bcd7e4}
+.coach-import p{color:#58798a}
+.coach-profile{border-color:#dce9ec}
+.coach-profile-icon{background:linear-gradient(135deg,#c7edda,#d9edfb);color:#147d59}
+.coach-available{color:#168356}
+.coach-mode-switch button{background:#eef6fb;color:#225f7f;border-color:#cadce6}
+.coach-mode-switch button.active{background:#157e59;color:#fff;border-color:#157e59}
+.coach-bubble{background:#edf8f1;border-color:#cae4d2}
+.coach-bubble.student{background:#e9f4ff;border-color:#cbdfed}
+.coach-bubble small{color:#147b59}
+.coach-bubble p{color:#204d60}
+.coach-suggestions button{background:#f2f8fc;border-color:#cbdfea;color:#1b6689}
+.coach-composer{background:#fff;border-color:#b9d7e5}
+.coach-composer input{background:#fff;color:#164c62}
+.coach-composer button{background:#eaf5fb;color:#185f82}
+.coach-composer #coach-send{background:#127d55;color:#fff}
+.coach-speak{color:#4a7282}
+.coach-preview-note{color:#667e89}
+.coach-preferences,.coach-history-panel,.coach-session-tools{color:#215b70}
+.coach-online-list,.coach-online-game{background:#f6fbfd;color:#215d7b}
+.coach-online-game{border-color:#d3e5ed}
+.coach-wallet-panel{border-color:#b7dfce;background:#f0f9f4}
+.coach-wallet-panel>summary{color:#1e5764}
+#coach-tier-title{color:#167b55}
+#coach-wallet-summary{color:#467485}
+.coach-wallet-expand{color:#147b59}
+.coach-wallet-stats>div{background:#fff;border-color:#d0e6dc}
+.coach-wallet-stats strong{color:#167d59}
+.coach-wallet-stats small{color:#66848c}
+.coach-usage-meter-track{background:#dfebe8}
+#coach-usage-fill{background:linear-gradient(90deg,#15875c,#278bca)}
+.coach-wallet-details h3{color:#1d5269}
+.coach-plan-row{background:#fff;border-color:#d7e6ec}
+.coach-plan-row strong{color:#1a4c61}
+.coach-plan-row small{color:#678291}
+#coach-account-status{color:#587986}
+#coach-account-refresh{background:#e5f4fb;color:#1b6b91;border-color:#bad7e5}
+.coach-model-selector{color:#20576c}
+.coach-model-selector select{background:#fff;color:#1a5067;border-color:#b9d7e3}
+.coach-model-selector small{color:#567e89}
+.coach-products>p,.coach-my-payments-list>p{color:#607f8c}
+.coach-product{background:#f6fcf8;border-color:#cde4d8}
+.coach-product strong{color:#205566}
+.coach-product small{color:#126a53}
+.coach-product>button{background:#147e58;color:#fff}
+.coach-product label{color:#3f697c}
+.coach-product input{background:#fff;color:#17465c;border-color:#c6dce7}
+.coach-bank-details{background:#eff9f2;border-color:#b8dfcb}
+.coach-bank-details>strong,.coach-bank-row span{color:#176a4e}
+.coach-bank-details>p,.coach-bank-details>small{color:#537e78}
+.coach-bank-row{border-color:#d4e8dc}
+.coach-bank-row small{color:#638293}
+.coach-copy-account{background:#167e59;color:#fff;border-color:#167e59}
+.coach-my-payments{background:#fff;border-color:#d2e5ea}
+.coach-my-payments-head strong{color:#1c5469}
+.coach-my-payments-head button{background:#e8f4fb;color:#1c668b;border-color:#c6dce8}
+.coach-my-payment{background:#f6fafc;border-color:#dce9ee}
+.coach-my-payment strong{color:#1c4d64}
+.coach-my-payment small{color:#627d8a}
+.coach-payment-help{color:#137ab3}
+.coach-payment-state{color:#a17a25;border-color:#e1d2a8}
+.coach-payment-state[data-status="approved"],.coach-payment-state[data-status="verified"]{color:#12815b;border-color:#afe0c5}
+.coach-payment-state[data-status="rejected"],.coach-payment-state[data-status="failed"]{color:#ad3d4a;border-color:#e6b9c0}
+.coach-admin-panel,.coach-admin-payment{background:#f7fbff;color:#214d64;border-color:#d2e4ee}
+.coach-admin-payment textarea{background:#fff;color:#214c63}
+.coach-payment-actions button{background:#147d58;color:#fff}
+.coach-video-results{background:#f2f9fd;border-color:#d0e5ed}
+.coach-video-results p{color:#426b7e}
+#coach-video-list a{color:#1b698b;border-color:#c8e1ea}
+body.coach-mode button:focus-visible{outline:2px solid #1279bb;outline-offset:2px}
+@media(max-width:690px){.coach-hero{padding:20px 2px}.coach-hero h1{font-size:clamp(30px,7vw,42px)}.coach-layout{gap:12px}.coach-top{flex-wrap:wrap}.coach-board-side{padding:9px}}
