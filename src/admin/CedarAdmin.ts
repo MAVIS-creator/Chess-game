@@ -278,6 +278,45 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   }
  }
  function renderFinance(d:Data){
+  const bank=card("Receiving bank account",
+    "Only the owner can configure this account. Cedar displays the verified recipient on the student payment page when manual checkout is enabled.");
+  const settings=d.bank||{};
+  if(settings.account_number){
+    add(bank,"Current recipient",val(settings.bank_name)+" · "+val(settings.account_name),
+      "Account ending "+String(settings.account_number).slice(-4));
+  }else{
+    bank.append(el("p","No bank account has been configured. Manual transfers must remain disabled.","ca-muted"));
+  }
+  if(d.bankWritesEnabled){
+    const bankName=label("Bank name",val(settings.bank_name||""));
+    const accountName=label("Account holder name",val(settings.account_name||""));
+    const accountNumber=label("10-digit account number",val(settings.account_number||""));
+    accountNumber.input.inputMode="numeric";
+    accountNumber.input.pattern="[0-9]{10}";
+    accountNumber.input.maxLength=10;
+    accountNumber.input.autocomplete="off";
+    const note=label("Transfer instructions (optional)",val(settings.transfer_note||""));
+    const enabled=select("Display manual transfer account to students",[
+      ["false","Disabled"],["true","Enabled (requires deployment switch)"]
+    ],String(Boolean(settings.enabled)));
+    const why=reason();
+    bank.append(bankName.field,accountName.field,accountNumber.field,note.field,
+      enabled.field,why.field,
+      button("Save bank recipient",()=>{
+        void change(()=>post({
+          action:"set_bank",bankName:bankName.input.value.trim(),
+          accountName:accountName.input.value.trim(),
+          accountNumber:accountNumber.input.value.trim(),
+          transferNote:note.input.value.trim(),
+          enabled:enabled.menu.value==="true",reason:why.input.value
+        }),"Confirm this receiving account is owned and controlled by Cedar? Incorrect details could misdirect customer payments.");
+      }));
+  }else{
+    bank.append(el("p","Owner editing is locked until secure configuration changes are enabled.","ca-muted"));
+  }
+  bank.append(el("p",d.manualDeploymentEnabled?
+    "Manual payment deployment switch: ON. Only enabled, complete bank details are displayed.":
+    "Manual payment deployment switch: OFF. Students cannot submit manual transfers yet.","ca-muted"));
   const c=card("Payment verification",
    "Verify manual transfers in your bank account. Receipts and screenshots alone are not sufficient proof.");
   for(const x of d.payments||[]){
