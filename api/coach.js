@@ -71,7 +71,7 @@ export default async function handler(req, res) {
     groq: {
       url: "https://api.groq.com/openai/v1/chat/completions",
       key: process.env.COACH_GROQ_API_KEY || process.env.VITE_GROQ_API_KEY,
-      model: process.env.COACH_GROQ_MODEL || "llama-3.1-8b-instant"
+      model: process.env.COACH_GROQ_MODEL || "openai/gpt-oss-20b"
     },
     openrouter: {
       url: "https://openrouter.ai/api/v1/chat/completions",

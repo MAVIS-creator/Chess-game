@@ -32,3 +32,17 @@ Cedar Chess remains the chess game. Coach Arena is an **optional additional area
 - No unapproved paid inference or database resources are silently enabled.
 - No tier names or capability percentages are presented as measured/live unless verified.
 - Do not expand scope into a new chess platform.
+
+## Planned Coach Arena variants (not activated subscriptions)
+Cedar Chess remains a standalone chess game. Coach Arena has three proposed coaching variants, sharing the same identity, chess rules, Stockfish 19/Syzygy engine and theory corpus:
+- **Cedar Lite (Free):** standard explanations, PGN replay, limited server-backed conversations, local/browser speech fallback. Play and offline analysis remain available if the daily AI quota is exhausted.
+- **Cedar Advanced (Enhanced):** stronger conversational reasoning, more generous *metered* usage, retrieved chess theory, personalized lessons and optional expressive female speech.
+- **Cedar Master (Future):** deepest verified game reviews, richer training plans and extended voice interaction subject to budget and capacity.
+These are product specifications only; there is no paid entitlement engine, checkout, provisioning, durable quota ledger or subscription enforcement in this branch. Do not display them as purchasable or live until implemented and audited.
+
+### Provider selection and billing
+- Groq Free **is not unlimited**; its free Orpheus TTS has a shared daily quota and 200-character maximum per request. It does not offer a documented native full-duplex speech-to-speech model. Implement STT → LLM + RAG + Stockfish → TTS with a local browser fallback.
+- `llama-3.1-8b-instant` was shut down for Free and Developer accounts on August 16, 2026; default to `openai/gpt-oss-20b` and verify enabled models per organization. GPT-OSS output must be benchmarked for truncation/reasoning overhead.
+- Never enable `COACH_AI_ENABLED=1` simply because Groq provides a free tier; set provider and app-side controls first. Premium subscribers must not consume the same undifferentiated free organization quota.
+- Keep `COACH_GROQ_API_KEY` server-only. Use a persistent per-user ledger for tier quotas, model usage, voice seconds/characters, and global budget, with graceful fallback on 429.
+
