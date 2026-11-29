@@ -76,3 +76,51 @@ body.cedar-admin-mode{overflow:auto;background:linear-gradient(155deg,#0b1612,#1
  .ca-row .ca-button{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.ca-shell *{scroll-behavior:auto;transition:none!important}}
+
+/* CEDAR PROFESSIONAL LIGHT ADMIN — white/green/blue. Do not affect game board. */
+body.cedar-admin-mode{background:#f4f8fd!important;color:#173a52!important}
+body.cedar-admin-mode #app{background:linear-gradient(155deg,#eff8f4,#f6fbff 370px,#f7fafc)!important}
+.cedar-admin-mode .ca-shell{color:#173a52}
+.cedar-admin-mode .ca-header{border-bottom:1px solid #d9e8ee}
+.cedar-admin-mode .ca-brand>span{background:#dff4e8;color:#137650}
+.cedar-admin-mode .ca-brand strong{color:#124a50}
+.cedar-admin-mode .ca-brand small{color:#60788b}
+.cedar-admin-mode #ca-role{background:#e7f5ed;color:#137451;border-color:#b8e1cc}
+.cedar-admin-mode .ca-header button,
+.cedar-admin-mode .ca-button,
+.cedar-admin-mode .ca-nav button{background:#fff;border-color:#c5dae8;color:#185e8f;font-weight:750}
+.cedar-admin-mode .ca-header button:hover,
+.cedar-admin-mode .ca-button:hover,
+.cedar-admin-mode .ca-nav button:hover{background:#eaf6fa}
+.cedar-admin-mode .ca-button.danger{background:#fff2f2;color:#a73340;border-color:#ebbdc2}
+.cedar-admin-mode .ca-hero small{color:#148363}
+.cedar-admin-mode .ca-hero h1{color:#16465b;font-family:Inter,system-ui,sans-serif;font-weight:850;letter-spacing:-.04em}
+.cedar-admin-mode .ca-hero p{color:#627b88}
+.cedar-admin-mode .ca-nav{background:#f6fbff!important;border-color:#d9e7ee}
+.cedar-admin-mode .ca-nav button{background:#fff;color:#406a80}
+.cedar-admin-mode .ca-nav button.active{background:#117c56;color:#fff;border-color:#117c56}
+.cedar-admin-mode #ca-message{color:#09659e}
+.cedar-admin-mode .ca-stat{background:linear-gradient(140deg,#fff,#edf8f1);border-color:#d2e5df;box-shadow:0 3px 14px #19476510}
+.cedar-admin-mode .ca-stat strong{color:#117754}
+.cedar-admin-mode .ca-stat small{color:#627c8d}
+.cedar-admin-mode .ca-card{background:#fff;border-color:#dce8ee;color:#1b465a;box-shadow:0 7px 28px #16466812}
+.cedar-admin-mode .ca-card h2{color:#164c64}
+.cedar-admin-mode .ca-card p,
+.cedar-admin-mode .ca-muted{color:#627985}
+.cedar-admin-mode .ca-row{border-color:#e0eaf0}
+.cedar-admin-mode .ca-row strong{color:#194d66}
+.cedar-admin-mode .ca-row small{color:#647d8b}
+.cedar-admin-mode .ca-chip{background:#e8f7ef;border-color:#c9e9d7;color:#137750}
+.cedar-admin-mode .ca-field span{color:#355d70}
+.cedar-admin-mode .ca-field input,
+.cedar-admin-mode .ca-field select,
+.cedar-admin-mode .ca-admin-payment textarea{background:#fff;color:#173c51;border-color:#bfd5e4}
+.cedar-admin-mode .ca-details{background:#f7fbfd;border-color:#d3e3eb}
+.cedar-admin-mode .ca-details summary{color:#1a5e72}
+.cedar-admin-mode .ca-detail-body{border-color:#d3e3eb}
+.cedar-admin-mode .ca-message{background:#eef6fd;color:#1a4b63;border-color:#cae0eb}
+.cedar-admin-mode .ca-message.staff{background:#e3f6eb}
+.cedar-admin-mode .ca-message small{color:#1a825e}
+.cedar-admin-mode .ca-message p{color:#244e5b}
+.cedar-admin-mode .ca-footer{border-color:#d8e6eb;color:#8093a1}
+.cedar-admin-mode .ca-shell button:focus-visible{outline:2px solid #1175c1;outline-offset:2px}
