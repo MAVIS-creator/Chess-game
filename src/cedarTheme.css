@@ -164,3 +164,79 @@ body.game-mode .match-alert-end{border-color:#b7dacc;background:#f0f9f5}
  }
  body.game-mode .space-stage::before{background:none}
 }
+
+/* CEDAR SIGNED-IN HOME NAV — regular header instead of decorative floating menu */
+body:not(.game-mode) .menu-shell.cedar-public-home{
+  display:grid!important;
+  grid-template-columns:minmax(0,1.15fr) minmax(310px,.85fr);
+  grid-template-rows:auto minmax(0,1fr)!important;
+  align-items:stretch;
+  max-width:1440px;
+}
+.cedar-public-home .cedar-signed-in-header{
+  grid-column:1/-1;grid-row:1;
+  min-width:0;display:flex;align-items:center;justify-content:space-between;
+  gap:17px;padding:14px clamp(16px,2vw,26px);
+  background:#fff;border:1px solid #dce7ee;border-radius:15px;
+  box-shadow:0 5px 20px #19567612;
+}
+.cedar-signed-in-brand{display:flex;align-items:center;gap:11px;min-width:0;flex-shrink:0}
+.cedar-signed-in-mark{display:grid;place-items:center;width:40px;height:40px;font-size:26px;
+  color:#147e58;background:#ddf4e6;border-radius:11px}
+.cedar-signed-in-brand>span:last-child{display:grid;gap:4px}
+.cedar-signed-in-brand strong{font-size:15px;font-weight:850;letter-spacing:-.025em;color:#155660}
+.cedar-signed-in-brand small{font-size:9px;letter-spacing:.1em;font-weight:800;color:#658394}
+.cedar-signed-in-links{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
+.cedar-signed-in-links a,.cedar-signed-in-links button{
+  padding:10px 13px;font:750 12px Inter,system-ui,sans-serif;
+  color:#256985;background:transparent;border:1px solid transparent;border-radius:9px;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+}
+.cedar-signed-in-links a:hover,.cedar-signed-in-links button:hover{background:#ecf6fb;color:#0b7b5c}
+.cedar-signed-in-player{display:flex;align-items:center;gap:8px;min-width:0}
+.cedar-signed-in-player>span{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;
+  border-radius:50%;background:#e7f5ec;color:#10764e;font-weight:800}
+.cedar-signed-in-player strong{display:block;max-width:125px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:#24596c;font-size:12px;font-weight:800}
+body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-hero,
+body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-panel{
+  grid-row:2!important;grid-column:auto;min-height:0!important;
+  justify-content:flex-start;padding:clamp(17px,2.2vw,32px);
+}
+.cedar-public-home>.menu-hero{gap:10px}
+.cedar-public-home>.menu-hero .brand-mark{margin-bottom:0.4rem}
+.cedar-public-home .menu-notes{margin-top:9px}
+.cedar-home-chess-preview{
+  margin-top:12px;padding:13px;background:linear-gradient(135deg,#f6fbff,#edf8f2);
+  border:1px solid #d5e8df;border-radius:15px;max-width:100%;display:grid;justify-items:center;gap:12px;
+}
+.cedar-home-preview-head{display:flex;gap:10px;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;width:100%;color:#1c566c}
+.cedar-home-preview-head strong{font-size:12px;font-weight:800}
+.cedar-home-preview-head span{font-size:10px;color:#4c806e}
+.cedar-home-preview-board{
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  width:min(100%,255px);aspect-ratio:1;border:6px solid #4b6254;border-radius:9px;
+  overflow:hidden;background:#b3cbbd;box-shadow:0 7px 21px #234e6729;
+}
+.cedar-home-preview-board .cedar-public-board-square{min-width:0;display:grid;place-items:center}
+.cedar-public-home>.menu-panel .start-button{margin-top:4px}
+.cedar-public-home>.menu-panel #start-match{background:#127d55!important;color:#fff!important}
+.cedar-public-home>.menu-panel #start-coach{background:#186fa8!important;border-color:#186fa8!important;color:#fff!important}
+.cedar-public-home>.menu-panel .cedar-home-actions{margin-top:2px}
+@media(max-width:920px){
+ .cedar-public-home .cedar-signed-in-header{flex-wrap:wrap}
+ .cedar-signed-in-links{order:3;flex:1 1 100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}
+ body:not(.game-mode) .menu-shell.cedar-public-home{grid-template-columns:1fr!important;grid-template-rows:auto auto auto!important}
+ body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-hero,
+ body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-panel{grid-column:1!important;grid-row:auto!important}
+}
+@media(max-width:500px){
+ .cedar-public-home .cedar-signed-in-header{padding:11px;gap:10px}
+ .cedar-signed-in-brand strong{font-size:12px}
+ .cedar-signed-in-brand small{font-size:8px}
+ .cedar-signed-in-links{gap:2px}
+ .cedar-signed-in-links a,.cedar-signed-in-links button{padding:9px 10px;font-size:11px}
+ .cedar-signed-in-player strong{display:none}
+ .cedar-home-preview-board{width:min(100%,245px)}
+}
