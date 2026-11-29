@@ -1,4 +1,4 @@
-import { h,button,card,metrics,date,val,type Hub,type Row } from "./hubCore";
+import { h,button,card,metrics,val,type Hub,type Row } from "./hubCore";
 
 export function overview(hub:Hub,data:Row) {
   const s=data.progress||{};
