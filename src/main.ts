@@ -1,5 +1,6 @@
 import "./styles.css";
 import { mountCoachClassroom } from "./coach/CoachClassroom";
+import { archiveCedarGame } from "./coach/cedarGames";
 import { changeAccountEmail, changeAccountPassword, getAccountDetails } from "./auth/accountSettings";
 import {
   getCurrentPlayer,
@@ -694,6 +695,7 @@ const startGame = async () => {
   let lastTickAt = performance.now();
   let activeTurnColor: PieceColor = controller.getSnapshot().currentTurn;
   let recordedOutcomeSignature = "";
+  let archiveGameKey = crypto.randomUUID();
   const botColor: PieceColor = playerColor === "white" ? "black" : "white";
   let sessionActive = true;
   let clockStarted = false;
@@ -830,6 +832,26 @@ const startGame = async () => {
           aiController.recordMatchHistory(result, snapshot.moveCount, historyStatusText, outcomeSignature);
         }
 
+        if (snapshot.moveCount > 0) {
+          const humanResult: "win" | "loss" | "draw" =
+            externalResult ? "loss" :
+            timedOutSide ? (timedOutSide === playerColor ? "loss" : "win") :
+            snapshot.statusText.toLowerCase().startsWith("draw") ? "draw" :
+            snapshot.statusText.startsWith("White wins") ? (playerColor === "white" ? "win" : "loss") :
+            snapshot.statusText.startsWith("Black wins") ? (playerColor === "black" ? "win" : "loss") :
+            "draw";
+          void archiveCedarGame({
+            playerId: activePlayer.id,
+            playerName,
+            gameKey: archiveGameKey,
+            pgn: controller.getPgn(),
+            playerColor,
+            difficulty: selectedDifficulty,
+            humanResult,
+            moveCount: snapshot.moveCount,
+            statusText: historyStatusText
+          });
+        }
         recordedOutcomeSignature = outcomeSignature;
       }
     }
@@ -896,6 +918,7 @@ const startGame = async () => {
 
   hud.bindReset(() => {
     controller.resetGame();
+    archiveGameKey = crypto.randomUUID();
     aiController.reset();
     hud.resetForNewMatch();
     reviewPly = null;
