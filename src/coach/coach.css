@@ -413,3 +413,33 @@ body.coach-mode button:focus-visible{outline:2px solid #1279bb;outline-offset:2p
 .coach-model-selector select:focus-visible,
 .coach-preferences select:focus-visible,
 .coach-import-tabs button:focus-visible{outline:2px solid #1577c0;outline-offset:2px}
+
+
+/* Coach Arena AA normal-text contrast after migrating dark cards to white. */
+body.coach-mode .coach-brand small,
+body.coach-mode .coach-hero p,
+body.coach-mode .coach-card-head small,
+body.coach-mode .coach-profile small,
+body.coach-mode .coach-playback small,
+body.coach-mode .coach-preview-note,
+body.coach-mode .coach-wallet-stats small,
+body.coach-mode .coach-plan-row small,
+body.coach-mode .coach-model-selector small,
+body.coach-mode .coach-products>p,
+body.coach-mode .coach-my-payments-list>p,
+body.coach-mode .coach-bank-row small,
+body.coach-mode .coach-my-payment small,
+body.coach-mode .coach-import-pane p,
+body.coach-mode .coach-history-panel p,
+body.coach-mode .coach-live-control span[role="status"],
+body.coach-mode #coach-wallet-summary,
+body.coach-mode .coach-card-head p{color:#435f70}
+body.coach-mode .coach-payment-state{color:#79560e;border-color:#bbab87}
+body.coach-mode .coach-payment-state[data-status="approved"],
+body.coach-mode .coach-payment-state[data-status="verified"]{color:#146b4a}
+body.coach-mode .coach-payment-state[data-status="rejected"]{color:#953546}
+body.coach-mode .coach-brand small{font-size:11px;letter-spacing:.10em}
+body.coach-mode .coach-profile small,body.coach-mode .coach-playback small,
+body.coach-mode .coach-wallet-stats small,body.coach-mode .coach-plan-row small,
+body.coach-mode .coach-my-payment small,body.coach-mode .coach-bank-row small{font-size:12px;line-height:1.5}
+body.coach-mode .coach-preview-note,body.coach-mode .coach-model-selector small{font-size:12px}
