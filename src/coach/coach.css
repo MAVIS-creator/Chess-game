@@ -251,3 +251,19 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
 .coach-payment-actions {display:flex;gap:7px;}
 .coach-payment-actions button {flex:1;border-radius:8px;background:#d7b97f;border:0;padding:9px;color:#21311f;font-weight:700;font-size:.73rem;}
 .coach-payment-actions button:disabled {opacity:.55;}
+
+/* Customer-visible payment status; shown regardless of whether sales are enabled. */
+.coach-my-payments{margin:13px 0 2px;border:1px solid #49634c;border-radius:10px;background:#11261a;padding:11px}
+.coach-my-payments-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.coach-my-payments-head strong{color:#f4e8cc;font-size:.81rem}
+.coach-my-payments-head button{font:700 .71rem Inter,system-ui,sans-serif;padding:8px 11px;min-height:36px;border:1px solid #688260;border-radius:8px;color:#e4ebd3;background:#314732}
+.coach-my-payments-list{display:grid;gap:7px;margin:10px 0}
+.coach-my-payments-list>p{font-size:.73rem;color:#b9c9b7}
+.coach-my-payment{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:10px;border:1px solid #425d49;border-radius:8px;background:#0c1d13;align-items:center}
+.coach-my-payment strong{font-size:.73rem;color:#eae4d1;overflow-wrap:anywhere}
+.coach-my-payment small{font-size:.65rem;color:#adc3b0}
+.coach-payment-state{grid-row:span 2;border:1px solid #8d7956;border-radius:999px;padding:6px 8px;color:#f4d9a2;font-size:.68rem;white-space:nowrap}
+.coach-payment-state[data-status="approved"],.coach-payment-state[data-status="verified"]{border-color:#628965;color:#bfe6bc}
+.coach-payment-state[data-status="rejected"],.coach-payment-state[data-status="failed"],.coach-payment-state[data-status="refunded"]{border-color:#906c64;color:#f2b9b1}
+.coach-payment-help{display:inline-block;color:#e9c991;font-size:.72rem;text-decoration:underline;margin-top:5px}
+@media(max-width:390px){.coach-my-payment{grid-template-columns:1fr}.coach-payment-state{grid-row:auto;justify-self:start}.coach-my-payments-head{flex-wrap:wrap}}
