@@ -267,3 +267,14 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
 .coach-payment-state[data-status="rejected"],.coach-payment-state[data-status="failed"],.coach-payment-state[data-status="refunded"]{border-color:#906c64;color:#f2b9b1}
 .coach-payment-help{display:inline-block;color:#e9c991;font-size:.72rem;text-decoration:underline;margin-top:5px}
 @media(max-width:390px){.coach-my-payment{grid-template-columns:1fr}.coach-payment-state{grid-row:auto;justify-self:start}.coach-my-payments-head{flex-wrap:wrap}}
+
+/* Clear, copyable bank recipient shown only when manual transfers are enabled. */
+.coach-bank-details{display:grid;gap:10px;margin:11px 0 15px;border:1px solid #79956e;border-radius:12px;background:#102419;padding:13px}
+.coach-bank-details>strong{font-size:.88rem;color:#f5e4c4}
+.coach-bank-details>p{font-size:.74rem;line-height:1.55;color:#d4dfcd;margin:0}
+.coach-bank-details>small{font-size:.68rem;color:#e9ce9b;line-height:1.45}
+.coach-bank-row{display:grid;gap:4px;min-width:0;padding:8px 0;border-bottom:1px solid #3f5b40}
+.coach-bank-row small{font-size:.67rem;color:#abbca7}
+.coach-bank-row span{font-size:.94rem;font-weight:720;letter-spacing:.02em;color:#fff1da;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;user-select:text}
+.coach-copy-account{padding:10px;border-radius:9px;border:1px solid #a6b58b;background:#d4b77f;color:#203020;font-size:.77rem;font-weight:750;min-height:42px}
+.coach-copy-account:focus-visible{outline:2px solid #fff4d7;outline-offset:2px}
