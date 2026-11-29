@@ -1,5 +1,6 @@
 import "./styles.css";
 import "./cedarTheme.css";
+import { renderPublicLanding, renderPublicAuth } from "./public/PublicPages";
 import { mountCedarHub } from "./hub/CedarHub";
 import { mountCoachClassroom } from "./coach/CoachClassroom";
 import { archiveCedarGame } from "./coach/cedarGames";
@@ -67,123 +68,65 @@ const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 const renderAuth = () => {
+  const pathname=window.location.pathname.replace(/\/+$/,"")||"/";
   const staffEntry=new URLSearchParams(window.location.search).get("mode")==="admin";
-  if(staffEntry)authMode="login";
-  activeSessionCleanup?.();
-  activeSessionCleanup = null;
+  if(staffEntry || pathname==="/login")authMode="login";
+  else if(pathname==="/signup")authMode="signup";
+  activeSessionCleanup?.();activeSessionCleanup=null;
   document.body.classList.remove("game-mode");
-  app.innerHTML = `
-    <main class="menu-shell auth-shell">
-      <section class="menu-hero auth-hero">
-        <div class="brand-mark" aria-hidden="true">
-          <div class="brand-emblem">
-            <span></span>
-            <span></span>
-            <span></span>
-            <span></span>
-          </div>
-          <div class="brand-copy">
-            <p class="eyebrow">Cedar Chess</p>
-            <strong>Player Access</strong>
-          </div>
-        </div>
-        <h1>${staffEntry ? "Cedar staff access." : "Play sharper. Learn smarter. Enjoy every move."}</h1>
-        <p class="lede">
-          ${staffEntry ? "Sign in with your existing Cedar account. Only authorized owner, moderator and support roles can open operations." : "Sign in to play Cedar Chess, track your progress, save your games and explore the optional Coach Arena."}
-        </p>
-        <div class="menu-notes">
-          <div class="menu-chip"><span>Login</span><strong>Name or email + password</strong></div>
-          <div class="menu-chip"><span>Modes</span><strong>Choose your challenge</strong></div>
-          <div class="menu-chip"><span>Match</span><strong>Board opens right after setup</strong></div>
-        </div>
-      </section>
-      <aside class="menu-panel auth-panel">
-        <div class="hero-status">
-          <span class="hero-label">${authMode === "login" ? "Welcome back" : "Create account"}</span>
-          <strong>${authMode === "login" ? "Log in to continue." : "Claim your player profile."}</strong>
-          <p>${authMode === "login" ? "Enter your details and continue to the match menu." : "Create your login once, then come back anytime and start a new match."}</p>
-        </div>
-        <div class="auth-switch">
-          <button class="auth-switch-button ${authMode === "login" ? "is-active" : ""}" type="button" data-auth-mode="login">Login</button>
-          ${staffEntry ? "" : `<button class="auth-switch-button ${authMode === "signup" ? "is-active" : ""}" type="button" data-auth-mode="signup">Sign up</button>`}
-        </div>
-        <label class="select-block">
-          <span>${authMode === "login" ? "Player name or email" : "Player name"}</span>
-          <input id="auth-player-name" class="menu-input" type="text" maxlength="254" autocomplete="username" placeholder="${authMode === "login" ? "Name or email" : "Your name"}" value="${escapeHtml(playerName)}" />
-        </label>
-        ${authMode === "signup" ? `
-          <label class="select-block">
-            <span>Personal email (recommended)</span>
-            <input id="auth-email" class="menu-input" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" />
-            <small class="account-note">Use a real email to verify and recover your account. Sign in with this email afterwards.</small>
-          </label>
-        ` : ""}
-        <label class="select-block">
-          <span>Password</span>
-          <input id="auth-password" class="menu-input" type="password" autocomplete="${authMode === "signup" ? "new-password" : "current-password"}" minlength="${authMode === "signup" ? 8 : 6}" placeholder="Enter your password" />
-        </label>
-        ${authMode === "login" ? '<button class="account-link-button auth-forgot-link" id="auth-forgot" type="button">Forgot password?</button>' : ""}
-        ${authError ? `<p class="auth-error" role="alert">${escapeHtml(authError)}</p>` : ""}
-        ${authNotice ? `<p class="account-message is-success" role="status">${escapeHtml(authNotice)}</p>` : ""}
-        <button class="start-button" id="auth-submit" type="button">${staffEntry ? "Verify staff access" : authMode === "login" ? "Enter Cedar" : "Create account"}</button>
-        ${staffEntry ? '<p class="account-note">Staff accounts are appointed by Cedar operators. Public signup never grants administrative privileges.</p>' : ""}
-      </aside>
-    </main>
-  `;
-
-  const nameInput = document.querySelector<HTMLInputElement>("#auth-player-name");
-  const passwordInput = document.querySelector<HTMLInputElement>("#auth-password");
-  const submitButton = document.querySelector<HTMLButtonElement>("#auth-submit");
-  const modeButtons = document.querySelectorAll<HTMLButtonElement>("[data-auth-mode]");
-
-  nameInput?.addEventListener("input", () => {
-    playerName = nameInput.value.trim();
+  renderPublicAuth(app,{
+    mode:authMode,staff:staffEntry,playerName,error:authError,notice:authNotice
   });
 
-  for (const button of modeButtons) {
-    button.addEventListener("click", () => {
-      authMode = button.dataset.authMode === "signup" ? "signup" : "login";
-      authError = "";
-      authNotice = "";
-      renderAuth();
-    });
-  }
-
-  document.querySelector<HTMLButtonElement>("#auth-forgot")?.addEventListener("click", renderForgotPassword);
-
-  submitButton?.addEventListener("click", async () => {
-    const username = nameInput?.value.trim() || "";
-    const password = passwordInput?.value ?? "";
-
-    if (!username || password.length < (authMode === "signup" ? 8 : 6)) {
-      authError = `Enter a name/email and a password with at least ${authMode === "signup" ? 8 : 6} characters.`;
-      renderAuth();
-      return;
+  const nameInput=app.querySelector<HTMLInputElement>("#auth-player-name");
+  const passwordInput=app.querySelector<HTMLInputElement>("#auth-password");
+  const submitButton=app.querySelector<HTMLButtonElement>("#auth-submit");
+  const form=app.querySelector<HTMLFormElement>("#cedar-auth-form");
+  nameInput?.addEventListener("input",()=>{playerName=nameInput.value.trim();});
+  app.querySelector<HTMLAnchorElement>("#auth-forgot")?.addEventListener("click",ev=>{
+    ev.preventDefault();
+    window.history.replaceState(null,"","/forgot-password");
+    renderForgotPassword();
+  });
+  form?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!submitButton)return;
+    const username=nameInput?.value.trim()||"";
+    const password=passwordInput?.value||"";
+    const signup=authMode==="signup"&&!staffEntry;
+    const email=app.querySelector<HTMLInputElement>("#auth-email")?.value.trim()||"";
+    const confirm=app.querySelector<HTMLInputElement>("#auth-confirm-password")?.value||"";
+    if(!username||password.length<(signup?8:6)){
+      authError="Enter a valid player name/email and a sufficiently long password.";
+      renderAuth();return;
     }
-
-    submitButton.disabled = true;
-    submitButton.textContent = authMode === "login" ? "Checking..." : "Creating...";
-
-    try {
-      const signedInPlayer =
-        authMode === "login"
-          ? await signInPlayer(username, password)
-          : await signUpPlayer(username, password, document.querySelector<HTMLInputElement>("#auth-email")?.value ?? "");
-      if (!signedInPlayer) {
-        authMode = "login";
-        authError = "";
-        authNotice = "Account created. Check your email for a confirmation link before signing in.";
-        renderAuth();
-        return;
+    if(signup&&(password!==confirm||!email)){
+      authError=password!==confirm?"Passwords do not match.":"A valid email is required.";
+      renderAuth();return;
+    }
+    submitButton.disabled=true;
+    submitButton.textContent=signup?"Creating account…":"Verifying account…";
+    try{
+      const signedIn=signup
+        ? await signUpPlayer(username,password,email)
+        : await signInPlayer(username,password);
+      if(!signedIn){
+        authMode="login";
+        authError="";
+        authNotice="Account created. Check your email for a confirmation link before signing in.";
+        window.history.replaceState(null,"","/login");
+        renderAuth();return;
       }
-      activePlayer = signedInPlayer;
-      authError = "";
-      authNotice = "";
-      playerName = activePlayer.displayName;
+      activePlayer=signedIn;
+      authError="";authNotice="";
+      playerName=signedIn.displayName;
       if(staffEntry)renderCedarAdmin();
-      else await loadCedarHome();
-    } catch (error) {
-      authError = error instanceof Error ? error.message : "Authentication failed.";
+      else{
+        window.history.replaceState(null,"","/");
+        await loadCedarHome();
+      }
+    }catch(error){
+      authError=error instanceof Error?error.message:"Authentication failed.";
       renderAuth();
     }
   });
@@ -1303,6 +1246,10 @@ const initApp = async () => {
     return;
   }
 
+  if(window.location.pathname==="/forgot-password"){
+    renderForgotPassword();return;
+  }
+
   if (searchParams.get("reset-password") === "1") {
     renderForgotPassword();
     return;
@@ -1316,6 +1263,8 @@ const initApp = async () => {
 
   if (activePlayer) {
     const mode=searchParams.get("mode");
+    if(window.location.pathname==="/login"||window.location.pathname==="/signup")
+      window.history.replaceState(null,"","/");
     if(mode==="support")renderCedarSupport();
     else if(mode==="hub"){
       const tab=searchParams.get("tab")||"overview";
@@ -1328,7 +1277,14 @@ const initApp = async () => {
     return;
   }
 
-  renderAuth();
+  const publicPath=window.location.pathname.replace(/\/+$/,"")||"/";
+  if(publicPath==="/login"||publicPath==="/signup"||
+     searchParams.get("mode")==="admin"||searchParams.get("mode")==="hub"||
+     searchParams.get("mode")==="coach-arena"||searchParams.get("mode")==="support"){
+    renderAuth();
+  }else{
+    renderPublicLanding(app);
+  }
 };
 
 void initApp();
