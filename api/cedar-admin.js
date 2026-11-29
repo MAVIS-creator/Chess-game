@@ -215,7 +215,7 @@ export default async function handler(req,res) {
       if(error)throw Error("Gift/revocation failed");
       return sendJson(res,data?.ok?200:409,data);
     }
-    if(["set_model","set_plan","set_budget","publish_knowledge"].includes(action)){
+    if(["set_model","set_plan","set_budget","set_product","publish_knowledge"].includes(action)){
       if(process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED!=="1")
         return sendJson(res,403,{error:"Configuration writes must be explicitly enabled"});
       if(reason.length<10)return sendJson(res,400,{error:"Reason required"});
@@ -247,6 +247,39 @@ export default async function handler(req,res) {
         if(error||!data)return sendJson(res,409,{error:"Plan not found"});
         await cedarAudit(db,player.id,null,"plan_limits",reason,{planId,...patch});
         return sendJson(res,200,{ok:true,plan:data});
+      }
+      if(action==="set_product"){
+        const id=norm(body.productId,80),name=norm(body.name,120);
+        const purpose=norm(body.purpose,20),currency=norm(body.currency,3);
+        const planId=norm(body.planId,20)||null;
+        const amount=body.priceMinor,credits=body.credits,hours=body.durationHours;
+        const enabled=body.enabled;
+        if(!/^[a-z0-9_-]{3,80}$/.test(id)||name.length<3||
+           !["daily_pass","credit_pack"].includes(purpose)||
+           currency!=="NGN"||typeof enabled!=="boolean"||
+           !Number.isInteger(amount)||amount<100||amount>1_000_000_000||
+           !Number.isInteger(credits)||credits<0||credits>100000||
+           !Number.isInteger(hours)||hours<0||hours>8760||
+           (purpose==="daily_pass"&&(!["advanced","master"].includes(planId)||hours<1))||
+           (purpose==="credit_pack"&&(planId!==null||credits<1||hours!==0))){
+          return sendJson(res,400,{error:"Invalid payment product, pricing or limits"});
+        }
+        if(purpose==="daily_pass"&&enabled){
+          const {data:plan}=await db.from("coach_plans")
+            .select("enabled").eq("id",planId).maybeSingle();
+          if(!plan?.enabled) return sendJson(res,409,{
+            error:"This plan must be enabled before a pass can be offered"});
+        }
+        const record={id,name,purpose,plan_id:planId,credits,
+          duration_hours:hours,amount_minor_units:amount,currency,
+          enabled,updated_at:new Date().toISOString()};
+        const {error}=await db.from("coach_payment_products").upsert(record,{onConflict:"id"});
+        if(error)throw Error("Could not update payment product");
+        await cedarAudit(db,player.id,null,"payment_product",reason,{
+          id,purpose,amount_minor_units:amount,currency,enabled,
+          credits,duration_hours:hours,plan_id:planId
+        });
+        return sendJson(res,200,{ok:true,productId:id});
       }
       if(action==="set_budget"){
         const daily=Number(body.dailyCeiling),monthly=Number(body.monthlyCeiling);
