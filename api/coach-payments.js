@@ -1,5 +1,5 @@
 import { requirePlayer, allowRequest, sendJson } from "./_auth.js";
-import { coachDb } from "./_coachData.js";
+import { coachDb, getManualBankDetails } from "./_coachData.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refPattern = /^[a-zA-Z0-9 /_.:-]{8,120}$/;
@@ -42,8 +42,14 @@ export default async function handler(req,res) {
   const method=body.method;
   if (!/^[a-z0-9_-]{3,80}$/.test(productId) || !["bachs","manual"].includes(method))
     return sendJson(res,400,{error:"Invalid product or payment method."});
-  if (method==="manual" && process.env.COACH_MANUAL_PAYMENTS_ENABLED!=="1")
-    return sendJson(res,503,{error:"Manual payment review is not accepting new requests."});
+  if (method==="manual") {
+    let bank;
+    try { bank=await getManualBankDetails(db); }
+    catch { return sendJson(res,503,{error:"Manual bank details are unavailable."}); }
+    if (!bank) return sendJson(res,503,{
+      error:"Manual payments are disabled until Cedar's verified bank recipient is configured."
+    });
+  }
   if (method==="bachs" && process.env.COACH_BACHS_CHECKOUT_ENABLED!=="1")
     return sendJson(res,503,{error:"Bachs checkout is not enabled yet."});
   const {data:product,error:productError}=await db.from("coach_payment_products")
