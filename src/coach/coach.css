@@ -108,3 +108,7 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
  .coach-available { font-size:.62rem; }
  .coach-messages { min-height:230px; }
 }
+.coach-preferences { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 17px 12px; }
+.coach-preferences label { color:#c1cbbf; font-size:.74rem; line-height:1.5; }
+.coach-preferences select { display:block; margin-top:5px; width:100%; border:1px solid #50604e; border-radius:8px; padding:8px; background:#112219; color:#f5ebd9; font:inherit; font-size:.77rem; }
+@media (max-width:360px) { .coach-preferences {grid-template-columns:1fr;} }
