@@ -1,6 +1,8 @@
 import { Chess } from "chess.js";
 import { allowRequest, requirePlayer, sendJson } from "./_auth.js";
 import { retrieveChessTheory } from "./coachTheory.js";
+import { coachDb } from "./_coachData.js";
+import { randomUUID } from "node:crypto";
 
 const MAX_QUESTION = 500;
 const MODES = new Set(["teach", "analyze"]);
@@ -66,26 +68,58 @@ export default async function handler(req, res) {
     } catch { /* Ignore illegal candidate from client. */ }
   }
 
-  const provider = (process.env.COACH_AI_PROVIDER || "groq").toLowerCase();
-  const config = {
+  const modelKey = typeof data.modelKey === "string" ? data.modelKey : "cedar-lite";
+  if (!/^cedar-[a-z-]{3,24}$/.test(modelKey)) {
+    return sendJson(res,400,{error:"Invalid model selection."});
+  }
+  const db=coachDb();
+  if (!db) return sendJson(res,503,{error:"Model quota service is not configured.",fallback:true});
+  const { data: registeredModel,error: modelError } = await db.from("coach_models")
+    .select("model_key,display_name,provider,provider_model,credit_cost,max_output_tokens,enabled")
+    .eq("model_key",modelKey).maybeSingle();
+  if (modelError || !registeredModel || !registeredModel.enabled) {
+    return sendJson(res,403,{error:"This AI model is not active.",fallback:true});
+  }
+  const provider = registeredModel.provider;
+  const secrets = {
     groq: {
       url: "https://api.groq.com/openai/v1/chat/completions",
-      key: process.env.COACH_GROQ_API_KEY || process.env.VITE_GROQ_API_KEY,
-      model: process.env.COACH_GROQ_MODEL || "openai/gpt-oss-20b"
+      key: process.env.COACH_GROQ_API_KEY
     },
     openrouter: {
       url: "https://openrouter.ai/api/v1/chat/completions",
-      key: process.env.COACH_OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY,
-      model: process.env.COACH_OPENROUTER_MODEL || "openai/gpt-4.1-mini"
+      key: process.env.COACH_OPENROUTER_API_KEY
     },
-    gemini: {
-      key: process.env.COACH_GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY,
-      model: process.env.COACH_GEMINI_MODEL || "gemini-2.5-flash"
-    }
-  }[provider];
-  if (!config || !config.key) {
-    return sendJson(res, 503, { error: "Coach model not configured.", fallback: true });
+    gemini: { key: process.env.COACH_GEMINI_API_KEY }
+  };
+  const config = secrets[provider];
+  if (!config?.key) {
+    return sendJson(res,503,{error:"The selected model is not configured.",fallback:true});
   }
+  // The browser never supplies a trusted plan, price, model provider or balance.
+  // PostgreSQL resolves the user's current entitlement and reserves one request
+  // atomically before any remote engine or model call is made.
+  const requestKey = typeof data.requestKey === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.requestKey)
+      ? data.requestKey : randomUUID();
+  const kind = mode === "analyze" ? "deep_review" : "chat";
+  const { data: reservation,error: reserveError } = await db.rpc("coach_reserve_ai",{
+    p_user: player.id,p_request_key:requestKey,p_model:modelKey,p_kind:kind
+  });
+  if (reserveError) {
+    return sendJson(res,503,{error:"Credit accounting unavailable; no AI request was sent.",fallback:true});
+  }
+  if (!reservation?.allowed) {
+    return sendJson(res,429,{
+      error: "This request can't be started: " + String(reservation?.reason || "usage limit") + ".",
+      code: reservation?.reason || "usage_limit",
+      limits: {used:reservation?.used,limit:reservation?.limit,balance:reservation?.balance},
+      fallback:true
+    });
+  }
+  const reservedId = reservation.request_id;
+  const maxOutputTokens = Math.min(1200, Math.max(64,registeredModel.max_output_tokens));
+  const configuredModel = registeredModel.provider_model;
   // Passage retrieval is server-owned. No paid embeddings or PDF processing
   // runs during a student interaction; the curated source collection can grow.
   const theory = retrieveChessTheory(question, 3);
@@ -165,62 +199,93 @@ export default async function handler(req, res) {
   };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9500);
+  let succeeded = false;
+  let outputTokens = 0;
+  let answer = "";
+  let errorCode = 503;
+  let errorMessage = "Coach temporarily unavailable.";
   try {
     let response;
     if (provider === "gemini") {
       response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(config.model) +
-          ":generateContent?key=" + encodeURIComponent(config.key),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: "user", parts: [{ text: JSON.stringify(context) }] }],
-            generationConfig: { temperature: 0.45, maxOutputTokens: 320 }
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(configuredModel) + ":generateContent", {
+          method:"POST",
+          headers: { "Content-Type":"application/json","x-goog-api-key":config.key },
+          body:JSON.stringify({
+            systemInstruction:{parts:[{text:system}]},
+            contents:[{role:"user",parts:[{text:JSON.stringify(context)}]}],
+            generationConfig:{temperature:0.45,maxOutputTokens}
           }),
-          signal: controller.signal
+          signal:controller.signal
         }
       );
     } else {
-      response = await fetch(config.url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + config.key,
-          ...(provider === "openrouter" ? { "X-Title": "Cedar Chess Coach" } : {})
+      response = await fetch(config.url,{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          Authorization:"Bearer "+config.key,
+          ...(provider==="openrouter"?{"X-Title":"Cedar Chess Coach Arena"}:{})
         },
-        body: JSON.stringify({
-          model: config.model, temperature: 0.45, max_tokens: 320,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: JSON.stringify(context) }
+        body:JSON.stringify({
+          model:configuredModel,temperature:0.45,max_tokens:maxOutputTokens,
+          messages:[
+            {role:"system",content:system},
+            {role:"user",content:JSON.stringify(context)}
           ]
         }),
-        signal: controller.signal
+        signal:controller.signal
       });
     }
     if (!response.ok) {
-      return sendJson(res, 502, { error: "Coach model request failed.", fallback: true });
+      errorCode = response.status===429 ? 429 : 502;
+      errorMessage = response.status===429 ?
+        "The AI provider reached its limit. Your credits were refunded." :
+        "The AI model could not complete the response. Credits will be refunded.";
+    } else {
+      const result=await response.json();
+      const text=provider==="gemini"
+        ? result?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||""
+        : result?.choices?.[0]?.message?.content||"";
+      if (typeof text==="string" && text.trim()) {
+        answer=text.trim().slice(0,1800);
+        outputTokens=Number(provider==="gemini"
+          ? result?.usageMetadata?.candidatesTokenCount||0
+          : result?.usage?.completion_tokens||0);
+        succeeded=true;
+      } else {
+        errorCode=502;
+        errorMessage="The model returned an empty answer. Credits will be refunded.";
+      }
     }
-    const result = await response.json();
-    const answer = provider === "gemini"
-      ? result?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || ""
-      : result?.choices?.[0]?.message?.content || "";
-    if (typeof answer !== "string" || !answer.trim()) {
-      return sendJson(res, 502, { error: "No useful model response.", fallback: true });
-    }
-    return sendJson(res, 200, {
-      answer: answer.trim().slice(0, 1800),
-      sources: theory.map(item => ({ id: item.sourceId, title: item.title, attribution: item.attribution })),
-      engineVerified: Boolean(engineContext),
-      provider,
-      tier: "lite",
-      notice: "Responses are AI-generated and should be checked against engine analysis."
-    });
   } catch {
-    return sendJson(res, 503, { error: "Coach temporarily unavailable.", fallback: true });
+    errorCode=503;
+    errorMessage="The AI model timed out or could not be reached. Credits will be refunded.";
   } finally {
     clearTimeout(timer);
   }
+  // Never bill for an unsuccessful provider request. The RPC is idempotent.
+  const { error: settleError } = await db.rpc("coach_settle_ai",{
+    p_request_id: reservedId,p_succeeded:succeeded,
+    p_output_tokens: Math.max(0,Math.min(100000,outputTokens||0))
+  });
+  if (settleError) {
+    return sendJson(res,503,{
+      error:"The AI request finished, but its credit ledger has not settled. Contact support.",
+      code:"settlement_pending",fallback:true
+    });
+  }
+  if (!succeeded) return sendJson(res,errorCode,{error:errorMessage,fallback:true});
+  return sendJson(res,200,{
+    answer,
+    sources:theory.map(item=>({id:item.sourceId,title:item.title,attribution:item.attribution})),
+    engineVerified:Boolean(engineContext),
+    provider,modelKey,tier:reservation.tier,
+    creditsUsed:reservation.credit_cost,
+    creditsRemaining:reservation.balance,
+    messagesUsed:reservation.messages_used,
+    messagesLimit:reservation.messages_limit,
+    notice:"AI explanations are not authoritative without engine verification."
+  });
 }
