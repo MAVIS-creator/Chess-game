@@ -240,3 +240,15 @@ body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-panel{
  .cedar-signed-in-player strong{display:none}
  .cedar-home-preview-board{width:min(100%,245px)}
 }
+
+
+/* Public-home and account recovery small-text contrast on light surfaces. */
+body:not(.game-mode):has(.menu-shell) .auth-panel .account-note,
+body:not(.game-mode):has(.menu-shell) .menu-chip>span,
+body:not(.game-mode):has(.menu-shell) .difficulty-note>span,
+.cedar-signed-in-brand small,
+.cedar-home-preview-head span,
+.cedar-signed-in-player strong{color:#425f6f!important}
+.cedar-signed-in-brand small{font-size:11px;letter-spacing:.08em}
+.cedar-home-preview-head span{font-size:11px}
+body:not(.game-mode):has(.menu-shell) .account-note{font-size:12px;line-height:1.5}
