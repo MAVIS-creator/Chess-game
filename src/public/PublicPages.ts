@@ -1,6 +1,40 @@
+import { Chess, type Square } from "chess.js";
+import { renderFlatPiece } from "../render/flatPieceArtwork";
+import type { PieceRole, PieceColor } from "../game/types";
 import "./public.css";
 
 export type PublicAuthMode = "login" | "signup";
+const roleMap: Record<"p"|"n"|"b"|"r"|"q"|"k",PieceRole> = {
+  p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"
+};
+/** Real Cedar chess artwork, not Unicode stand-ins or generic stock imagery. */
+function renderBoardPreview(root:HTMLElement) {
+  const mount=root.querySelector<HTMLElement>("[data-landing-demo]");
+  if(!mount)return;
+  const game=new Chess();
+  for(const move of ["e4","e5","Nf3","Nc6","Bb5","a6"])game.move(move);
+  const squares=document.createDocumentFragment();
+  for(let rank=8;rank>=1;rank--){
+    for(const file of "abcdefgh"){
+      const algebraic=(file+rank) as Square;
+      const light=((file.charCodeAt(0)-97)+rank)%2===1;
+      const cell=document.createElement("div");
+      cell.className="cedar-public-board-square "+(light?"light":"dark")+
+        (algebraic==="a7"||algebraic==="a6"?" last":"");
+      const piece=game.get(algebraic);
+      if(piece){
+        const color:PieceColor=piece.color==="w"?"white":"black";
+        const item=document.createElement("div");
+        item.className="cedar-public-piece";
+        item.innerHTML=renderFlatPiece(color,roleMap[piece.type]);
+        cell.append(item);
+      }
+      squares.append(cell);
+    }
+  }
+  mount.replaceChildren(squares);
+}
+
 
 const esc = (input: string) =>
   input.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
@@ -97,6 +131,7 @@ export function renderPublicLanding(root: HTMLElement) {
     '</footer>',
     '</main>'
   ].join("");
+  renderBoardPreview(root);
 }
 
 export function renderPublicAuth(root: HTMLElement,options:{
