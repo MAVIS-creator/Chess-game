@@ -6,6 +6,8 @@
  * Future curated, licensed PDFs can be converted to reviewed text passages
  * with an attributable source, then added through the same interface.
  */
+import { BOOK_CHUNKS } from "./coachKnowledge.generated.js";
+
 export const THEORY = [
   { id:"opening-development", section:"Openings", title:"Development and center control", tags:["opening","center","develop","tempo","piece activity","e4","d4"], text:"In the opening, develop knights and bishops to useful squares, fight for the central squares e4, d4, e5, and d5, and usually secure the king before launching a speculative attack. Do not make repeated queen moves without a concrete reason. These are guiding principles, not absolute rules; the actual position and forcing moves take priority." },
   { id:"opening-structure", section:"Openings", title:"Opening plans and pawn breaks", tags:["opening","variation","theory","pawn break","gambit","repertoire","sicilian","french","caro kann"], text:"An opening is more than a memorized move sequence. Learn typical pawn structures, the minor-piece squares, which side each player wants to attack, and the thematic pawn breaks. A sound pawn break can open lines or challenge the opponent's center. Transpositions mean different move orders can reach the same position. Check exact variations with a legal board and engine before quoting concrete move orders." },
@@ -34,7 +36,7 @@ const tokenize = (text) => (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter
  */
 export function retrieveChessTheory(query, limit = 3) {
   const tokens = [...new Set(tokenize(query.slice(0, 1000)))];
-  const results = THEORY.map(item => {
+  const results = [...THEORY, ...BOOK_CHUNKS].map(item => {
     const tags = item.tags.map(t => t.toLowerCase());
     const title = item.title.toLowerCase();
     const body = item.text.toLowerCase();
@@ -48,7 +50,7 @@ export function retrieveChessTheory(query, limit = 3) {
   }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
   return results.slice(0, Math.max(0, Math.min(4, limit))).map(({item}) => ({
     sourceId: item.id, topic: item.section, title: item.title,
-    attribution: "Cedar original teaching notes",
+    attribution: item.attribution || "Cedar original teaching notes",
     passage: item.text
   }));
 }
