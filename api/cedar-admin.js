@@ -1,0 +1,282 @@
+import { sendJson } from "./_auth.js";
+import { requireCedarAdmin,UUID,cedarAudit } from "./_cedarAdmin.js";
+
+const sections=new Set(["overview","players","player","matches","ai","finance","plans","support",
+  "knowledge","security","audit"]);
+const ownerOnly=new Set(["ai","finance","plans","knowledge","audit"]);
+const norm=(s,max=500)=>typeof s==="string"?s.trim().slice(0,max):"";
+const jsonBody=req=>{
+  if(typeof req.body==="string") {
+    if(req.body.length>12000)return null;
+    try{return JSON.parse(req.body)}catch{return null;}
+  }
+  return req.body && typeof req.body==="object" && !Array.isArray(req.body) ? req.body:null;
+};
+async function records(db,table,fields,limit=40){
+  const {data,error}=await db.from(table).select(fields)
+    .order("created_at",{ascending:false}).limit(limit);
+  if(error)throw Error("Unable to load "+table);
+  return data||[];
+}
+async function count(db,table){
+  const {count,error}=await db.from(table).select("*",{head:true,count:"exact"});
+  if(error)throw Error("Unable to count "+table);
+  return count||0;
+}
+async function listUsers(db,page=1){
+  const {data,error}=await db.auth.admin.listUsers({page,perPage:30});
+  if(error)throw Error("Unable to list users");
+  return (data?.users||[]).map(u=>({
+    id:u.id,email:u.email||"",displayName:u.user_metadata?.display_name||
+      u.user_metadata?.username||"Cedar player",
+    createdAt:u.created_at,lastSignIn:u.last_sign_in_at||null
+  }));
+}
+
+export default async function handler(req,res) {
+  if(!["GET","POST"].includes(req.method)){
+    res.setHeader("Allow","GET, POST");
+    return sendJson(res,405,{error:"GET or POST required"});
+  }
+  const ctx=await requireCedarAdmin(req,res);
+  if(!ctx)return;
+  const {player,db,role}=ctx;
+
+  try{
+    if(req.method==="GET"){
+      const section=typeof req.query?.section==="string"?req.query.section:"overview";
+      if(!sections.has(section))return sendJson(res,400,{error:"Unknown administration section"});
+      if(ownerOnly.has(section)&&role!=="owner")
+        return sendJson(res,403,{error:"Owner access required"});
+      if(["players","player","matches","security"].includes(section)&&role==="support")
+        return sendJson(res,403,{error:"Staff role cannot access this section"});
+      if(section==="overview"){
+        const [users,matches,archives,tickets,payments,requests]=await Promise.all([
+          db.auth.admin.listUsers({page:1,perPage:1}).then(x=>x.data?.total||0),
+          count(db,"cedar_match_history"),count(db,"cedar_coach_game_archive"),
+          db.from("coach_support_tickets").select("*",{head:true,count:"exact"}).eq("status","open")
+            .then(x=>x.count||0),
+          role==="owner" ? db.from("coach_payments").select("*",{head:true,count:"exact"}).eq("status","pending").then(x=>x.count||0) : Promise.resolve(null),
+          role==="owner"?count(db,"coach_ai_requests"):Promise.resolve(null)
+        ]);
+        return sendJson(res,200,{section,role,stats:{
+          users,matches,archivedGames:archives,openTickets:tickets,
+          pendingPayments:payments,aiRequests:requests
+        }});
+      }
+      if(section==="players"){
+        const page=Math.min(10,Math.max(1,Number(req.query?.page)||1));
+        const users=await listUsers(db,page);
+        const ids=users.map(x=>x.id);
+        const [{data:restrictions},{data:staff}]=await Promise.all([
+          db.from("cedar_account_restrictions").select("user_id,scope,expires_at,lifted_at")
+            .in("user_id",ids.length?ids:["00000000-0000-0000-0000-000000000000"]),
+          db.from("coach_admin_roles").select("user_id,role")
+            .in("user_id",ids.length?ids:["00000000-0000-0000-0000-000000000000"])
+        ]);
+        return sendJson(res,200,{section,page,users:users.map(u=>({
+          ...u,staffRole:staff?.find(x=>x.user_id===u.id)?.role||null,
+          restrictions:(restrictions||[]).filter(x=>x.user_id===u.id && !x.lifted_at
+            && (!x.expires_at||Date.parse(x.expires_at)>Date.now()))
+            .map(x=>({scope:x.scope,expiresAt:x.expires_at}))
+        }))});
+      }
+      if(section==="player"){
+        const id=norm(req.query?.userId,80);
+        if(!UUID.test(id))return sendJson(res,400,{error:"Valid user ID required"});
+        const [authResult,wallet,usage,entitlements,restrictions,matches,gifts]=await Promise.all([
+          db.auth.admin.getUserById(id),
+          db.from("coach_wallets").select("available_credits,reserved_credits").eq("user_id",id).maybeSingle(),
+          db.from("coach_usage_daily").select("day_utc,ai_messages,deep_reviews,voice_seconds").eq("user_id",id)
+            .order("day_utc",{ascending:false}).limit(7),
+          db.from("coach_entitlements").select("id,plan_id,starts_at,expires_at,status").eq("user_id",id)
+            .order("created_at",{ascending:false}).limit(12),
+          db.from("cedar_account_restrictions").select("scope,reason,imposed_at,expires_at,lifted_at")
+            .eq("user_id",id),
+          db.from("cedar_match_history").select("difficulty,result,move_count,created_at")
+            .eq("player_id",id).order("created_at",{ascending:false}).limit(8),
+          db.from("coach_bonus_credits").select("credits_remaining,credits_granted,expires_at")
+            .eq("user_id",id).gt("expires_at",new Date().toISOString()).limit(15)
+        ]);
+        if(authResult.error || !authResult.data?.user)return sendJson(res,404,{error:"User not found"});
+        return sendJson(res,200,{section,user:{
+          id,email:authResult.data.user.email||"",createdAt:authResult.data.user.created_at,
+          displayName:authResult.data.user.user_metadata?.display_name||"Player"
+        },wallet:wallet.data||null,usage:usage.data||[],entitlements:entitlements.data||[],
+        restrictions:restrictions.data||[],matches:matches.data||[],
+        bonusCredits:gifts.data||[]});
+      }
+      if(section==="matches"){
+        return sendJson(res,200,{section,
+          recent:await records(db,"cedar_match_history",
+            "id,player_id,player_name,difficulty,result,move_count,status_text,created_at",35),
+          archives:await records(db,"cedar_coach_game_archive",
+            "id,user_id,player_color,human_result,difficulty,move_count,created_at",25)});
+      }
+      if(section==="ai"){
+        const [models,budget,requests,days]=await Promise.all([
+          db.from("coach_models").select("model_key,display_name,provider,min_tier,credit_cost,max_output_tokens,enabled,updated_at")
+            .order("credit_cost"),
+          db.from("coach_global_ai_budget").select("*").eq("id",1).single(),
+          records(db,"coach_ai_requests","id,user_id,tier_id,model_key,kind,status,credits,output_tokens,created_at",35),
+          db.from("coach_usage_daily").select("day_utc,ai_messages,deep_reviews,voice_seconds")
+            .order("day_utc",{ascending:false}).limit(25)
+        ]);
+        return sendJson(res,200,{section,models:models.data||[],budget:budget.data||null,
+          requests,usage:days.data||[],controlsEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
+      }
+      if(section==="finance"){
+        const [payments,ledger,wallets,products]=await Promise.all([
+          records(db,"coach_payments","id,user_id,provider,product_id,amount_minor_units,currency,purpose,status,receipt_reference,created_at,processed_at",60),
+          records(db,"coach_credit_ledger","user_id,delta,event_type,reference_id,created_at",50),
+          db.from("coach_wallets").select("user_id,available_credits,reserved_credits").limit(30),
+          db.from("coach_payment_products").select("*").limit(30)
+        ]);
+        return sendJson(res,200,{section,payments,ledger,wallets:wallets.data||[],
+          products:products.data||[]});
+      }
+      if(section==="plans"){
+        const [plans,models,products,budget]=await Promise.all([
+          db.from("coach_plans").select("*").order("id"),
+          db.from("coach_models").select("*").order("credit_cost"),
+          db.from("coach_payment_products").select("*").order("id"),
+          db.from("coach_global_ai_budget").select("*").eq("id",1).single()
+        ]);
+        return sendJson(res,200,{section,plans:plans.data||[],models:models.data||[],
+          products:products.data||[],budget:budget.data,
+          writesEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
+      }
+      if(section==="support"){
+        return sendJson(res,200,{section,tickets:await records(db,"coach_support_tickets",
+          "id,user_id,subject,status,created_at,updated_at",60)});
+      }
+      if(section==="knowledge"){
+        const {data,error}=await db.from("coach_knowledge")
+          .select("id,source_title,source_author,source_license,topic,source_type,published,rights_reviewed,created_at")
+          .order("created_at",{ascending:false}).limit(70);
+        if(error)throw Error("Unable to read knowledge sources");
+        return sendJson(res,200,{section,entries:data||[]});
+      }
+      if(section==="security"){
+        const [restrictions,staff]=await Promise.all([
+          db.from("cedar_account_restrictions")
+            .select("user_id,scope,reason,imposed_by,imposed_at,expires_at,lifted_at")
+            .order("imposed_at",{ascending:false}).limit(60),
+          role==="owner"?db.from("coach_admin_roles").select("user_id,role,created_at").limit(40)
+            :Promise.resolve({data:[]})
+        ]);
+        return sendJson(res,200,{section,restrictions:restrictions.data||[],
+          staff:staff.data||[]});
+      }
+      if(section==="audit"){
+        const [cedar,coach,manual]=await Promise.all([
+          records(db,"cedar_admin_audit","id,actor_id,target_user_id,action,reason,created_at",60),
+          records(db,"coach_admin_audit","id,actor_id,target_id,action,reason,created_at",60),
+          records(db,"coach_payment_audit","id,payment_id,actor_id,action,created_at",35)
+        ]);
+        return sendJson(res,200,{section,cedar,coach,payments:manual});
+      }
+      return sendJson(res,400,{error:"Unknown section"});
+    }
+
+    const body=jsonBody(req);
+    if(!body || typeof body.action!=="string")
+      return sendJson(res,400,{error:"Invalid request"});
+    const action=body.action;
+    const reason=norm(body.reason,700);
+    const target=norm(body.userId,80);
+    if(["suspend","unsuspend"].includes(action)){
+      if(role==="support")return sendJson(res,403,{error:"Moderator or owner required"});
+      if(!UUID.test(target)||!["site","coach_arena"].includes(body.scope) ||
+          reason.length<10 || !Number.isInteger(body.hours) ||
+          body.hours<0 || body.hours>8760)
+        return sendJson(res,400,{error:"User, scope, duration and reason required"});
+      const {data,error}=await db.rpc("cedar_admin_restrict",{
+        p_actor:player.id,p_target:target,p_scope:body.scope,
+        p_action:action,p_reason:reason,p_hours:body.hours
+      });
+      if(error)throw Error("Moderation transaction failed");
+      return sendJson(res,data?.ok?200:409,data);
+    }
+    if(role!=="owner")return sendJson(res,403,{error:"Owner required"});
+    if(["gift_credits","grant_plan","revoke_plan"].includes(action)){
+      if(!UUID.test(target)||reason.length<10)
+        return sendJson(res,400,{error:"Target account and meaningful reason required"});
+      const key=norm(body.key,80);
+      if(!UUID.test(key))return sendJson(res,400,{error:"Unique action identifier required"});
+      const hours=Number(body.hours),amount=Number(body.amount);
+      if(!Number.isInteger(hours)||hours<0||hours>8760||
+          !Number.isInteger(amount)||amount<0||amount>10000)
+        return sendJson(res,400,{error:"Invalid gift amount or duration"});
+      const {data,error}=await db.rpc("coach_admin_mutation",{
+        p_actor:player.id,p_target:target,p_action:action,p_reason:reason,
+        p_key:key,p_amount:amount,p_hours:hours,p_plan:body.planId||null
+      });
+      if(error)throw Error("Gift/revocation failed");
+      return sendJson(res,data?.ok?200:409,data);
+    }
+    if(["set_model","set_plan","set_budget","publish_knowledge"].includes(action)){
+      if(process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED!=="1")
+        return sendJson(res,403,{error:"Configuration writes must be explicitly enabled"});
+      if(reason.length<10)return sendJson(res,400,{error:"Reason required"});
+      if(action==="set_model"){
+        const key=norm(body.modelKey,80);
+        if(!/^cedar-[a-z-]{3,40}$/.test(key)||typeof body.enabled!=="boolean")
+          return sendJson(res,400,{error:"Invalid model selection"});
+        const {data,error}=await db.from("coach_models")
+          .update({enabled:body.enabled,updated_at:new Date().toISOString()})
+          .eq("model_key",key).select("model_key,enabled").maybeSingle();
+        if(error||!data)return sendJson(res,409,{error:"Model not found"});
+        await cedarAudit(db,player.id,null,"model_toggle",reason,{key,enabled:body.enabled});
+        return sendJson(res,200,{ok:true,model:data});
+      }
+      if(action==="set_plan"){
+        const planId=norm(body.planId,25);
+        if(!["lite","advanced","master"].includes(planId)||
+          typeof body.enabled!=="boolean"||
+          !Number.isInteger(body.dailyChatLimit) || body.dailyChatLimit<0 || body.dailyChatLimit>1000 ||
+          !Number.isInteger(body.dailyVoiceSeconds) || body.dailyVoiceSeconds<0 || body.dailyVoiceSeconds>36000 ||
+          !Number.isInteger(body.dailyDeepReviews) || body.dailyDeepReviews<0 || body.dailyDeepReviews>500 ||
+          !Number.isInteger(body.dailyCreditGrant) || body.dailyCreditGrant<0 || body.dailyCreditGrant>100000)
+          return sendJson(res,400,{error:"Invalid plan limits"});
+        const patch={enabled:body.enabled,daily_chat_limit:body.dailyChatLimit,
+          daily_voice_seconds:body.dailyVoiceSeconds,daily_deep_reviews:body.dailyDeepReviews,
+          daily_credit_grant:body.dailyCreditGrant,updated_at:new Date().toISOString()};
+        const {data,error}=await db.from("coach_plans").update(patch).eq("id",planId)
+          .select("id,enabled").maybeSingle();
+        if(error||!data)return sendJson(res,409,{error:"Plan not found"});
+        await cedarAudit(db,player.id,null,"plan_limits",reason,{planId,...patch});
+        return sendJson(res,200,{ok:true,plan:data});
+      }
+      if(action==="set_budget"){
+        const daily=Number(body.dailyCeiling),monthly=Number(body.monthlyCeiling);
+        if(!Number.isInteger(daily)||daily<0||daily>10000||
+           !Number.isInteger(monthly)||monthly<0||monthly>100000)
+          return sendJson(res,400,{error:"Invalid request ceilings"});
+        const {error}=await db.from("coach_global_ai_budget").update({
+          daily_ceiling:daily,monthly_ceiling:monthly,updated_at:new Date().toISOString()
+        }).eq("id",1);
+        if(error)throw Error("Could not update budget ceiling");
+        await cedarAudit(db,player.id,null,"ai_budget",reason,{daily,monthly});
+        return sendJson(res,200,{ok:true,daily,monthly});
+      }
+      if(action==="publish_knowledge"){
+        if(!UUID.test(body.id)||typeof body.published!=="boolean")
+          return sendJson(res,400,{error:"Invalid knowledge entry"});
+        const {data:entry}=await db.from("coach_knowledge")
+          .select("rights_reviewed,source_license").eq("id",body.id).maybeSingle();
+        if(!entry || (body.published && (!entry.rights_reviewed||!entry.source_license)))
+          return sendJson(res,409,{error:"Copyright/accuracy review required before publishing"});
+        const {error}=await db.from("coach_knowledge")
+          .update({published:body.published}).eq("id",body.id);
+        if(error)throw Error("Could not update knowledge state");
+        await cedarAudit(db,player.id,null,"knowledge_publication",reason,
+          {id:body.id,published:body.published});
+        return sendJson(res,200,{ok:true});
+      }
+    }
+    return sendJson(res,400,{error:"Unsupported administrative action"});
+  }catch{
+    return sendJson(res,503,{error:"Admin operation failed; refresh data before retrying"});
+  }
+}
