@@ -34,13 +34,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
   let recognition: Recognition | null = null;
   const messages: Message[] = [{
     role: "coach",
-    text: "Welcome to Cedar's chess classroom! Import a PGN or move the pieces. I can explain chess concepts and use Stockfish to suggest a move."
+    text: "Welcome to Coach Arena! Import a PGN or move the pieces. I can explain chess concepts and use Stockfish to suggest a move."
   }];
   const gameAt = () => new Chess(fens[ply]);
   root.innerHTML = [
     '<main class="cedar-coach-shell">',
-    '<header class="coach-top"><div class="coach-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>THE CHESS ACADEMY</small></div></div><nav><button id="coach-back" type="button">← Back to Cedar</button><span class="coach-tier">✦ Cedar Lite · Preview</span></nav></header>',
-    '<section class="coach-hero"><div><span class="coach-eyebrow">YOUR PRIVATE CHESS CLASSROOM</span><h1>Think deeper. <em>Play better.</em></h1><p>Study real positions, replay your games, and learn with a thoughtful engine-backed companion.</p></div><span class="coach-hero-mark">✦ CEDAR AI</span></section>',
+    '<header class="coach-top"><div class="coach-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>PLAY • TRAIN • REVIEW</small></div></div><nav><button id="coach-back" type="button">← Back to Cedar</button><span class="coach-tier">✦ Cedar Lite · Preview</span></nav></header>',
+    '<section class="coach-hero"><div><span class="coach-eyebrow">COACH ARENA • TRAINING SPACE</span><h1>Think deeper. <em>Play better.</em></h1><p>An optional space inside Cedar Chess for lessons, real-game review and guided training.</p></div><span class="coach-hero-mark">✦ COACH ARENA</span></section>',
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
@@ -49,7 +49,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
     '<div class="coach-moves" id="coach-moves"></div>',
     '<details class="coach-import" open><summary>PGN and FEN tools</summary><label>Upload a PGN<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Paste game notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button id="coach-import-fen">Load position</button><p id="coach-import-status" role="status"></p></details>',
     '</div><aside class="coach-talk-side">',
-    '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Your chess learning companion</small></div><span class="coach-available">● Study ready</span></div>',
+    '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
