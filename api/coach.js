@@ -49,6 +49,9 @@ export default async function handler(req, res) {
   }
   const rawMoves = Array.isArray(data.recentMoves) ? data.recentMoves.slice(-8) : [];
   const recentMoves = rawMoves.filter(m => typeof m === "string" && /^[a-hNBRQKO0-9x+=#-]{2,12}$/.test(m));
+  const dialogue = (Array.isArray(data.dialogue) ? data.dialogue.slice(-4) : [])
+    .filter(m => m && (m.role === "student" || m.role === "coach") && typeof m.text === "string" && m.text.length <= 600)
+    .map(m => ({ role: m.role, text: m.text }));
   let candidate = null;
   if (typeof data.bestMove === "string" && UCI.test(data.bestMove)) {
     const clone = new Chess(fen);
@@ -100,6 +103,7 @@ export default async function handler(req, res) {
     is_check: position.inCheck(),
     is_game_over: position.isGameOver(),
     last_recorded_moves: recentMoves,
+    recent_dialogue_for_context: dialogue,
     unverified_legal_candidate_san: candidate,
     question
   };
