@@ -31,7 +31,8 @@ export async function getCoachAccount(db, userId) {
     {data: wallet,error: walletError},
     {data: daily,error: dailyError},
     {data: grant,error: grantError},
-    {data: products,error: productError}
+    {data: products,error: productError},
+    {data: bonuses,error: bonusError}
   ] = await Promise.all([
     db.from("coach_entitlements").select("plan_id,expires_at")
       .eq("user_id",userId).eq("status","active").lte("starts_at",now.toISOString())
@@ -44,9 +45,11 @@ export async function getCoachAccount(db, userId) {
     db.from("coach_credit_ledger").select("id")
       .eq("user_id",userId).eq("event_type","daily_grant")
       .like("idempotency_key","daily:"+userId+":"+today+":%").limit(1),
-    db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,amount_minor_units,currency,enabled").eq("enabled",true)
+    db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,amount_minor_units,currency,enabled").eq("enabled",true),
+    db.from("coach_bonus_credits").select("credits_remaining,expires_at").eq("user_id",userId)
+      .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100)
   ]);
-  if ([entitlementError,plansError,modelsError,walletError,dailyError,grantError,productError].some(Boolean)) {
+  if ([entitlementError,plansError,modelsError,walletError,dailyError,grantError,productError,bonusError].some(Boolean)) {
     throw Error("Account data temporarily unavailable");
   }
   const activePlans = (plans || []).filter(x => x.enabled);
@@ -55,6 +58,8 @@ export async function getCoachAccount(db, userId) {
   const tier = activeEntitlements[0]?.plan_id || "lite";
   const config = (plans || []).find(x=>x.id===tier);
   const aiEnabled = process.env.COACH_AI_ENABLED === "1";
+  const bonusCredits=(bonuses||[]).reduce((sum,item)=>sum+Number(item.credits_remaining||0),0);
+  const firstBonusExpiry=(bonuses||[]).map(item=>item.expires_at).sort()[0]||null;
   return {
     tier, validUntil: activeEntitlements[0]?.expires_at || null,
     plans: (plans || []).map(p=>({
@@ -62,7 +67,9 @@ export async function getCoachAccount(db, userId) {
       currency:p.currency
     })),
     aiEnabled,
-    wallet: {available: wallet?.available_credits || 0, reserved: wallet?.reserved_credits || 0,
+    wallet: {available: Number(wallet?.available_credits||0)+bonusCredits,
+      regular: Number(wallet?.available_credits||0),bonus:bonusCredits,bonusExpiresAt:firstBonusExpiry,
+      reserved: wallet?.reserved_credits || 0,
       dailyGrantPending: !(grant || []).length, dailyGrant: config?.daily_credit_grant || 0},
     usage: {
       messages: daily?.ai_messages || 0, messageLimit: config?.daily_chat_limit || 0,

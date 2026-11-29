@@ -93,7 +93,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
 
   type CoachAccountState = {
     tier:string; aiEnabled:boolean;
-    wallet:{available:number;reserved:number;dailyGrantPending:boolean;dailyGrant:number};
+    wallet:{available:number;regular:number;bonus:number;bonusExpiresAt:string|null;
+      reserved:number;dailyGrantPending:boolean;dailyGrant:number};
     usage:{messages:number;messageLimit:number;deepReviews:number;deepReviewLimit:number;
       voiceSeconds:number;voiceSecondsLimit:number;resetsAt:string};
     plans:Array<{id:string;name:string;enabled:boolean;priceMinor:number|null;currency:string}>;
@@ -108,8 +109,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     byId("coach-wallet-summary").textContent = data.wallet.available + " credits • " +
       Math.max(0,data.usage.messageLimit-data.usage.messages) + " AI turns left";
     byId("coach-credit-balance").textContent = data.wallet.available + " credits";
-    byId("coach-credit-note").textContent = data.wallet.dailyGrantPending ?
-      "+"+data.wallet.dailyGrant+" daily credits when next AI turn starts" : "Daily grant applied";
+    byId("coach-credit-note").textContent = data.wallet.bonus>0
+      ? data.wallet.bonus+" gift credits expire "+(data.wallet.bonusExpiresAt?new Date(data.wallet.bonusExpiresAt).toLocaleDateString():"soon")
+      : data.wallet.dailyGrantPending
+        ? "+"+data.wallet.dailyGrant+" daily credits on next AI turn" : "Daily grant applied";
     byId("coach-ai-usage").textContent = data.usage.messages + " / " + data.usage.messageLimit;
     byId("coach-deep-usage").textContent = data.usage.deepReviews + " / " + data.usage.deepReviewLimit;
     const usedMin = (data.usage.voiceSeconds / 60).toFixed(1);
