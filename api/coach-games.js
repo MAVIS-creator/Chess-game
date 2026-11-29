@@ -4,7 +4,7 @@ import { requirePlayer, allowRequest, sendJson } from "./_auth.js";
 const cache = new Map();
 const USERNAME = /^[a-zA-Z0-9_-]{2,30}$/;
 const MAX_GAMES = 8;
-const MAX_RESPONSE_BYTES = 350_000;
+const MAX_RESPONSE_BYTES = 2_000_000;
 const MAX_GAME_BYTES = 35_000;
 const VALID_PLATFORMS = new Set(["chesscom", "lichess"]);
 
@@ -40,7 +40,7 @@ async function fetchBounded(url, accept, signal) {
 }
 
 function splitPgn(pgn) {
-  const parts = pgn.trim().split(/\n\s*(?=\[(?:Event|Site)\s+")/);
+  const parts = pgn.trim().split(/(?=^\[Event\s+")/m).filter(Boolean);
   return parts.length ? parts : [pgn];
 }
 function gameCard(pgn, fallbackId) {
