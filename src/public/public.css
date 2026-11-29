@@ -1,0 +1,103 @@
+
+/* Cedar Public — consistent, high-contrast white/emerald/blue site */
+body:has(.cedar-public-site){color-scheme:light;background:#f6f9fc!important;color:#173f56!important;overflow-y:auto}
+body:has(.cedar-public-site) #app{min-height:100dvh;background:linear-gradient(180deg,#f3fbf6,#f5faff 48%,#fff)!important}
+.cedar-public-site,.cedar-public-site *{box-sizing:border-box}
+.cedar-public-site{--cedar-green:#0e8055;--cedar-blue:#1768ab;--cedar-ink:#143f55;--cedar-text:#506f80;--cedar-border:#d7e8ee;min-height:100dvh;color:var(--cedar-ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.cedar-public-site a{color:inherit;text-decoration:none}
+.cedar-public-site button,.cedar-public-site input{font:inherit}
+.cedar-public-site a:focus-visible,.cedar-public-site button:focus-visible,.cedar-public-site input:focus-visible{outline:3px solid #1176c4;outline-offset:3px}
+.cedar-public-header{width:min(1400px,calc(100% - 44px));margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:88px;border-bottom:1px solid #dbe8ed}
+.cedar-public-brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.cedar-public-brand-mark{width:43px;height:43px;background:linear-gradient(135deg,#d9f3e4,#e9f2fc);border:1px solid #cae6da;display:grid;place-items:center;border-radius:12px;color:#158258;font-size:26px}
+.cedar-public-brand>span:last-child{display:grid;gap:4px}
+.cedar-public-brand strong{font-size:16px;font-weight:850;letter-spacing:-.03em;color:#144e51}
+.cedar-public-brand small{color:#6a8491;font-size:9px;font-weight:800;letter-spacing:.13em}
+.cedar-public-links{display:flex;align-items:center;gap:clamp(10px,2.5vw,33px);font-size:12px;font-weight:700;color:#526f80}
+.cedar-public-links a:hover,.cedar-public-links a[aria-current="page"]{color:#0c8055}
+.cedar-public-auth-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.cedar-public-signin,.cedar-public-signup{padding:12px 17px;border-radius:10px;border:1px solid #bedbe6;font-size:12px;font-weight:800;white-space:nowrap}
+.cedar-public-signin{background:#fff;color:#206588!important}
+.cedar-public-signup{background:#127e55;color:#fff!important;border-color:#127e55}
+.cedar-public-signin:hover{background:#eaf5fb}
+.cedar-public-signup:hover,.cedar-public-primary:hover{background:#0f6d4a}
+.cedar-public-signin.active{border-color:#2371a8}
+.cedar-public-signup.active{background:#0f6d4a}
+.cedar-public-staff-label{font-size:12px;background:#e5f6ec;color:#127951;padding:9px 12px;border-radius:99px;font-weight:800}
+.cedar-public-hero{width:min(1400px,calc(100% - 44px));margin:0 auto;padding:clamp(38px,6vw,92px) 0 clamp(45px,5vw,75px);display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);align-items:center;gap:clamp(24px,4vw,70px)}
+.cedar-public-eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:10px;font-weight:850;color:#117c58;letter-spacing:.14em}
+.cedar-live-dot,.cedar-public-preview-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#159764;box-shadow:0 0 0 4px #caedda}
+.cedar-public-hero h1{font-size:clamp(40px,5.2vw,74px);font-family:Inter,system-ui,sans-serif;letter-spacing:-.065em;line-height:1.08;font-weight:880;color:#103d54;margin:20px 0}
+.cedar-public-hero h1 em{font-style:normal;color:#128356}
+.cedar-public-hero-copy>p{font-size:clamp(14px,1.35vw,17px);line-height:1.75;color:#5c7685;max-width:610px;margin:0 0 26px}
+.cedar-public-hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:11px;margin-bottom:28px}
+.cedar-public-primary,.cedar-public-secondary{display:inline-flex;align-items:center;justify-content:center;gap:13px;min-height:47px;padding:13px 18px;border-radius:11px;font-size:13px;font-weight:800;border:1px solid transparent}
+.cedar-public-primary{background:#127e55;color:#fff!important;box-shadow:0 9px 22px #12835927}
+.cedar-public-secondary{background:#fff;color:#166999!important;border-color:#bfd9e8;box-shadow:0 4px 14px #245b8910}
+.cedar-public-secondary:hover{background:#eaf5fb}
+.cedar-public-benefits{display:flex;flex-wrap:wrap;gap:10px 19px;color:#4a7380;font-size:11px;font-weight:750}
+.cedar-public-visual{padding:clamp(14px,2.2vw,27px);border:1px solid #d6e7e8;border-radius:25px;background:linear-gradient(138deg,#fff,#eaf5f0 72%,#eaf4fc);box-shadow:0 22px 55px #1653751c;min-width:0}
+.cedar-public-board-preview{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;margin:auto;width:min(100%,470px);overflow:hidden;border:8px solid #496050;border-radius:11px;background:#b8c8b1;box-shadow:0 8px 23px #153a4229;isolation:isolate}
+.cedar-public-board-square{position:relative;min-width:0;min-height:0;display:grid;place-items:center}
+.cedar-public-board-square.light{background:#e7e6d4}
+.cedar-public-board-square.dark{background:#819987}
+.cedar-public-board-square.last{background:#bfd9ae}
+.cedar-public-board-square>.flat-piece-svg{width:89%;height:89%;max-height:100%;position:relative;z-index:2}
+.cedar-public-board-preview .cedar-public-board-placeholder{display:none}
+.cedar-public-visual-foot{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px;font-size:11px;color:#4f7380;font-weight:750;flex-wrap:wrap}
+.cedar-public-preview-note{color:#136b91;background:#e5f4fc;border-radius:99px;padding:7px 11px}
+.cedar-public-section{width:min(1400px,calc(100% - 44px));margin:0 auto;padding:clamp(44px,5.7vw,84px) 0;border-top:1px solid #e0eaf0}
+.cedar-public-section-intro{max-width:700px;margin:0 auto 30px;text-align:center}
+.cedar-public-section-intro h2,.cedar-public-plan-section h2,.cedar-public-contact h2{font-size:clamp(26px,3vw,40px);font-family:Inter,system-ui,sans-serif;letter-spacing:-.045em;color:#153e57;line-height:1.16;font-weight:850;margin:12px 0}
+.cedar-public-section-intro p,.cedar-public-plan-section p,.cedar-public-contact p{color:#5b7586;line-height:1.7;font-size:13px}
+.cedar-public-feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.cedar-public-feature{background:#fff;border:1px solid #dce9ee;border-radius:16px;padding:23px;box-shadow:0 8px 28px #1e527010;min-width:0}
+.cedar-feature-icon{width:49px;height:49px;display:grid;place-items:center;font-size:26px;color:#148157;background:#e8f7ee;border-radius:13px}
+.cedar-feature-icon.blue{background:#eaf3fc;color:#176aa4}
+.cedar-public-feature h3{font-size:15px;font-weight:800;color:#1c5265;margin:17px 0 9px}
+.cedar-public-feature p{font-size:12px;line-height:1.7;color:#627f8c;margin:0}
+.cedar-public-steps-section{background:linear-gradient(180deg,#f6fbff,#fff);border-radius:16px;padding-left:clamp(14px,3vw,36px);padding-right:clamp(14px,3vw,36px)}
+.cedar-public-step-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.cedar-public-step-grid>div{background:#fff;border:1px solid #dce9f0;border-radius:13px;padding:23px}
+.cedar-public-step-number{font-weight:850;font-size:24px;color:#149366}
+.cedar-public-step-grid h3{font-size:14px;color:#1a506b;margin:15px 0 9px}
+.cedar-public-step-grid p{color:#66808c;line-height:1.7;font-size:12px;margin:0}
+.cedar-public-plan-section{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,.65fr);gap:25px;align-items:center}
+.cedar-public-plan-preview{background:#e9f8f0;border:1px solid #c9e6d6;border-radius:16px;padding:24px;display:grid;justify-items:start;gap:12px}
+.cedar-public-plan-preview strong{color:#156747;font-size:18px}
+.cedar-public-plan-preview span{font-size:12px;color:#567e72}
+.cedar-public-contact{background:linear-gradient(116deg,#0c7853,#156f98);color:#fff;width:min(1400px,calc(100% - 44px));margin:30px auto;border-radius:20px;padding:clamp(20px,4vw,45px);display:flex;align-items:center;justify-content:space-between;gap:25px}
+.cedar-public-contact h2,.cedar-public-contact p,.cedar-public-contact .cedar-public-eyebrow{color:#fff}
+.cedar-public-contact .cedar-public-secondary{flex-shrink:0}
+.cedar-public-footer{border-top:1px solid #d9e8ee;width:min(1400px,calc(100% - 44px));margin:0 auto;display:flex;justify-content:space-between;gap:15px;padding:27px 0 32px;font-size:11px;color:#68818e;font-weight:750;flex-wrap:wrap}
+.cedar-public-footer a:hover{color:#117754}
+.cedar-auth-page{min-height:100dvh}
+.cedar-public-auth-layout{width:min(1200px,calc(100% - 44px));min-height:calc(100dvh - 166px);margin:0 auto;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(340px,.8fr);gap:clamp(30px,6vw,100px);padding:35px 0 45px}
+.cedar-public-auth-intro h1{font-size:clamp(33px,4vw,54px);line-height:1.13;letter-spacing:-.055em;font-weight:850;margin:18px 0;color:#164b60}
+.cedar-public-auth-intro>p{font-size:14px;line-height:1.75;color:#5e7987;max-width:560px;margin:0 0 26px}
+.cedar-public-auth-points{display:grid;gap:12px}
+.cedar-public-auth-points>div{display:grid;grid-template-columns:38px 1fr;column-gap:9px;align-items:center;padding:11px 0;border-bottom:1px solid #deebee}
+.cedar-public-auth-points>div>span{grid-row:span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:#e7f6ed;color:#168358;font-size:20px}
+.cedar-public-auth-points strong{color:#194e63;font-size:12px}
+.cedar-public-auth-points small{color:#617d8c;font-size:11px;margin-top:2px}
+.cedar-public-auth-home{display:inline-block;color:#146f99!important;font-size:12px;font-weight:800;margin-top:29px}
+.cedar-public-auth-card{padding:clamp(24px,3vw,38px);border:1px solid #d4e4ec;border-radius:19px;background:#fff;box-shadow:0 20px 60px #184e7718;min-width:0}
+.cedar-public-auth-heading>span{font-size:10px;letter-spacing:.13em;color:#168461;font-weight:850}
+.cedar-public-auth-heading h2{font-size:clamp(24px,2.7vw,30px);font-weight:850;letter-spacing:-.035em;color:#154962;line-height:1.15;margin:11px 0}
+.cedar-public-auth-heading p{font-size:12px;color:#617b88;margin:0 0 23px}
+.cedar-public-auth-heading a{font-weight:800;color:#136d9e}
+.cedar-public-auth-form{display:grid;gap:9px}
+.cedar-public-auth-form label{font-size:12px;font-weight:750;color:#2e576c;margin-top:9px}
+.cedar-public-input{width:100%;height:48px;border-radius:10px;border:1px solid #c8dae5;color:#123e59;background:#fff;padding:12px 14px;font-size:13px}
+.cedar-public-input:focus{border-color:#268dc5}
+.cedar-public-form-help{display:flex;justify-content:flex-end;padding:7px 0;font-size:11px;font-weight:750;color:#176da1}
+.cedar-public-form-submit{background:#127d55;color:#fff;border:1px solid #127d55;min-height:49px;border-radius:10px;font-weight:850;cursor:pointer;margin-top:10px;font-size:13px}
+.cedar-public-form-submit:disabled{opacity:.6;cursor:progress}
+.cedar-public-auth-error,.cedar-public-auth-success{padding:12px;border-radius:9px;font-size:11px;line-height:1.5}
+.cedar-public-auth-error{color:#a33647;background:#fff1f3;border:1px solid #e5b7bf}
+.cedar-public-auth-success{color:#167547;background:#ebf9ee;border:1px solid #bce7c9}
+.cedar-public-auth-footnote{font-size:11px;color:#718996;line-height:1.55;margin:17px 0 0}
+@media(max-width:1040px){.cedar-public-hero{gap:25px}.cedar-public-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cedar-public-links{gap:12px}}
+@media(max-width:810px){.cedar-public-header{gap:12px;flex-wrap:wrap;padding:13px 0;min-height:auto}.cedar-public-links{order:3;flex:1 1 100%;justify-content:center;overflow-x:auto;white-space:nowrap;padding-top:10px;border-top:1px solid #e1ebed}.cedar-public-hero{grid-template-columns:1fr;padding-top:35px}.cedar-public-visual{max-width:570px;width:100%;justify-self:center}.cedar-public-hero-copy{text-align:center}.cedar-public-hero-copy>p{margin-inline:auto}.cedar-public-hero-actions,.cedar-public-benefits{justify-content:center}.cedar-public-plan-section,.cedar-public-auth-layout{grid-template-columns:1fr}.cedar-public-auth-layout{max-width:620px}.cedar-public-auth-intro{display:none}.cedar-public-contact{flex-direction:column;align-items:flex-start}}
+@media(max-width:510px){.cedar-public-header,.cedar-public-hero,.cedar-public-section,.cedar-public-contact,.cedar-public-footer,.cedar-public-auth-layout{width:calc(100% - 24px)}.cedar-public-brand-mark{width:37px;height:37px}.cedar-public-brand strong{font-size:13px}.cedar-public-brand small{font-size:8px}.cedar-public-signin,.cedar-public-signup{padding:9px 11px;font-size:10px}.cedar-public-hero h1{font-size:40px}.cedar-public-hero-actions>*{width:100%}.cedar-public-feature-grid,.cedar-public-step-grid{grid-template-columns:1fr}.cedar-public-visual{padding:10px}.cedar-public-board-preview{border-width:6px}.cedar-public-visual-foot{font-size:10px}.cedar-public-section{padding:40px 0}.cedar-public-auth-card{padding:22px}.cedar-public-links{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.cedar-public-site *{scroll-behavior:auto!important;transition:none!important}}
