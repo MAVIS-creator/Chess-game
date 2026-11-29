@@ -75,6 +75,88 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   ].join("");
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
   const notify = (text: string) => { byId("coach-import-status").textContent = text; };
+
+  let liveVoice: CoachLiveVoice | null = null;
+  let selectedPlatform: "chesscom" | "lichess" = "chesscom";
+  const persistSaved = () => {
+    if (!savedChatId) return;
+    historyStore.save({
+      id: savedChatId,
+      label: (messages.find(m => m.role === "student")?.text || title || "Chess study").slice(0, 55),
+      updatedAt: Date.now(),
+      messages: messages.slice(),
+      initialFen: fens[0],
+      moves: moves.slice(),
+      ply,
+      gameTitle: title
+    });
+  };
+  const renderSavedChats = () => {
+    const list = byId("coach-saved-list");
+    list.replaceChildren();
+    const chats = historyStore.list();
+    if (!chats.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No saved chats on this device yet. Tap Save chat to preserve this session.";
+      list.append(empty);
+      return;
+    }
+    for (const chat of chats) {
+      const row = document.createElement("div");
+      row.className = "coach-saved-item";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "coach-saved-open";
+      const date = new Date(chat.updatedAt);
+      open.textContent = chat.label + " · " + (Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString());
+      open.addEventListener("click", () => {
+        liveVoice?.stop();
+        let replay: Chess;
+        try { replay = new Chess(chat.initialFen); } catch { return; }
+        const rebuilt = [replay.fen()];
+        try {
+          for (const san of chat.moves) {
+            replay.move(san);
+            rebuilt.push(replay.fen());
+          }
+        } catch { return; }
+        savedChatId = chat.id;
+        fens = rebuilt;
+        moves = chat.moves.slice();
+        title = chat.gameTitle;
+        messages.splice(0, messages.length, ...chat.messages);
+        goto(chat.ply);
+        renderChat();
+        byId("coach-history-panel").hidden = true;
+        notify("Restored chat and its chess position.");
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "coach-saved-delete";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", "Delete saved chat " + chat.label);
+      remove.addEventListener("click", () => {
+        historyStore.delete(chat.id);
+        if (savedChatId === chat.id) savedChatId = null;
+        renderSavedChats();
+      });
+      row.append(open, remove);
+      list.append(row);
+    }
+  };
+  const resetConversation = () => {
+    liveVoice?.stop();
+    savedChatId = null;
+    messages.splice(0, messages.length, {
+      role: "coach",
+      text: "New Coach Arena chat. Let's explore a chess position or review a completed game."
+    });
+    fens = [START_FEN]; moves = []; title = "Exploration board";
+    goto(0);
+    renderChat();
+    notify("New unsaved chat started.");
+  };
+
   const renderChat = () => {
     const container = byId("coach-messages");
     container.innerHTML = messages.map(m => '<div class="coach-bubble ' + m.role + '"><small>'
