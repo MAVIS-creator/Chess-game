@@ -1,6 +1,6 @@
 import "./styles.css";
 import "./cedarTheme.css";
-import { renderPublicLanding, renderPublicAuth } from "./public/PublicPages";
+import { renderPublicLanding, renderPublicAuth, renderBoardPreview } from "./public/PublicPages";
 import { mountCedarHub } from "./hub/CedarHub";
 import { mountCoachClassroom } from "./coach/CoachClassroom";
 import { archiveCedarGame } from "./coach/cedarGames";
@@ -391,6 +391,22 @@ const renderMenu = () => {
   document.body.classList.remove("game-mode");
   app.innerHTML = `
     <main class="menu-shell cedar-public-home">
+      <header class="cedar-signed-in-header">
+        <div class="cedar-signed-in-brand" aria-label="Cedar Chess">
+          <span class="cedar-signed-in-mark" aria-hidden="true">♞</span>
+          <span><strong>Cedar Chess</strong><small>PLAY · TRAIN · IMPROVE</small></span>
+        </div>
+        <nav class="cedar-signed-in-links" aria-label="Main chess navigation">
+          <a href="#cedar-match-panel">Play</a>
+          <button id="cedar-top-coach" type="button">Coach Arena</button>
+          <button id="cedar-top-dashboard" type="button">Dashboard</button>
+          <button id="cedar-top-help" type="button">Help</button>
+        </nav>
+        <div class="cedar-signed-in-player" aria-label="Signed in as ${escapeHtml(activePlayer.displayName)}">
+          <span aria-hidden="true">${escapeHtml(activePlayer.displayName.charAt(0).toUpperCase())}</span>
+          <strong>${escapeHtml(activePlayer.displayName)}</strong>
+        </div>
+      </header>
       <section class="menu-hero">
         <div class="brand-mark" aria-hidden="true">
           <div class="brand-emblem">
@@ -414,18 +430,15 @@ const renderMenu = () => {
           <div class="menu-chip"><span>Audio</span><strong>Classic move and capture sounds</strong></div>
           <div class="menu-chip"><span>Opponent</span><strong>Single-player vs AI</strong></div>
         </div>
-        <div class="hero-footnote">
-          <div class="hero-status compact">
-            <span class="hero-label">How it plays</span>
-            <strong>Click a piece, then click its highlighted destination.</strong>
+        <div class="cedar-home-chess-preview">
+          <div class="cedar-home-preview-head">
+            <strong>Explore a classic opening</strong>
+            <span>Same pieces as Cedar Play</span>
           </div>
-          <div class="hero-status compact">
-            <span class="hero-label">During the match</span>
-            <strong>Captured pieces slide to the board edge and stay visible.</strong>
-          </div>
+          <div class="cedar-home-preview-board" data-landing-demo aria-label="Static Cedar Chess opening board"></div>
         </div>
       </section>
-      <aside class="menu-panel">
+      <aside class="menu-panel" id="cedar-match-panel">
         <div class="hero-status">
           <span class="hero-label">Match setup</span>
           <strong>Set the match once, then go straight into play.</strong>
@@ -475,6 +488,15 @@ const renderMenu = () => {
       </aside>
     </main>
   `;
+
+  renderBoardPreview(app);
+  document.querySelector<HTMLButtonElement>("#cedar-top-coach")?.addEventListener("click",()=>{
+    void renderCoach();
+  });
+  document.querySelector<HTMLButtonElement>("#cedar-top-dashboard")?.addEventListener("click",()=>{
+    void renderCedarHub("overview");
+  });
+  document.querySelector<HTMLButtonElement>("#cedar-top-help")?.addEventListener("click",renderCedarSupport);
 
   const difficultySelect = document.querySelector<HTMLSelectElement>("#menu-difficulty");
   const playerNameInput = document.querySelector<HTMLInputElement>("#menu-player-name");
