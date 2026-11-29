@@ -79,7 +79,6 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   const c=el("section","","ca-card");c.append(el("h2",name));
   if(subtitle)c.append(el("p",subtitle,"ca-muted"));content.append(c);return c;
  };
- const heading=(name:string)=>{content.replaceChildren();return card(name);};
  const reason=()=>label("Reason for change (10+ characters)");
  const intField=(name:string,value=0)=>{const f=label(name,String(value),"number");f.input.min="0";f.input.step="1";return f;};
  async function change(promise:()=>Promise<unknown>,confirmText=""){
