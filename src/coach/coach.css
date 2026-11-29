@@ -189,3 +189,44 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
 /* Four compact review sources; two columns on phones. */
 .coach-study-nav,.coach-import-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
 @media(max-width:620px) { .coach-study-nav,.coach-import-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Plan-aware AI controls: compact by default, clear numeric limits on expand. */
+.coach-wallet-panel { margin:10px 15px 7px; border:1px solid #5b6a4e; border-radius:11px; background:#1d3224; overflow:hidden; }
+.coach-wallet-panel > summary { cursor:pointer; display:flex; align-items:center; justify-content:space-between; padding:12px; gap:8px; color:#f6ebdb; list-style:none; font-size:.81rem; }
+.coach-wallet-panel > summary::-webkit-details-marker { display:none; }
+.coach-wallet-expand { margin-left:auto; color:#d7b883; font-size:.71rem; }
+#coach-tier-title { font-weight:700; white-space:nowrap; }
+#coach-wallet-summary { color:#d5dcce; font-size:.7rem; text-align:right; }
+.coach-wallet-details { padding:3px 12px 12px; }
+.coach-wallet-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.coach-wallet-stats>div { border:1px solid #415444; border-radius:8px; background:#102419; padding:10px; display:flex; flex-direction:column; gap:4px; }
+.coach-wallet-stats strong { font-size:1rem; color:#eddfbd; font-variant-numeric:tabular-nums; }
+.coach-wallet-stats small { font-size:.66rem; color:#b8c8b7; line-height:1.35; }
+.coach-usage-meter { padding:14px 0 4px; }
+.coach-usage-meter-track { border-radius:10px; background:#0a1610; height:7px; overflow:hidden; }
+#coach-usage-fill { background:linear-gradient(90deg,#93ba90,#d9bd7f); display:block; height:100%; width:0; transition:width .2s; }
+.coach-wallet-details h3 { font-size:.81rem; margin:10px 0; color:#f4e4c6; font-weight:600; }
+.coach-plan-list { display:grid; gap:7px; }
+.coach-plan-row { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid #435643; border-radius:8px; background:#15291d; padding:9px 11px; }
+.coach-plan-row strong { color:#eae1cc; font-size:.79rem; }
+.coach-plan-row small { color:#aabbaa; font-size:.7rem; text-align:right; }
+#coach-account-status { font-size:.72rem; color:#c0cebc; line-height:1.5; }
+#coach-account-refresh { width:100%; background:#293f2d; border:1px solid #63785c; color:#e9ebd7; border-radius:8px; padding:10px; font-size:.77rem; }
+.coach-model-selector { display:grid; gap:5px; margin:7px 15px 3px; font-size:.75rem; color:#d8e3d1; }
+.coach-model-selector select { width:100%; min-width:0; color:#f4ead9; border-radius:9px; background:#12261a; border:1px solid #5d775e; padding:10px; font:inherit; }
+.coach-model-selector select:disabled { opacity:.65; }
+.coach-model-selector small { font-size:.68rem; line-height:1.4; color:#9dba9c; }
+.coach-video-results { margin:0 15px 12px; border:1px solid #485e4a; background:#14281b; border-radius:10px; padding:11px; }
+.coach-video-results[hidden] { display:none !important; }
+.coach-video-results p { font-size:.74rem; color:#c5d0c1; margin:0 0 9px; line-height:1.5; }
+#coach-video-list { display:grid; gap:8px; }
+#coach-video-list a { color:#f7dcaa; display:block; font-size:.82rem; line-height:1.45; padding:8px; border:1px solid #596b53; border-radius:8px; text-decoration:none; overflow-wrap:anywhere; }
+#coach-video-list a:hover { background:#203825; }
+@media(max-width:390px) {
+ .coach-wallet-panel { margin:7px 10px 5px; }
+ .coach-wallet-panel > summary { padding:10px 8px; flex-wrap:wrap; }
+ #coach-wallet-summary { flex:1; }
+ .coach-model-selector { margin:7px 10px; }
+ .coach-wallet-stats {gap:5px;}
+ .coach-wallet-stats>div {padding:8px;}
+}
