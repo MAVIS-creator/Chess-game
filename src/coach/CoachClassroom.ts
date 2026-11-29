@@ -3,7 +3,7 @@ import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
 import { renderFlatPiece } from "../render/flatPieceArtwork";
 import type { PieceRole } from "../game/types";
-import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
+import { CoachHistoryStore } from "./coachHistory";
 import { CoachLiveVoice } from "./coachLiveVoice";
 import "./coach.css";
 
@@ -351,7 +351,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
 
   liveVoice = new CoachLiveVoice(
-    async spokenText => { await ask(spokenText); },
+    async spokenText => {
+      const repliesBefore = messages.filter(m => m.role === "coach").length;
+      await ask(spokenText);
+      if (liveVoice?.active && messages.filter(m => m.role === "coach").length === repliesBefore) {
+        liveVoice.speakReply("I'm still processing that question. Let's try once more.");
+      }
+    },
     (status, active) => {
       const label = byId("coach-live-label");
       const statusNode = byId("coach-live-status");
