@@ -311,7 +311,7 @@ const renderCoach = () => {
   activeSessionCleanup = null;
   if (!activePlayer) { renderAuth(); return; }
   window.history.replaceState(null, "", "/?mode=coach-arena");
-  activeSessionCleanup = mountCoachClassroom(app, activePlayer.displayName, () => {
+  activeSessionCleanup = mountCoachClassroom(app, activePlayer.displayName, activePlayer.id, () => {
     activeSessionCleanup = null;
     window.history.replaceState(null, "", "/");
     renderMenu();
