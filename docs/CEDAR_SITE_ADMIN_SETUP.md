@@ -28,14 +28,14 @@ The \`api/_coachData.js\` backend requires \`SUPABASE_SERVICE_ROLE_KEY\` or \`SU
 
 - \`CEDAR_ADMIN_CONFIG_WRITES_ENABLED=0\` is the default. It should remain off until owner access, payment product controls and spending limits are tested. Only when on may the owner change models, plans, checkout products, AI request ceilings and published knowledge through Admin.
 - \`COACH_AI_ENABLED=0\` until tested rate limits, provider spending controls and live keys are set.
-- \`COACH_MANUAL_PAYMENTS_ENABLED=0\` and \`COACH_MANUAL_PAYMENT_INSTRUCTIONS\` must be configured **together** to show manual checkout. Payment instructions must be approved bank details owned/controlled by the operator.
+- \`COACH_MANUAL_PAYMENTS_ENABLED=0\` stays off until the owner has configured the receiving bank name, account holder, 10-digit account number and optional note under **Admin > Payments & credits > Receiving bank account**, with **Enabled** selected. The customer page only displays these fields after both the owner setting and the deployment switch are on. Do not enter or commit any real bank account in the repository. \`COACH_MANUAL_PAYMENT_INSTRUCTIONS\` is a legacy optional fallback and is not required.
 - \`COACH_BACHS_CHECKOUT_ENABLED=0\`, \`COACH_BACHS_LIVE_ENABLED=0\`, \`BACHS_API_KEY\`, \`BACHS_WEBHOOK_SECRET\`, \`COACH_PUBLIC_ORIGIN\` require a separate Bachs sandbox → live verification process. Never accept a browser redirect as payment proof.
 - Paid Advanced/Master plans are **disabled**, and the database currently has no enabled checkout products.
 
 ## Manual transfer fallback when Bachs is unavailable
 1. Owner configures permitted plans and credit packs in **Admin > Plans & limits** after enabling controlled configuration writes. Use kobo as the price unit, e.g. ₦500 = 50000 kobo.
-2. Configure a verified bank-receiving account in the server-side manual payment instructions. Only then enable manual payments.
-3. Student sees **Manual transfer > Request review** in Coach Arena, supplies a bank reference; the transaction is created as **pending**, with **no credit granted**.
+2. Under **Admin > Payments & credits**, enter the real **Bank name**, **Account holder**, and **10-digit account number**. Save with a meaningful audit reason, then choose **Enabled**. Keep the server-side \`COACH_MANUAL_PAYMENTS_ENABLED=0\` until the bank recipient has been manually checked; switch it to \`1\` only for approved live manual payments.
+3. Student sees the configured bank name, account holder, 10-digit account number and a **Copy account number** button before transferring. They then select the priced credit/pass product and submit the bank reference. The transaction remains **pending**, with **no credit granted**.
 4. Owner opens **Admin > Payments & credits**. Click **Approve** or **Reject** after independent checking of bank records. Enter a meaningful verification/rejection explanation.
 5. The \`cedar_review_manual_payment\` SQL function checks owner role and locks the payment, then **atomically updates status, grants the product exactly once, and logs the decision**. Rejections never credit an account. Retry can resume an already approved but unfulfilled entry.
 6. Student sees **Awaiting admin review / Approved · credited / Rejected** in **My payment requests** and can click Refresh or Contact Cedar support. Never treat a receipt screenshot or entered reference as proof by itself.
@@ -56,3 +56,9 @@ Sections: Overview, Players, Matches, AI & usage, Plans & limits, Payments & cre
 
 ## Repository scope
 Main game remains Cedar Chess; Coach Arena is optional. Site-wide administration is a private third area, not a public dashboard or a rebrand. Follow PR #17 and use this guide to minimize repeated investigation during any Codex handoff.
+
+## Bank recipient verification and limitations
+- The bank settings record is initially empty and disabled. This change does not insert, invent or verify an actual destination account number.
+- Only an owner using a service-role-gated API can save it. The `cedar_set_manual_bank_details` database function validates the 10-digit NUBAN-style number, checks the owner role, and records an audit entry in one transaction.
+- Validation of a 10-digit number does **not** prove the account is owned by the intended business. Check the bank name, recipient name and ownership independently before enabling transfers.
+- A failed bank configuration or disabled deployment flag prevents manual payment requests. On the customer side, the banking card is only displayed when both checks pass.
