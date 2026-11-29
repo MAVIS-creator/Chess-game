@@ -96,10 +96,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     models:Array<{key:string;name:string;minTier:string;creditCost:number;enabled:boolean;unlocked:boolean;usable:boolean}>;
     paymentsEnabled:boolean;
   };
-  let account: CoachAccountState | null = null;
   const updateAccountDisplay = (data: CoachAccountState) => {
     if (dead) return;
-    account = data;
     byId("coach-tier-title").textContent = "✦ " + data.tier.charAt(0).toUpperCase() + data.tier.slice(1);
     byId("coach-wallet-summary").textContent = data.wallet.available + " credits • " +
       Math.max(0,data.usage.messageLimit-data.usage.messages) + " AI turns left";
