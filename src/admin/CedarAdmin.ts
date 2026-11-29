@@ -3,7 +3,7 @@ import "./cedarAdmin.css";
 
 type Role = "owner" | "moderator" | "support";
 type Section = "overview" | "players" | "matches" | "ai" | "plans" |
- "finance" | "support" | "knowledge" | "security" | "audit";
+ "finance" | "support" | "knowledge" | "security" | "staff" | "audit";
 type Data = Record<string, any>;
 const sections: Array<{key:Section;label:string;roles:Role[]}> = [
  {key:"overview",label:"Overview",roles:["owner","moderator","support"]},
@@ -15,6 +15,7 @@ const sections: Array<{key:Section;label:string;roles:Role[]}> = [
  {key:"support",label:"Support inbox",roles:["owner","moderator","support"]},
  {key:"knowledge",label:"Chess knowledge",roles:["owner"]},
  {key:"security",label:"Security",roles:["owner","moderator"]},
+ {key:"staff",label:"Staff access",roles:["owner"]},
  {key:"audit",label:"Audit history",roles:["owner"]}
 ];
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -338,6 +339,33 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   const wallets=card("Wallet balances","Use the Players page to issue a reasoned, audited gift.");
   for(const x of d.wallets||[])add(wallets,val(x.user_id),val(x.available_credits)+" credits");
  }
+ function renderStaff(d:Data){
+  const staff=card("Staff access and role assignments",
+    "Staff use normal Cedar login credentials. Admin access is unlocked only for accounts the owner appoints. Never share an owner's password or API credentials.");
+  staff.append(el("p",val(d.info),"ca-muted"));
+  for(const member of d.staff||[]){
+    const row=add(staff,val(member.user_id),val(member.role)+" · appointed "+when(member.created_at));
+    if(member.role!=="owner"){
+      row.append(button("Revoke staff access",()=>{
+        const reason=window.prompt("State why this staff member's access is being revoked (10+ characters):")||"";
+        void change(()=>post({action:"staff_revoke",userId:member.user_id,role:member.role,reason}),
+          "Remove this staff role immediately?");
+      },"danger"));
+    }
+  }
+  const grant=card("Authorize a staff account",
+    "Have the person create a normal Cedar account first. Copy that account's immutable user ID from Players. Public signups never automatically become administrators.");
+  const user=label("Existing Cedar Auth user ID");
+  const level=select("Staff role",[["support","Support — reply to customer tickets"],
+    ["moderator","Moderator — review players and suspensions"]]);
+  const why=label("Reason for granting access");
+  grant.append(user.field,level.field,why.field,button("Grant staff access",()=>{
+    void change(()=>post({action:"staff_grant",userId:user.input.value.trim(),
+      role:level.menu.value,reason:why.input.value}),
+      "Grant this Cedar account access to the selected staff pages?");
+  }));
+  grant.append(button("Find a player's account ID",()=>{void load("players");},"ca-outline"));
+ }
  function renderSecurity(d:Data){
   const c=card("Site restrictions","Suspensions and their scope, reason, and expiry.");
   for(const x of d.restrictions||[])add(c,val(x.user_id)+" · "+val(x.scope),
@@ -421,6 +449,7 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
     case "support":renderSupport(d);break;
     case "knowledge":renderKnowledge(d);break;
     case "security":renderSecurity(d);break;
+    case "staff":renderStaff(d);break;
     case "audit":renderAudit(d);break;
    }
   }catch(error){
