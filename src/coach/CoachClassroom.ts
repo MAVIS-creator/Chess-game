@@ -69,7 +69,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
-    '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button></div>',
+    '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button></div>',
+    '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
     `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
     '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
     '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Neural expressive laughter, cloud memory and paid subscriptions are not enabled. Do not use engine help during competitive games.</p>',
@@ -502,6 +503,51 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       window.clearTimeout(timer);
       fetchButton.disabled = false;
     }
+  });
+
+  byId("coach-find-videos").addEventListener("click", async () => {
+    const button = byId<HTMLButtonElement>("coach-find-videos");
+    const results = byId("coach-video-results");
+    const list = byId("coach-video-list");
+    results.hidden = false;
+    list.replaceChildren();
+    const topic = byId<HTMLInputElement>("coach-question").value.trim()
+      || [...messages].reverse().find(item => item.role === "student")?.text
+      || "grandmaster endgame training";
+    const status = document.createElement("p");
+    status.textContent = "Searching for chess lessons…";
+    list.append(status);
+    button.disabled = true;
+    try {
+      const headers = await getApiAuthHeaders();
+      if (!headers.Authorization) throw new Error("Please sign in first.");
+      const response = await fetch("/api/coach-videos?q=" + encodeURIComponent(topic), {
+        headers: { Authorization: headers.Authorization }
+      });
+      const payload = await response.json() as {
+        error?: string;
+        videos?: Array<{ url: string; title: string; channel: string }>
+      };
+      if (!response.ok) throw new Error(payload.error || "Video search unavailable.");
+      list.replaceChildren();
+      const videos = Array.isArray(payload.videos) ? payload.videos.slice(0,4) : [];
+      if (!videos.length) {
+        status.textContent = "No relevant videos found. Try a more specific chess topic.";
+        list.append(status);
+      }
+      for (const video of videos) {
+        if (!/^https:\/\/www\.youtube\.com\/watch\?v=[a-zA-Z0-9_-]{11}$/.test(video.url)) continue;
+        const a = document.createElement("a");
+        a.href = video.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = video.title + " · " + video.channel;
+        list.append(a);
+      }
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "Video search unavailable.";
+      list.replaceChildren(status);
+    } finally { button.disabled = false; }
   });
 
   byId("coach-first").addEventListener("click", () => goto(0));
