@@ -229,9 +229,53 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    details.append(body);c.append(details);
   }
   if(!d.writesEnabled)c.append(el("p","Live configuration editing requires explicit server activation.","ca-muted"));
-  const products=card("Available checkout products");
-  for(const x of d.products||[])add(products,val(x.name),
-   val(x.currency)+" "+(Number(x.amount_minor_units)/100).toFixed(2),x.enabled?"Active":"Inactive");
+  const products=card("Payment products",
+   "Configure a daily pass or credits pack. Prices are entered in kobo, so ₦500 is 50000.");
+  if(!d.products?.length)products.append(el("p","No products configured yet.","ca-muted"));
+  if(d.writesEnabled){
+   const id=label("Product ID (lowercase, underscores)","advanced_day");
+   const name=label("Product name","Cedar Advanced · 24h");
+   const purpose=select("Product type",[
+     ["daily_pass","24-hour plan access"],["credit_pack","Credit pack"]
+   ]);
+   const tier=select("Plan for daily pass",[
+     ["advanced","Advanced"],["master","Master"],["","Not applicable to credits"]
+   ]);
+   const credits=intField("Credits granted",0);
+   const duration=intField("Pass duration in hours",24);
+   const price=intField("Price in kobo (₦100 = 10000)",50000);
+   const enabled=select("Product status",[
+     ["false","Disabled"],["true","Available when payment method enabled"]
+   ]);
+   const why=reason();
+   products.append(id.field,name.field,purpose.field,tier.field,
+     credits.field,duration.field,price.field,enabled.field,why.field,
+     button("Save checkout product",()=>{void change(()=>post({
+       action:"set_product",productId:id.input.value.trim(),
+       name:name.input.value.trim(),purpose:purpose.menu.value,
+       planId:purpose.menu.value==="daily_pass"?tier.menu.value:null,
+       credits:Number(credits.input.value),
+       durationHours:Number(duration.input.value),
+       priceMinor:Number(price.input.value),currency:"NGN",
+       enabled:enabled.menu.value==="true",reason:why.input.value
+     }),"Save this product? Purchases will use the exact verified server price.");}));
+   for(const x of d.products||[]){
+    const row=add(products,val(x.name),
+     val(x.currency)+" "+(Number(x.amount_minor_units)/100).toFixed(2),
+     x.enabled?"Enabled":"Disabled");
+    row.append(button("Edit",()=>{
+     id.input.value=val(x.id);name.input.value=val(x.name);
+     purpose.menu.value=val(x.purpose);tier.menu.value=val(x.plan_id||"");
+     credits.input.value=val(x.credits);duration.input.value=val(x.duration_hours);
+     price.input.value=val(x.amount_minor_units);enabled.menu.value=String(x.enabled);
+     id.field.scrollIntoView({behavior:"smooth",block:"center"});
+    }));
+   }
+  }else{
+   for(const x of d.products||[])add(products,val(x.name),
+    val(x.currency)+" "+(Number(x.amount_minor_units)/100).toFixed(2),
+    x.enabled?"Active":"Inactive");
+  }
  }
  function renderFinance(d:Data){
   const c=card("Payment verification",
