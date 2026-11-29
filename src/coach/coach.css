@@ -112,3 +112,76 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
 .coach-preferences label { color:#c1cbbf; font-size:.74rem; line-height:1.5; }
 .coach-preferences select { display:block; margin-top:5px; width:100%; border:1px solid #50604e; border-radius:8px; padding:8px; background:#112219; color:#f5ebd9; font:inherit; font-size:.77rem; }
 @media (max-width:360px) { .coach-preferences {grid-template-columns:1fr;} }
+
+/* Coach Arena compact utilities, saved-chat list and accessible imports. */
+.coach-square .flat-piece-slot { inset:5%; width:90%; height:90%; }
+.coach-square .flat-piece-svg { width:100%; height:100%; }
+.coach-square.dark, .coach-square.light { text-shadow:none; }
+.coach-square.target .flat-piece-slot { z-index:2; }
+.coach-square.target:after { z-index:3; pointer-events:none; opacity:.65; }
+.coach-study-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0 15px; }
+.coach-study-nav button { border:1px solid #526c53; border-radius:9px; padding:10px 6px; background:#1c3024; color:#eedcbb; font-size:clamp(.63rem,1.5vw,.81rem); }
+.coach-import { margin-top:4px; }
+.coach-import summary { list-style:none; display:flex; align-items:center; justify-content:space-between; padding:4px 1px; }
+.coach-import summary::-webkit-details-marker {display:none;}
+.coach-import[open] summary span {transform:rotate(180deg);}
+.coach-import-body { padding:0 1px 8px; }
+.coach-import-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
+.coach-import-tabs button { padding:10px 4px; font-size:.75rem; border-radius:8px; border:1px solid #455b47; color:#d7e1d0; background:#102018; }
+.coach-import-tabs button.active { background:#d6b67f; color:#1a261c; border-color:#d6b67f; font-weight:700; }
+.coach-import-pane[hidden],.coach-history-panel[hidden] { display:none !important; }
+.coach-import-pane { padding:4px 0; }
+.coach-import-pane p { font-size:.78rem; line-height:1.55; color:#c4d0c3; }
+.coach-online-form { display:flex; align-items:end; gap:8px; }
+.coach-online-form label { flex:1; min-width:0; }
+.coach-online-form button { border:0; background:#d8b77f; color:#16231b; border-radius:8px; padding:12px 13px; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.coach-online-form button:disabled {opacity:.6;}
+.coach-online-list { display:grid; gap:7px; padding:10px 0; }
+.coach-online-game { text-align:left; background:#183022; color:#f1eadc; border:1px solid #4d6950; border-radius:9px; padding:11px; line-height:1.5; font-size:.79rem; }
+.coach-session-tools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:11px 15px 4px; }
+.coach-session-tools button { background:#14251b; border:1px solid #435b47; color:#d6e0d1; border-radius:8px; padding:9px 5px; font-size:.72rem; }
+.coach-history-panel { margin:8px 15px; padding:12px; border:1px solid #56674d; border-radius:11px; background:#102118; max-height:235px; overflow-y:auto; }
+.coach-history-panel p { font-size:.73rem; line-height:1.5; color:#b2c0b2; margin:0 0 10px; }
+.coach-saved-item { display:flex; gap:6px; align-items:stretch; margin:7px 0; }
+.coach-saved-item button { border:1px solid #516c52; background:#25392b; color:#f3e6d0; border-radius:8px; padding:9px; font-size:.75rem; }
+.coach-saved-open { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere; }
+.coach-saved-item .coach-saved-delete { color:#ebc5bc; border-color:#76524b; }
+.coach-live-control { margin:12px 15px 7px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:12px; border:1px solid #4c6651; background:#12281c; }
+.coach-live-control button { background:#d6b57d; color:#1b281d; border:0; border-radius:9px; display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 14px; font-weight:750; font-size:.81rem; min-height:42px; }
+.coach-live-control button.is-active {background:#acdfae;}
+.coach-live-control span[role="status"] { font-size:.71rem; color:#bdd1ba; flex:1; min-width:105px; }
+.coach-composer button svg, .coach-live-control button svg { display:block; width:19px; height:19px; }
+.coach-composer #coach-mic { display:grid; place-items:center; }
+@media(max-width:700px) {
+  .coach-hero { padding:15px 2px 16px; }
+  .coach-hero h1 { font-size:clamp(1.75rem,7vw,2.5rem); margin:7px 0 5px; }
+  .coach-hero p { font-size:.77rem; line-height:1.45; max-width:440px; }
+  .coach-eyebrow { font-size:.61rem; letter-spacing:.14em; }
+  .coach-board-side { padding:10px; }
+  .coach-layout { gap:12px; }
+  .coach-profile { padding:13px 14px; }
+  .coach-session-tools { padding:8px 12px 4px; }
+  .coach-live-control { margin:9px 12px 5px; }
+  .coach-talk-side { min-height:0; }
+  .coach-messages { min-height:155px; max-height:300px; padding:12px; }
+  .coach-playback { gap:8px; }
+  .coach-playback > div { gap:5px; }
+  .coach-playback button { min-width:36px; }
+  .coach-moves { max-height:75px; margin:9px 0; }
+  .coach-preview-note { margin:3px 12px 12px; }
+}
+@media(max-width:390px) {
+  .coach-brand strong {font-size:.8rem;}
+  .coach-brand small {font-size:.45rem;}
+  .coach-top button {padding:8px 7px;}
+  .coach-hero h1 {font-size:1.73rem;}
+  .coach-board-wrap {border-width:4px;}
+  .coach-study-nav {gap:4px;}
+  .coach-study-nav button {font-size:.64rem; padding:9px 3px;}
+  .coach-playback button { min-width:31px; padding:7px 6px;}
+  .coach-session-tools {gap:4px;}
+  .coach-session-tools button {font-size:.68rem; padding:10px 4px;}
+  .coach-import-tabs button {font-size:.68rem;}
+  .coach-online-form {display:block;}
+  .coach-online-form button {width:100%; margin-top:5px;}
+}
