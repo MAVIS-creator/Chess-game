@@ -36,6 +36,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let mode: "teach" | "analyze" = "teach";
   let level: "beginner" | "intermediate" | "advanced" = "beginner";
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
+  let selectedModelKey = "cedar-lite";
   let title = "Exploration board";
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
@@ -65,6 +66,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
+    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Browser voice is not metered</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
+    '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><button id="coach-save-chat" type="button">Save chat</button><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
@@ -83,6 +86,88 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
 
   let liveVoice: CoachLiveVoice | null = null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
+
+  type CoachAccountState = {
+    tier:string; aiEnabled:boolean;
+    wallet:{available:number;reserved:number;dailyGrantPending:boolean;dailyGrant:number};
+    usage:{messages:number;messageLimit:number;deepReviews:number;deepReviewLimit:number;
+      voiceSeconds:number;voiceSecondsLimit:number;resetsAt:string};
+    plans:Array<{id:string;name:string;enabled:boolean;priceMinor:number|null;currency:string}>;
+    models:Array<{key:string;name:string;minTier:string;creditCost:number;enabled:boolean;unlocked:boolean;usable:boolean}>;
+    paymentsEnabled:boolean;
+  };
+  let account: CoachAccountState | null = null;
+  const updateAccountDisplay = (data: CoachAccountState) => {
+    if (dead) return;
+    account = data;
+    byId("coach-tier-title").textContent = "✦ " + data.tier.charAt(0).toUpperCase() + data.tier.slice(1);
+    byId("coach-wallet-summary").textContent = data.wallet.available + " credits • " +
+      Math.max(0,data.usage.messageLimit-data.usage.messages) + " AI turns left";
+    byId("coach-credit-balance").textContent = data.wallet.available + " credits";
+    byId("coach-credit-note").textContent = data.wallet.dailyGrantPending ?
+      "+"+data.wallet.dailyGrant+" daily credits when next AI turn starts" : "Daily grant applied";
+    byId("coach-ai-usage").textContent = data.usage.messages + " / " + data.usage.messageLimit;
+    byId("coach-deep-usage").textContent = data.usage.deepReviews + " / " + data.usage.deepReviewLimit;
+    const usedMin = (data.usage.voiceSeconds / 60).toFixed(1);
+    const maxMin = (data.usage.voiceSecondsLimit / 60).toFixed(1);
+    byId("coach-voice-usage").textContent = usedMin + " / " + maxMin + " min";
+    byId("coach-reset-time").textContent = "Daily reset at 00:00 UTC";
+    byId<HTMLElement>("coach-usage-fill").style.width =
+      (data.usage.messageLimit ? Math.min(100,100*data.usage.messages/data.usage.messageLimit) : 0) + "%";
+    const list=byId("coach-plan-list");
+    list.replaceChildren();
+    for (const plan of data.plans) {
+      const item=document.createElement("div");
+      item.className="coach-plan-row";
+      const title=document.createElement("strong");
+      title.textContent=plan.name;
+      const status=document.createElement("small");
+      status.textContent=plan.id===data.tier ? "Current tier" :
+        !plan.enabled ? "Coming later" :
+        plan.priceMinor===null ? "Not priced yet" : "Available after payment activation";
+      item.append(title,status);
+      list.append(item);
+    }
+    const model=byId<HTMLSelectElement>("coach-model");
+    model.replaceChildren();
+    for (const option of data.models) {
+      const opt=document.createElement("option");
+      opt.value=option.key;
+      opt.textContent=option.name+" · "+option.creditCost+" credits"+
+        (!option.unlocked ? " (requires "+option.minTier+")" : !option.usable ? " (offline)" : "");
+      opt.disabled=!option.usable;
+      model.append(opt);
+    }
+    const usable=data.models.filter(x=>x.usable);
+    if (!usable.some(x=>x.key===selectedModelKey)) selectedModelKey=usable[0]?.key||"cedar-lite";
+    model.value=selectedModelKey;
+    model.disabled=usable.length===0;
+    byId("coach-model-note").textContent=usable.length ?
+      "Only models included in your active plan are selectable." :
+      "Cloud AI is disabled or your model provider is not configured. Local study still works.";
+    byId("coach-account-status").textContent=data.paymentsEnabled ?
+      "Payment products are available subject to verification; no credits are granted until confirmed." :
+      "Daily passes, rewarded ads and credit top-ups are not enabled yet.";
+  };
+  const refreshAccount = async () => {
+    try {
+      const headers=await getApiAuthHeaders();
+      if (!headers.Authorization) throw Error("No active session");
+      const response=await fetch("/api/coach-account",{headers:{Authorization:headers.Authorization}});
+      if (!response.ok) throw Error("Account service unavailable");
+      const details=await response.json() as CoachAccountState;
+      if (!dead) updateAccountDisplay(details);
+    } catch {
+      if (!dead) byId("coach-account-status").textContent=
+        "Online credit status unavailable. Local Stockfish study is still accessible.";
+    }
+  };
+  byId<HTMLSelectElement>("coach-model").addEventListener("change",e=>{
+    selectedModelKey=(e.target as HTMLSelectElement).value;
+  });
+  byId("coach-account-refresh").addEventListener("click",()=>{void refreshAccount();});
+  void refreshAccount();
+
   let recentCedarGames: CedarArchivedGame[] = [];
   let cloudChats: SavedCoachChat[] = [];
   let syncTimer: number | null = null;
@@ -388,6 +473,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           body: JSON.stringify({
             question: q,
             fen: queryFen, mode, level, style,
+            modelKey: selectedModelKey,
+            requestKey: crypto.randomUUID(),
             recentMoves: moves.slice(Math.max(0, ply - 8), ply),
             bestMove: best ? best.from + best.to : null,
             dialogue: context
@@ -398,6 +485,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           const result = await response.json() as { answer?: string };
           if (queryVersion === version && typeof result.answer === "string" && result.answer.trim()) {
             reply(result.answer.trim().slice(0, 1800));
+            void refreshAccount();
             return;
           }
         }
@@ -408,7 +496,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     } finally {
       window.clearTimeout(timer);
       chatBusy = false;
-      if (!dead) byId<HTMLButtonElement>("coach-send").disabled = false;
+      if (!dead) {
+        byId<HTMLButtonElement>("coach-send").disabled = false;
+        void refreshAccount();
+      }
     }
   };
 
