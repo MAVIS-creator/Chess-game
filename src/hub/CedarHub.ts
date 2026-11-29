@@ -69,7 +69,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     show(view){void load(view);},
     async mutate(fn,success="Saved successfully"){
       announce("Saving account changes…");
-      try{await fn();announce(success);await load(current);}
+      try{await fn();await load(current);announce(success);}
       catch(error){announce(error instanceof Error?error.message:"Unable to save changes.");}
     }
   };
