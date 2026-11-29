@@ -428,6 +428,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         : "Your game is loaded. You played " + colour + ". Let's review your key decisions.");
     } catch { notify("Could not parse PGN. Check its format and try again."); }
   };
+  // A game opened from the Cedar Account Hub is passed once through session
+  // storage, then parsed through the same legal chess.js PGN loader as uploads.
+  // No arbitrary URL, script or game markup is accepted.
+  try {
+    const queued = sessionStorage.getItem("cedar:pending-study-pgn");
+    sessionStorage.removeItem("cedar:pending-study-pgn");
+    if(queued && queued.length<=100000)loadPgn(queued);
+  } catch { /* Continue with the normal study board when session storage is blocked. */ }
+
   const analyze = async () => {
     if (busy) return;
     const game = gameAt();
