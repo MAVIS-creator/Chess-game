@@ -100,3 +100,17 @@ body.cedar-hub-mode #app{min-height:100dvh;background:linear-gradient(180deg,#f0
 @media(max-width:790px){.ch-frame{grid-template-columns:1fr;gap:12px}.ch-nav{display:flex;overflow-x:auto;gap:7px;position:static;scrollbar-width:thin}.ch-nav-item{flex:0 0 auto;width:auto;white-space:nowrap;padding:8px 11px}.ch-nav-copy small{display:none}.ch-content{grid-template-columns:1fr}.ch-features{grid-template-columns:repeat(2,minmax(0,1fr))}.ch-hero-piece{display:none}.ch-hero{min-height:0}}
 @media(max-width:520px){.ch-shell{padding:10px}.ch-top{align-items:flex-start}.ch-brand strong{font-size:11px}.ch-brand-piece{height:37px;width:37px}.ch-header-actions{gap:6px}.ch-header-actions button{font-size:10px;min-height:36px;padding:7px 8px}.ch-hero{margin:14px 0;padding:17px}.ch-hero h1{font-size:27px}.ch-nav{margin:0 -1px}.ch-metrics{gap:8px}.ch-metric{padding:12px}.ch-metric strong{font-size:22px}.ch-features{grid-template-columns:1fr}.ch-feature{min-height:90px}.ch-main{padding:12px}.ch-line .ch-button{flex:0 0 auto}}
 @media(prefers-reduced-motion:reduce){.ch-shell *{transition:none!important;scroll-behavior:auto!important}}
+
+
+/* Keep helper text readable on white cards: WCAG AA normal-text contrast. */
+.ch-nav-copy small,.ch-metric small,.ch-metric span,.ch-line small,
+.ch-goal>small,.ch-toggle small,.ch-footer,.ch-feature small,.ch-metric span,
+.ch-brand small,.ch-muted,.ch-card p,.ch-loading,
+.ch-hero p,.ch-goal small,.ch-notice small,.ch-product-info small{color:#435f70}
+.ch-nav-copy small,.ch-metric span,.ch-footer{font-size:11px;line-height:1.5}
+.ch-feature small,.ch-line small,.ch-toggle small{font-size:12px}
+.ch-metric span{font-size:11px}
+.ch-metric small{font-size:12px}
+.ch-nav-copy small{font-size:11px}
+.ch-brand small{font-size:11px}
+.ch-metric strong{letter-spacing:-.02em}
