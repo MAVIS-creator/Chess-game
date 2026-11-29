@@ -1,12 +1,16 @@
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
+import { renderFlatPiece } from "../render/flatPieceArtwork";
+import type { PieceRole } from "../game/types";
+import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
+import { CoachLiveVoice } from "./coachLiveVoice";
 import "./coach.css";
 
-const PIECES: Record<string, string> = {
-  wk: "♔", wq: "♕", wr: "♖", wb: "♗", wn: "♘", wp: "♙",
-  bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "\u265F\uFE0E"
+const PIECE_ROLES: Record<string, PieceRole> = {
+  p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king"
 };
+const MIC_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0 M12 17v5 M8 22h8"/></svg>';
 const START_FEN = new Chess().fen();
 type Message = { role: "student" | "coach"; text: string };
 type Recognition = {
@@ -20,7 +24,7 @@ type RecognitionFactory = new () => Recognition;
 const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-export function mountCoachClassroom(root: HTMLElement, playerName: string, onBack: () => void): () => void {
+export function mountCoachClassroom(root: HTMLElement, playerName: string, playerId: string, onBack: () => void): () => void {
   document.body.classList.add("coach-mode");
   const engine = new StockfishEngine();
   let fens = [START_FEN], moves: string[] = [], ply = 0;
@@ -32,6 +36,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
   let title = "Exploration board";
   let recognition: Recognition | null = null;
+  const historyStore = new CoachHistoryStore(playerId);
+  let savedChatId: string | null = null;
   const messages: Message[] = [{
     role: "coach",
     text: "Welcome to Coach Arena! Import a PGN or move the pieces. I can explain chess concepts and use Stockfish to suggest a move."
@@ -50,11 +56,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
     '<details class="coach-import" open><summary>PGN and FEN tools</summary><label>Upload a PGN<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Paste game notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button id="coach-import-fen">Load position</button><p id="coach-import-status" role="status"></p></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
+    '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><button id="coach-save-chat" type="button">Save chat</button><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
+    '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Stored on this device for your Cedar account, not yet cloud synced. You can reopen or delete saved chats.</p><div id="coach-saved-list"></div></section>',
+    '<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>',
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button></div>',
-    '<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" title="Speech input, if supported">🎙</button><button type="submit" id="coach-send">➤</button></form>',
+    '<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>',
     '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
     '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Neural expressive laughter, cloud memory and paid subscriptions are not enabled. Do not use engine help during competitive games.</p>',
     '</aside></section></main>'
@@ -105,7 +114,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, onBac
         + (best?.from === square ? " best-from" : "")
         + (best?.to === square ? " best-to" : "");
       cell.setAttribute("aria-label", square + (piece ? " " + piece.color + piece.type : ""));
-      cell.textContent = piece ? PIECES[piece.color + piece.type] : "";
+      if (piece) {
+        const slot = document.createElement("span");
+        slot.className = "flat-piece-slot";
+        slot.innerHTML = renderFlatPiece(piece.color === "w" ? "white" : "black", PIECE_ROLES[piece.type]);
+        cell.append(slot);
+      }
       cell.addEventListener("click", () => {
         const now = gameAt(), p = now.get(square);
         if (selected) {
