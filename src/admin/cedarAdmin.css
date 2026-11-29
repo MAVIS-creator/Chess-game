@@ -124,3 +124,23 @@ body.cedar-admin-mode #app{background:linear-gradient(155deg,#eff8f4,#f6fbff 370
 .cedar-admin-mode .ca-message p{color:#244e5b}
 .cedar-admin-mode .ca-footer{border-color:#d8e6eb;color:#8093a1}
 .cedar-admin-mode .ca-shell button:focus-visible{outline:2px solid #1175c1;outline-offset:2px}
+
+
+/* Admin light mode typography contrast and safe readable helper sizes. */
+.cedar-admin-mode .ca-hero p,
+.cedar-admin-mode .ca-stat small,
+.cedar-admin-mode .ca-row small,
+.cedar-admin-mode .ca-footer,
+.cedar-admin-mode .ca-brand small,
+.cedar-admin-mode .ca-card p,
+.cedar-admin-mode .ca-muted,
+.cedar-admin-mode .ca-field span,
+.cedar-admin-mode .ca-message small,
+.cedar-admin-mode .ca-nav button,
+.cedar-admin-mode .ca-details summary{color:#445f70}
+.cedar-admin-mode .ca-stat small,.cedar-admin-mode .ca-row small,
+.cedar-admin-mode .ca-brand small,.cedar-admin-mode .ca-footer{font-size:11px;line-height:1.55}
+.cedar-admin-mode .ca-chip{color:#136846}
+.cedar-admin-mode .ca-nav button.active{color:#fff}
+.cedar-admin-mode .ca-brand strong{color:#124a50}
+.cedar-admin-mode .ca-message.staff small{color:#176549}
