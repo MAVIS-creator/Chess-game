@@ -80,6 +80,15 @@ export async function getCoachAccount(db, userId) {
       id:p.id,name:p.name,purpose:p.purpose,planId:p.plan_id,credits:p.credits,
       priceMinor:p.amount_minor_units,currency:p.currency
     })),
-    paymentsEnabled:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1" && (products || []).length > 0
+    manualEnabled:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1" &&
+      Boolean(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS),
+    bachsEnabled:process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" &&
+      Boolean(process.env.BACHS_API_KEY) && Boolean(process.env.COACH_PUBLIC_ORIGIN),
+    manualInstructions:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"
+      ? String(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS||"").slice(0,600) : "",
+    paymentsEnabled:((process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1" &&
+       Boolean(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS)) ||
+       (process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" && Boolean(process.env.BACHS_API_KEY)))
+       && (products || []).length > 0
   };
 }
