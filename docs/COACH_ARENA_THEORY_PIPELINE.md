@@ -22,3 +22,13 @@ The script extracts selectable PDF text, breaks it into source-labelled passages
 At runtime, api/coachTheory.js combines the reviewed generated material with Cedar's original theory lessons. The server retrieves a few relevant passages without external embedding costs. Stockfish/Syzygy and chess.js verify concrete moves; RAG does not change the language model's neural weights.
 
 Do not enable a PDF upload UI for students. Do not add runtime PDF parsing dependencies, vector infrastructure, or paid embedding calls without cost review.
+## New publication guard
+
+A rights declaration alone no longer publishes PDF passages. Each manifest source
+must also include `reviewed_sha256` matching the exact PDF and `approved_pages`
+(an array of independently reviewed page numbers). Changed PDFs invalidate approval.
+Low-text/scanned and unreviewed pages enter `api/coachKnowledge.generated.review.json`.
+Review diagrams and legal SAN/PGN with chess.js/Stockfish before adding a page.
+Runtime retrieval excludes generated rows missing rights, review, source hash,
+page, license or source URL. Original Cedar notes remain the fallback. No external
+PDF corpus was acquired in this development cycle.

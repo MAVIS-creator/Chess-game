@@ -299,6 +299,16 @@ export default async function handler(req,res){
       if(error)throw Error("Could not update notification");
       return sendJson(res,200,{ok:true});
     }
+    if(action==="memory_create"){
+      const prefs=await currentPrefs(db,player.id);
+      if(prefs.remember_coaching!==true)return sendJson(res,403,{error:"Enable Remember coaching notes before saving a learning note."});
+      const topic=clean(body.topic,100),summary=clean(body.summary,600),category=clean(body.category,30);
+      if(!topic||!summary||!categories.has(category))return sendJson(res,400,{error:"Choose a category, topic and learning note."});
+      const {data:prior,error:readError}=await db.from("coach_memories").select("id").eq("user_id",player.id).eq("topic",topic).eq("summary",summary).limit(1);
+      if(readError)throw Error("Memory unavailable");if(prior?.length)return sendJson(res,200,{ok:true,duplicate:true});
+      const {error}=await db.from("coach_memories").insert({user_id:player.id,category,topic,summary,provenance:"user_confirmed_note_not_engine_verdict"});
+      if(error)throw Error("Memory save unavailable");return sendJson(res,201,{ok:true});
+    }
     if(action==="privacy_clear"){
       const scope=clean(body.scope,40);
       if(body.confirm!=="DELETE" ||

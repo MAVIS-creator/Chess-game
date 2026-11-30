@@ -76,7 +76,7 @@ export default async function handler(req,res) {
     amount_minor_units:product.amount_minor_units,currency:product.currency,
     purpose:product.purpose,plan_id:product.plan_id,
     credits_to_grant:product.credits,duration_hours:product.duration_hours,
-    receipt_reference:reference,status:"pending"
+    receipt_reference:reference,status:"pending",provider_environment:method==="bachs"?(process.env.COACH_BACHS_LIVE_ENABLED==="1"?"live":"sandbox"):null
   };
   const {data:payment,error:insertError}=await db.from("coach_payments")
     .insert(payload).select("id").single();
@@ -116,8 +116,10 @@ export default async function handler(req,res) {
     if (typeof checkoutId!=="string" || !/^chk_[a-zA-Z0-9_-]{6,80}$/.test(checkoutId))
       throw Error("Invalid checkout identifier");
     const url=new URL(checkoutUrl);
-    const trustedHosts=useLive?["checkout.bachs.io"]:["sandbox-checkout.bachs.io"];
-    if (url.protocol!=="https:" || !trustedHosts.includes(url.hostname))
+    // Official sandbox API examples return the same hosted checkout domain.
+    // Environment authority is API host/key plus stored environment, not URL.
+    const trustedHosts=["checkout.bachs.io"];
+    if (url.protocol!=="https:" || url.username || url.password || !trustedHosts.includes(url.hostname))
       throw Error("Untrusted checkout URL");
     const {error:updateError}=await db.from("coach_payments").update({
       provider_reference:checkoutId

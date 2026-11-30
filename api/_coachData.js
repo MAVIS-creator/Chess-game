@@ -1,3 +1,4 @@
+import { permittedModel } from "./_coachCost.js";
 import { createClient } from "@supabase/supabase-js";
 
 /**
@@ -61,7 +62,7 @@ export async function getCoachAccount(db, userId) {
       .eq("user_id",userId).eq("status","active").lte("starts_at",now.toISOString())
       .gt("expires_at",now.toISOString()).order("expires_at",{ascending:false}).limit(10),
     db.from("coach_plans").select("id,display_name,enabled,daily_chat_limit,daily_voice_seconds,daily_deep_reviews,daily_credit_grant,price_minor_units,currency"),
-    db.from("coach_models").select("model_key,display_name,provider,min_tier,credit_cost,max_output_tokens,enabled").order("credit_cost"),
+    db.from("coach_models").select("model_key,display_name,provider,provider_model,min_tier,credit_cost,max_output_tokens,enabled").order("credit_cost"),
     db.from("coach_wallets").select("available_credits,reserved_credits").eq("user_id",userId).maybeSingle(),
     db.from("coach_usage_daily").select("ai_messages,deep_reviews,voice_seconds,output_tokens")
       .eq("user_id",userId).eq("day_utc",today).maybeSingle(),
@@ -81,10 +82,15 @@ export async function getCoachAccount(db, userId) {
     .sort((a,b)=>tierRank(b.plan_id)-tierRank(a.plan_id));
   const tier = activeEntitlements[0]?.plan_id || "lite";
   const config = (plans || []).find(x=>x.id===tier);
-  const aiEnabled = process.env.COACH_AI_ENABLED === "1";
+  const paidConfigured=process.env.COACH_AI_ENABLED==='1'||process.env.COACH_NEURAL_VOICE_ENABLED==='1';
+  const control=paidConfigured?await db.rpc('coach_cost_overview'):{data:null,error:null};
+  const costReady=!control.error&&control.data?.policy?.enabled===true;
+  const rates=new Set((control.data?.rates||[]).filter(r=>r.enabled&&Date.parse(r.validUntil)>Date.now()).map(r=>r.model));
+  const aiEnabled = process.env.COACH_AI_ENABLED === "1" && costReady;
   const bonusCredits=(bonuses||[]).reduce((sum,item)=>sum+Number(item.credits_remaining||0),0);
   const firstBonusExpiry=(bonuses||[]).map(item=>item.expires_at).sort()[0]||null;
   return {
+    neuralVoiceReady:process.env.COACH_NEURAL_VOICE_ENABLED==='1' && process.env.COACH_PRIVATE_GPU_ENABLED==='1' && Boolean(process.env.COACH_VOICE_URL) && costReady && rates.has('cedar-chatterbox') && tier!=='lite' && config?.daily_voice_seconds>0,
     tier, validUntil: activeEntitlements[0]?.expires_at || null,
     plans: (plans || []).map(p=>({
       id:p.id,name:p.display_name,enabled:p.enabled,priceMinor:p.price_minor_units,
@@ -105,7 +111,7 @@ export async function getCoachAccount(db, userId) {
       key:m.model_key,name:m.display_name,provider:m.provider,minTier:m.min_tier,
       creditCost:m.credit_cost,maxOutputTokens:m.max_output_tokens,enabled:m.enabled,
       unlocked:m.enabled && tierRank(tier)>=tierRank(m.min_tier),
-      usable:aiEnabled && m.enabled && tierRank(tier)>=tierRank(m.min_tier) && isProviderReady(m.provider)
+      usable:aiEnabled && permittedModel(m) && rates.has(m.model_key) && tierRank(tier)>=tierRank(m.min_tier) && isProviderReady(m.provider)
     })),
     products:(products||[]).map(p=>({
       id:p.id,name:p.name,purpose:p.purpose,planId:p.plan_id,credits:p.credits,

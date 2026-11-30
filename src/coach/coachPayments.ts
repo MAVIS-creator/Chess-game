@@ -108,7 +108,7 @@ export function mountCoachPaymentControls(
       });
       if (method==="bachs" && typeof data.checkoutUrl==="string") {
         const url=new URL(data.checkoutUrl);
-        if (!["sandbox-checkout.bachs.io","checkout.bachs.io"].includes(url.hostname) ||
+        if (url.hostname!=="checkout.bachs.io" || url.username || url.password ||
             url.protocol!=="https:") throw Error("Unexpected payment link.");
         window.location.assign(data.checkoutUrl);
         return;

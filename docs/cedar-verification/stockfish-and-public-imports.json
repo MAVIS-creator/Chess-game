@@ -1,0 +1,40 @@
+{
+  "mode": "LOCAL_EXISTING_STOCKFISH19_CPU_NO_PAID_MODELS",
+  "providerBenchmarks": {
+    "groq": "BLOCKED_DISABLED_NO_TEST_BUDGET",
+    "chatterbox": "BLOCKED_VOICE_REFERENCE_AND_PAID_STAGE",
+    "kokoro": "METADATA_ONLY",
+    "advanced": "DISABLED",
+    "master": "DISABLED"
+  },
+  "engine": [
+    {
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "move": "e2e4",
+      "legal": true,
+      "latencyMs": 254
+    },
+    {
+      "fen": "7k/8/8/8/8/8/5K2/6R1 w - - 0 1",
+      "move": "f2e3",
+      "legal": true,
+      "latencyMs": 252
+    }
+  ],
+  "publicImports": [
+    {
+      "platform": "chesscom",
+      "user": "erik",
+      "completedGames": 8,
+      "legalReplays": true,
+      "latencyMs": 1317
+    },
+    {
+      "platform": "lichess",
+      "user": "thibault",
+      "completedGames": 8,
+      "legalReplays": true,
+      "latencyMs": 817
+    }
+  ]
+}

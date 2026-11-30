@@ -443,3 +443,10 @@ body.coach-mode .coach-profile small,body.coach-mode .coach-playback small,
 body.coach-mode .coach-wallet-stats small,body.coach-mode .coach-plan-row small,
 body.coach-mode .coach-my-payment small,body.coach-mode .coach-bank-row small{font-size:12px;line-height:1.5}
 body.coach-mode .coach-preview-note,body.coach-mode .coach-model-selector small{font-size:12px}
+/* Additional controls follow the existing Cedar palette and responsive rhythm. */
+.coach-live-control { flex-wrap: wrap; gap: .65rem; }
+.coach-live-control label { display:flex; align-items:center; gap:.5rem; font-size:.85rem; color:#153f57; }
+.coach-engine-strip { flex-wrap:wrap; gap:.5rem; }
+.coach-live-control button, .coach-engine-strip button { min-height:40px; }
+.coach-live-control label:has(input:disabled) { opacity:.8; }
+.coach-video-results a { overflow-wrap:anywhere; }

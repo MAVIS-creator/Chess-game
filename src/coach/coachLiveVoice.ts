@@ -29,10 +29,13 @@ export class CoachLiveVoice {
   private speaking = false;
   private restartTimer: number | null = null;
   private failures = 0;
+  private turn: AbortController | null = null;
+  private epoch = 0;
 
   constructor(
-    private readonly onTranscript: (text: string) => Promise<void>,
-    private readonly onStatus: (text: string, active: boolean) => void
+    private readonly onTranscript: (text: string, signal?: AbortSignal) => Promise<void>,
+    private readonly onStatus: (text: string, active: boolean) => void,
+    private readonly neural?: ()=>((text:string,signal:AbortSignal)=>Promise<void>)|null
   ) {}
 
   get active(): boolean { return this.enabled; }
@@ -56,6 +59,9 @@ export class CoachLiveVoice {
   }
 
   stop(): void {
+    this.epoch++;
+    this.turn?.abort();
+    this.turn=null;
     this.enabled = false;
     this.thinking = false;
     this.speaking = false;
@@ -74,6 +80,13 @@ export class CoachLiveVoice {
     this.onStatus("Live Talk is off", false);
   }
 
+  interrupt():void {
+    if(!this.enabled)return;
+    this.turn?.abort();this.turn=null;this.epoch++;
+    window.speechSynthesis?.cancel();this.thinking=false;this.speaking=false;
+    this.queueListen();
+  }
+
   /**
    * Called when an AI response arrives; speaking begins immediately after
    * the browser finishes/abandons recognition. The next turn resumes when
@@ -85,6 +98,16 @@ export class CoachLiveVoice {
     this.listening = false;
     try { this.recognition?.stop(); } catch { /* Already stopped. */ }
     if (!text.trim()) { this.queueListen(); return; }
+    this.turn?.abort();this.turn=new AbortController();
+    const signal=this.turn.signal;const epoch=++this.epoch;
+    const synth=this.neural?.();
+    if(synth){
+      this.speaking=true;this.onStatus("Cedar enhanced voice · Interrupt or End to stop",true);
+      void synth(text,signal).catch(()=>{
+        if(!signal.aborted)this.onStatus("Enhanced voice unavailable. Use browser voice or text.",true);
+      }).finally(()=>{if(this.enabled&&epoch===this.epoch&&!signal.aborted){this.speaking=false;this.queueListen();}});
+      return;
+    }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-US";
@@ -96,7 +119,7 @@ export class CoachLiveVoice {
     this.speaking = true;
     this.onStatus("Cedar is speaking · tap End to interrupt", true);
     const done = () => {
-      if (!this.enabled) return;
+      if (!this.enabled || epoch!==this.epoch) return;
       this.speaking = false;
       this.queueListen();
     };
@@ -126,7 +149,7 @@ export class CoachLiveVoice {
     r.continuous = false;
     r.interimResults = true;
     r.onresult = event => {
-      if (!this.enabled || this.thinking) return;
+      if (!this.enabled || this.thinking || this.speaking || this.recognition!==r) return;
       const from = event.resultIndex || 0;
       for (let i = from; i < event.results.length; i++) {
         const result = event.results[i];
@@ -137,7 +160,10 @@ export class CoachLiveVoice {
           this.listening = false;
           this.onStatus("Thinking about your question…", true);
           try { r.stop(); } catch { /* Ended naturally. */ }
-          void this.onTranscript(spoken).catch(() => {
+          this.turn?.abort();this.turn=new AbortController();
+          const signal=this.turn.signal;const epoch=++this.epoch;
+          void this.onTranscript(spoken,signal).catch(() => {
+            if(signal.aborted||epoch!==this.epoch)return;
             this.thinking = false;
             this.speakReply("I couldn't complete that response. Try again.");
           });

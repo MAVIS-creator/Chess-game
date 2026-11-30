@@ -8,20 +8,29 @@
     "predev": "npm run prepare:stockfish",
     "dev": "vite",
     "prebuild": "npm run prepare:stockfish",
-    "build": "npm run test:chess && npm run test:contrast && tsc && vite build",
+    "build": "npm run test:chess && npm run test:contrast && npm run test:coach && tsc && vite build",
     "preview": "vite preview",
     "test:chess": "node scripts/run-chess-controls-tests.mjs",
-    "test:contrast": "node scripts/check-cedar-contrast.mjs"
+    "test:contrast": "node scripts/check-cedar-contrast.mjs",
+    "test:coach": "node --test tests/*.test.mjs && node scripts/run-coach-voice-tests.mjs",
+    "test:browser": "node scripts/cedar-browser-qa.mjs",
+    "benchmark:cedar": "node scripts/cedar-benchmark.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.105.4",
+    "@supabase/supabase-js": "2.105.4",
     "chess.js": "^1.4.0",
+    "google-auth-library": "11.3.4",
     "stockfish": "19.0.1",
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@types/three": "^0.184.1",
+    "playwright": "1.60.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.7"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

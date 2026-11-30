@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual, createHash } from "node:crypto";
 import { sendJson } from "./_auth.js";
 import { coachDb } from "./_coachData.js";
 
@@ -25,7 +25,7 @@ async function rawBody(req) {
   return Buffer.concat(chunks);
 }
 
-function verifyBachsSignature(req,raw,secret) {
+export function verifyBachsSignature(req,raw,secret) {
   if (!secret || !raw?.length || raw.length>MAX_BYTES) return false;
   const v2=String(req.headers["x-bachs-signature-v2"] || "");
   const timestamp= v2 ? v2.split(",").map(p=>p.trim()).find(p=>p.startsWith("t="))?.slice(2)
@@ -42,7 +42,7 @@ function verifyBachsSignature(req,raw,secret) {
     return timingSafeEqual(expected,Buffer.from(hex,"hex"));
   });
 }
-function toMinor(value) {
+export function toMinor(value) {
   if (typeof value!=="string" && typeof value!=="number") return null;
   const x=String(value);
   if (!/^\d{1,11}(?:\.\d{1,2})?$/.test(x)) return null;
@@ -56,7 +56,7 @@ export default async function handler(req,res) {
     res.setHeader("Allow","POST");
     return sendJson(res,405,{error:"POST required"});
   }
-  if (!process.env.BACHS_WEBHOOK_SECRET)
+  if (process.env.COACH_BACHS_WEBHOOK_ENABLED!=="1" || !process.env.BACHS_ACCOUNT_ID || !process.env.BACHS_WEBHOOK_SECRET)
     return sendJson(res,503,{error:"Webhook signing secret is not configured."});
   let raw;
   try { raw=await rawBody(req); }
@@ -66,48 +66,24 @@ export default async function handler(req,res) {
   let event;
   try {event=JSON.parse(raw.toString("utf8"));}
   catch {return sendJson(res,400,{error:"Malformed event."});}
-  if (event?.type!=="collection.succeeded") {
-    return sendJson(res,200,{received:true,processed:false});
-  }
-  const id=event?.id;
-  const payload=event?.data;
-  if (typeof id!=="string" || !/^evt_[a-zA-Z0-9_-]{6,100}$/.test(id) ||
-      typeof payload?.checkout_id!=="string" ||
-      !/^chk_[a-zA-Z0-9_-]{6,80}$/.test(payload.checkout_id) ||
-      payload?.status!=="SUCCEEDED" ||
-      typeof payload?.currency!=="string" || !/^[A-Z]{3}$/.test(payload.currency)) {
-    return sendJson(res,400,{error:"Unexpected payment payload."});
-  }
-  const amount=toMinor(payload.amount);
-  if (amount===null) return sendJson(res,400,{error:"Unexpected payment amount."});
-  const db=coachDb();
-  if (!db) return sendJson(res,503,{error:"Payment database unavailable."});
-  const {data:payment,error:readError}=await db.from("coach_payments")
-    .select("id,status,provider_reference,amount_minor_units,currency,processed_at")
-    .eq("provider","bachs").eq("provider_reference",payload.checkout_id).maybeSingle();
-  if (readError) return sendJson(res,503,{error:"Payment lookup failed."});
-  if (!payment) return sendJson(res,200,{received:true,processed:false});
-  if (payment.amount_minor_units!==amount || payment.currency!==payload.currency) {
-    return sendJson(res,400,{error:"Payment amount or currency mismatch."});
-  }
-  if (payment.processed_at) return sendJson(res,200,{received:true,processed:true,duplicate:true});
-  if (payment.status==="pending") {
-    const {data:updated,error:updateError}=await db.from("coach_payments").update({
-      status:"verified",provider_event_id:id,reviewed_at:new Date().toISOString()
-    }).eq("id",payment.id).eq("status","pending").select("id").maybeSingle();
-    if (updateError) return sendJson(res,503,{error:"Could not record successful payment."});
-    if (updated) {
-      await db.from("coach_payment_audit").insert({
-        payment_id:payment.id,action:"bachs_verified",note:"Signed collection.succeeded event"
-      });
-    }
-  }
-  // Webhook delivery is at-least-once. Fulfilment is idempotent in one SQL transaction.
-  const {data:result,error:fulfilError}=await db.rpc("coach_fulfill_payment",{
-    p_payment_id:payment.id
+  if(event?.organization_id!==process.env.BACHS_ACCOUNT_ID)return sendJson(res,400,{error:"Merchant identity mismatch."});
+  const known=new Set(['collection.succeeded','collection.failed','checkout.expired','refund.paid']);
+  if(!known.has(event?.type))return sendJson(res,200,{received:true,processed:false});
+  const payload=event.data;
+  const id=event.id;
+  if(typeof id!=='string'||!/^evt_[a-zA-Z0-9_-]{6,100}$/.test(id)||!payload)return sendJson(res,400,{error:'Unexpected event identity.'});
+  const refund=event.type==='refund.paid';
+  if((refund&&payload.status!=='paid')||(!refund&&payload.status!==({'collection.succeeded':'SUCCEEDED','collection.failed':'FAILED','checkout.expired':'expired'}[event.type])))return sendJson(res,400,{error:'Unexpected payment status.'});
+  if((!refund&&!/^chk_[a-zA-Z0-9_-]{6,80}$/.test(payload.checkout_id||''))||(refund&&!/^ch_[a-zA-Z0-9_-]{6,80}$/.test(payload.charge_id||'')))return sendJson(res,400,{error:'Unexpected payment reference.'});
+  if((refund||event.type.startsWith('collection.'))&&!/^ch_[a-zA-Z0-9_-]{6,80}$/.test(payload.charge_id||''))return sendJson(res,400,{error:'Unexpected charge identity.'});
+  const amount=refund?null:toMinor(payload.amount);
+  if(!refund&&(amount===null||!/^[A-Z]{3}$/.test(payload.currency||'')))return sendJson(res,400,{error:'Invalid amount/currency.'});
+  const db=coachDb();if(!db)return sendJson(res,503,{error:'Payment accounting unavailable.'});
+  const {data,error}=await db.rpc('coach_reconcile_bachs',{
+    p_event:id,p_hash:createHash('sha256').update(raw).digest('hex'),p_type:event.type,
+    p_checkout:refund?null:payload.checkout_id,p_charge:payload.charge_id||null,
+    p_amount:amount,p_currency:refund?null:payload.currency,p_environment:process.env.COACH_BACHS_LIVE_ENABLED==='1'?'live':'sandbox'
   });
-  if (fulfilError || !result?.fulfilled) {
-    return sendJson(res,503,{error:"Payment verified but credit/plan fulfilment needs retry."});
-  }
-  return sendJson(res,200,{received:true,processed:true});
+  if(error||data?.retry)return sendJson(res,503,{error:'Reconciliation pending; provider retry required.'});
+  return sendJson(res,200,data);
 }

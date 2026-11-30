@@ -1,3 +1,9 @@
 node_modules/
 dist/
 .env
+knowledge_sources/
+deploy/cedar-voice/models/
+artifacts/
+__pycache__/
+supabase/.temp/
+public/stockfish/

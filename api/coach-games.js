@@ -11,7 +11,7 @@ const VALID_PLATFORMS = new Set(["chesscom", "lichess"]);
 async function fetchBounded(url, accept, signal) {
   const response = await fetch(url, {
     headers: { Accept: accept, "User-Agent": "Cedar-Chess-Coach-Arena/0.1 (+public completed game export)" },
-    signal
+    signal,redirect:"error"
   });
   if (!response.ok) throw new Error("Public game export unavailable (" + response.status + ").");
   const len = Number(response.headers.get("content-length") || "0");
@@ -43,13 +43,15 @@ function splitPgn(pgn) {
   const parts = pgn.trim().split(/(?=^\[Event\s+")/m).filter(Boolean);
   return parts.length ? parts : [pgn];
 }
-function gameCard(pgn, fallbackId) {
+export function gameCard(pgn, fallbackId) {
   if (typeof pgn !== "string" || !pgn.trim() || pgn.length > MAX_GAME_BYTES) return null;
   try {
     const game = new Chess();
     game.loadPgn(pgn);
     const h = game.getHeaders();
-    if (game.history().length === 0 || h.Result === "*") return null;
+    const declared=pgn.match(/^\[Result "([^"]+)"\]/m)?.[1];
+    if(!["1-0","0-1","1/2-1/2"].includes(declared)||declared!==h.Result)return null;
+    if (game.history().length === 0 || !["1-0","0-1","1/2-1/2"].includes(h.Result)) return null;
     if (/\b(?:in progress|playing now|live game)\b/i.test(h.Event || "")) return null;
     return {
       id: fallbackId,
@@ -63,7 +65,7 @@ function gameCard(pgn, fallbackId) {
   } catch { return null; }
 }
 
-async function chesscomGames(username, signal) {
+export async function chesscomGames(username, signal) {
   // Official public monthly archives: choose the newest populated month.
   const raw = await fetchBounded(
     "https://api.chess.com/pub/player/" + encodeURIComponent(username) + "/games/archives",
@@ -80,17 +82,18 @@ async function chesscomGames(username, signal) {
     const text = await fetchBounded(address, "application/json", signal);
     const rows = JSON.parse(text)?.games;
     if (!Array.isArray(rows)) continue;
+    const seen=new Set();
     const result = rows
       .slice(-MAX_GAMES * 2)
       .reverse()
       .map((g, i) => gameCard(g?.pgn, "chesscom-" + String(g?.uuid || i)))
-      .filter(Boolean);
+      .filter(Boolean).filter(g=>{if(seen.has(g.pgn))return false;seen.add(g.pgn);return true;});
     if (result.length) return result.slice(0, MAX_GAMES);
   }
   return [];
 }
 
-async function lichessGames(username, signal) {
+export async function lichessGames(username, signal) {
   const url = "https://lichess.org/api/games/user/" + encodeURIComponent(username)
     + "?max=" + MAX_GAMES + "&moves=true&tags=true&clocks=false&evals=false&opening=true&ongoing=false&finished=true&sort=dateDesc";
   const text = await fetchBounded(url, "application/x-chess-pgn", signal);

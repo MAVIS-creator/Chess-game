@@ -179,6 +179,11 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   for(const x of d.archives||[])add(a,val(x.difficulty),val(x.human_result)+" · "+val(x.move_count)+" plies",when(x.created_at));
  }
  function renderAi(d:Data){
+  const cost=card("Durable dollar controls","Separate from Cedar credits and request counters. Unknown provider costs remain held; no automatic ledger reset.");
+  const controls=d.costControls;
+  if(!controls||controls.migrationRequired)cost.append(el("p","Cost migration not installed. Paid routes must remain off."));
+  else{add(cost,"Policy",controls.policy?.enabled?"Enabled":"Disabled");add(cost,"Monthly ceiling","$"+(Number(controls.policy?.monthly_microusd||0)/1e6).toFixed(2));add(cost,"Encumbered authorization","$"+(Number(controls.encumbered_microusd||0)/1e6).toFixed(4));add(cost,"Uncertain calls",String(controls.uncertain||0));}
+
   const b=d.budget||{};
   const c=card("Global AI request caps",
    "These limits count model requests, not money. Also configure billing limits at your AI provider.");
@@ -279,6 +284,8 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   }
  }
  function renderFinance(d:Data){
+  if(d.reconciliation?.length){const queue=card("Provider reconciliation needed","Signed refund events need independent review, including partial refunds and already-spent credits. No automatic wallet reversal.");for(const item of d.reconciliation)add(queue,val(item.event_type),val(item.payment_id),when(item.created_at));}
+
   const bank=card("Receiving bank account",
     "Only the owner can configure this account. Cedar displays the verified recipient on the student payment page when manual checkout is enabled.");
   const settings=d.bank||{};

@@ -1,3 +1,4 @@
+import { speakNeural } from "./neuralVoice";
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
@@ -57,7 +58,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
-    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button></div>',
+    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review game sample</button><button id="coach-batch-cancel" hidden>Cancel review</button></div>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<div class="coach-moves" id="coach-moves"></div>',
     '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
@@ -74,11 +75,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><button id="coach-save-chat" type="button">Save chat</button><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
-    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
+    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><label><input type="checkbox" id="coach-neural" disabled> <span id="coach-neural-note">Enhanced female voice (not activated)</span></label><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
-    '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button></div>',
+    '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
     `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
     '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
@@ -89,6 +90,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const notify = (text: string) => { byId("coach-import-status").textContent = text; };
 
   let liveVoice: CoachLiveVoice | null = null;
+  let batchAbort:AbortController|null=null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
 
   type CoachAccountState = {
@@ -146,6 +148,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       opt.disabled=!option.usable;
       model.append(opt);
     }
+    if(!data.models.length){const opt=document.createElement("option");opt.value="cedar-lite";opt.textContent="Local study · cloud coach inactive";model.append(opt);}
     const usable=data.models.filter(x=>x.usable);
     if (!usable.some(x=>x.key===selectedModelKey)) selectedModelKey=usable[0]?.key||"cedar-lite";
     model.value=selectedModelKey;
@@ -167,7 +170,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const response=await fetch("/api/coach-account",{headers:{Authorization:headers.Authorization}});
       if (!response.ok) throw Error("Account service unavailable");
       const details=await response.json() as CoachAccountState;
-      if (!dead) updateAccountDisplay(details);
+      if (!dead) {updateAccountDisplay(details);
+        const neural=byId<HTMLInputElement>("coach-neural");
+        neural.disabled=!(details as CoachAccountState & {neuralVoiceReady?:boolean}).neuralVoiceReady;
+        if(neural.disabled)neural.checked=false;
+        byId("coach-neural-note").textContent=neural.disabled?"Enhanced female voice (not activated)":"Enhanced female voice (private staging)";
+      }
     } catch {
       if (!dead) byId("coach-account-status").textContent=
         "Online credit status unavailable. Local Stockfish study is still accessible.";
@@ -437,7 +445,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if(queued && queued.length<=100000)loadPgn(queued);
   } catch { /* Continue with the normal study board when session storage is blocked. */ }
 
-  const analyze = async () => {
+  const analyze = async (signal?:AbortSignal) => {
     if (busy) return;
     const game = gameAt();
     if (game.isGameOver()) { reply("This game has finished. Rewind to a position you'd like to analyze."); return; }
@@ -457,7 +465,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       renderBoard();
       reply("Stockfish suggests " + legalMove.san + ". The green highlighted squares show the proposed move. Try exploring the continuation on the board.");
     } catch {
-      if (!dead && v === version) reply("The engine is unavailable right now. Try again or continue studying the moves locally.");
+      if (!dead && !signal?.aborted && v === version) reply("The engine is unavailable right now. Try again or continue studying the moves locally.");
     } finally {
       busy = false;
       if (!dead) byId<HTMLButtonElement>("coach-analyze").disabled = false;
@@ -472,7 +480,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (/stalemate/.test(lower)) return "Stalemate means a player has no legal move but their king is not in check, so the result is a draw.";
     return "I can offer local chess explanations and Stockfish move suggestions. Open-ended conversations require the optional, authenticated AI service.";
   };
-  const ask = async (question: string) => {
+  const ask = async (question: string, signal?:AbortSignal) => {
     const q = question.trim().slice(0, 500);
     if (!q || chatBusy || dead) return;
     const context = messages.slice(-4).map(item => ({ role: item.role, text: item.text.slice(0, 500) }));
@@ -480,7 +488,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     renderChat();
     byId<HTMLInputElement>("coach-question").value = "";
     if (/best move|strongest move|stockfish|analy[sz]e/.test(q.toLowerCase())) {
-      await analyze();
+      await analyze(signal);
       return;
     }
     const queryFen = gameAt().fen();
@@ -488,7 +496,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     chatBusy = true;
     byId<HTMLButtonElement>("coach-send").disabled = true;
     const abort = new AbortController();
-    const timer = window.setTimeout(() => abort.abort(), 11_000);
+    const timer = window.setTimeout(() => abort.abort(), 18_000);
+    const cancel=()=>abort.abort();signal?.addEventListener("abort",cancel,{once:true});
     try {
       const headers = await getApiAuthHeaders();
       if (headers.Authorization) {
@@ -505,7 +514,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             dialogue: context
           })
         });
-        if (dead) return;
+        if (dead || signal?.aborted) return;
         if (response.ok) {
           const result = await response.json() as { answer?: string };
           if (queryVersion === version && typeof result.answer === "string" && result.answer.trim()) {
@@ -515,11 +524,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           }
         }
       }
-      if (!dead) reply(offlineExplanation(q));
+      if (!dead && !signal?.aborted) reply(offlineExplanation(q));
     } catch {
-      if (!dead) reply(offlineExplanation(q));
+      if (!dead && !signal?.aborted) reply(offlineExplanation(q));
     } finally {
       window.clearTimeout(timer);
+      signal?.removeEventListener("abort",cancel);
       chatBusy = false;
       if (!dead) {
         byId<HTMLButtonElement>("coach-send").disabled = false;
@@ -529,10 +539,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
 
   liveVoice = new CoachLiveVoice(
-    async spokenText => {
+    async (spokenText,signal) => {
       const repliesBefore = messages.filter(m => m.role === "coach").length;
-      await ask(spokenText);
-      if (liveVoice?.active && messages.filter(m => m.role === "coach").length === repliesBefore) {
+      await ask(spokenText,signal);
+      if (!signal?.aborted && liveVoice?.active && messages.filter(m => m.role === "coach").length === repliesBefore) {
         liveVoice.speakReply("I'm still processing that question. Let's try once more.");
       }
     },
@@ -542,8 +552,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       label.textContent = active ? "End Live Talk" : "Start Live Talk";
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
-    }
+    },
+    ()=>byId<HTMLInputElement>("coach-neural").checked?speakNeural:null
   );
+  byId("coach-live-interrupt").addEventListener("click",()=>liveVoice?.interrupt());
   byId("coach-live-toggle").addEventListener("click", () => {
     if (liveVoice?.active) liveVoice.stop();
     else {
@@ -687,6 +699,31 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       window.clearTimeout(timer);
       fetchButton.disabled = false;
     }
+  });
+
+  byId("coach-research").addEventListener("click",async()=>{
+    const button=byId<HTMLButtonElement>("coach-research");button.disabled=true;
+    try{const headers=await getApiAuthHeaders();const response=await fetch('/api/coach-research',{method:'POST',headers,body:JSON.stringify({q:byId<HTMLInputElement>('coach-question').value.trim()||'chess endgame learning'})});
+      const data=await response.json();if(!response.ok)throw Error(data.error||'Research unavailable');
+      const pane=byId('coach-video-list');pane.replaceChildren();byId('coach-video-results').hidden=false;
+      const description=document.createElement('p');description.textContent=data.summary+' · '+data.retrievedAt+' · '+data.notice;pane.append(description);
+      for(const source of data.sources||[]){const url=new URL(source.url);if(url.protocol!=='https:')continue;const link=document.createElement('a');link.href=url.href;link.textContent=source.title;link.target='_blank';link.rel='noopener noreferrer';pane.append(link);}
+    }catch(e){notify(e instanceof Error?e.message:'Research unavailable');}finally{button.disabled=false;}
+  });
+  byId('coach-batch-cancel').addEventListener('click',()=>batchAbort?.abort());
+  byId('coach-batch').addEventListener('click',async()=>{
+    if(batchAbort)return;batchAbort=new AbortController();byId('coach-batch-cancel').hidden=false;
+    const game=new Chess(fens[0]);for(const san of moves)game.move(san);const before=version;let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
+    try{const headers=await getApiAuthHeaders();const response=await fetch('/api/coach-batch',{method:'POST',headers,signal:batchAbort.signal,body:JSON.stringify({pgn:game.pgn(),requestKey:crypto.randomUUID()})});
+      if(!response.ok||!response.body)throw Error('Bounded review unavailable; single-position study remains available.');reader=response.body.getReader();const decoder=new TextDecoder();let pending='';
+      while(true){const part=await reader.read();if(part.done)break;pending+=decoder.decode(part.value,{stream:true});let end;
+        while((end=pending.indexOf('\n'))>=0){const row=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);if(dead||before!==version)continue;
+          if(row.type==='position')reply('Sampled ply '+row.ply+' ('+row.played+'): Stockfish19 suggests '+String(row.evidence.best_move_uci)+'. Search-limited evidence; not a blunder verdict.');
+          else notify(row.notice||'Review stopped.');
+        }
+      }
+    }catch(e){if(!dead)notify(batchAbort.signal.aborted?'Review cancelled.':e instanceof Error?e.message:'Review stopped');}
+    finally{await reader?.cancel().catch(()=>{});batchAbort=null;byId('coach-batch-cancel').hidden=true;}
   });
 
   byId("coach-find-videos").addEventListener("click", async () => {
@@ -836,6 +873,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       historyStore.save(finalChat);
       void syncSavedChat(finalChat);
     }
+    batchAbort?.abort();
     dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");

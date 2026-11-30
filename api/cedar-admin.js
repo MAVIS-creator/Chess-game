@@ -114,6 +114,7 @@ export default async function handler(req,res) {
             "id,user_id,player_color,human_result,difficulty,move_count,created_at",25)});
       }
       if(section==="ai"){
+        const cost=await db.rpc("coach_cost_overview");
         const [models,budget,requests,days]=await Promise.all([
           db.from("coach_models").select("model_key,display_name,provider,min_tier,credit_cost,max_output_tokens,enabled,updated_at")
             .order("credit_cost"),
@@ -122,10 +123,11 @@ export default async function handler(req,res) {
           db.from("coach_usage_daily").select("day_utc,ai_messages,deep_reviews,voice_seconds")
             .order("day_utc",{ascending:false}).limit(25)
         ]);
-        return sendJson(res,200,{section,models:models.data||[],budget:budget.data||null,
+        return sendJson(res,200,{section,costControls:cost.error?{migrationRequired:true}:cost.data,models:models.data||[],budget:budget.data||null,
           requests,usage:days.data||[],controlsEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
       }
       if(section==="finance"){
+        const queue=await db.from("coach_bachs_events").select("event_id,event_type,payment_id,created_at").eq("needs_review",true).limit(30);
         const [payments,ledger,wallets,products,bank]=await Promise.all([
           records(db,"coach_payments","id,user_id,provider,product_id,amount_minor_units,currency,purpose,status,receipt_reference,created_at,processed_at",60),
           records(db,"coach_credit_ledger","user_id,delta,event_type,reference_id,created_at",50),
@@ -135,7 +137,7 @@ export default async function handler(req,res) {
             .select("bank_name,account_name,account_number,transfer_note,enabled,updated_at")
             .eq("singleton",1).maybeSingle()
         ]);
-        return sendJson(res,200,{section,payments,ledger,wallets:wallets.data||[],
+        return sendJson(res,200,{section,reconciliation:queue.error?null:queue.data,payments,ledger,wallets:wallets.data||[],
           products:products.data||[],bank:bank.data||null,
           bankWritesEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1",
           manualDeploymentEnabled:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"});

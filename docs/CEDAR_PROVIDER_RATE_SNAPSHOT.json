@@ -1,0 +1,18 @@
+{
+  "checked_on": "2026-11-30",
+  "purpose": "Read-only published pricing evidence, not enabled DB configuration or an invoice",
+  "cedar-lite": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_microusd_per_million_tokens": 75000,
+    "output_microusd_per_million_tokens": 300000,
+    "source": "https://console.groq.com/docs/model/openai/gpt-oss-20b",
+    "cached_input_discount_assumed": false
+  },
+  "cedar-flash": {"provider":"gemini","model":"gemini-2.5-flash","enabled":false,"rate_review_required":true},
+  "cedar-deep": {"provider":"openrouter","model":"openai/gpt-4.1-mini","enabled":false,"rate_review_required":true},
+  "cedar-master": {"provider":"openrouter","model":"openai/gpt-4.1","enabled":false,"rate_review_required":true},
+  "voice": {"model":"ResembleAI/chatterbox-turbo","enabled":false,"gpu_runtime_benchmark_required":true},
+  "kokoro": {"model":"hexgrad/Kokoro-82M","candidate_only":true},
+  "whisper": {"provider":"groq","model":"whisper-large-v3-turbo","optional_not_activated":true}
+}

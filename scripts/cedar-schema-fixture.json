@@ -1,0 +1,1028 @@
+{
+  "plans": [
+    {
+      "id": "lite",
+      "notes": "Free tier: browser voice only; server AI gated by operator activation",
+      "enabled": true,
+      "currency": "NGN",
+      "updated_at": "2026-11-29T22:35:15.210004+00:00",
+      "display_name": "Cedar Lite",
+      "daily_chat_limit": 8,
+      "price_minor_units": null,
+      "daily_credit_grant": 10,
+      "daily_deep_reviews": 2,
+      "daily_voice_seconds": 0
+    },
+    {
+      "id": "advanced",
+      "notes": "Not for sale until payment provider, speech inference and usage caps are tested",
+      "enabled": false,
+      "currency": "NGN",
+      "updated_at": "2026-11-29T22:35:15.210004+00:00",
+      "display_name": "Cedar Advanced",
+      "daily_chat_limit": 50,
+      "price_minor_units": null,
+      "daily_credit_grant": 110,
+      "daily_deep_reviews": 10,
+      "daily_voice_seconds": 1800
+    },
+    {
+      "id": "master",
+      "notes": "Not for sale until payment provider, speech inference and usage caps are tested",
+      "enabled": false,
+      "currency": "NGN",
+      "updated_at": "2026-11-29T22:35:15.210004+00:00",
+      "display_name": "Cedar Master",
+      "daily_chat_limit": 100,
+      "price_minor_units": null,
+      "daily_credit_grant": 360,
+      "daily_deep_reviews": 25,
+      "daily_voice_seconds": 5400
+    }
+  ],
+  "global": [
+    {
+      "id": 1,
+      "day_utc": "2026-11-29",
+      "month_utc": "2026-11-01",
+      "updated_at": "2026-11-29T22:40:38.940378+00:00",
+      "daily_ceiling": 50,
+      "daily_requests": 0,
+      "monthly_ceiling": 750,
+      "monthly_requests": 0
+    }
+  ],
+  "models": [
+    {
+      "enabled": true,
+      "min_tier": "lite",
+      "provider": "groq",
+      "model_key": "cedar-lite",
+      "updated_at": "2026-11-29T22:40:38.940378+00:00",
+      "credit_cost": 1,
+      "display_name": "Cedar Lite • Fast Coach",
+      "provider_model": "openai/gpt-oss-20b",
+      "max_output_tokens": 240
+    },
+    {
+      "enabled": false,
+      "min_tier": "advanced",
+      "provider": "gemini",
+      "model_key": "cedar-flash",
+      "updated_at": "2026-11-29T22:40:38.940378+00:00",
+      "credit_cost": 2,
+      "display_name": "Cedar Advanced • Quick Reasoning",
+      "provider_model": "gemini-2.5-flash",
+      "max_output_tokens": 400
+    },
+    {
+      "enabled": false,
+      "min_tier": "advanced",
+      "provider": "openrouter",
+      "model_key": "cedar-deep",
+      "updated_at": "2026-11-29T22:40:38.940378+00:00",
+      "credit_cost": 3,
+      "display_name": "Cedar Advanced • Deep Review",
+      "provider_model": "openai/gpt-4.1-mini",
+      "max_output_tokens": 480
+    },
+    {
+      "enabled": false,
+      "min_tier": "master",
+      "provider": "openrouter",
+      "model_key": "cedar-master",
+      "updated_at": "2026-11-29T22:40:38.940378+00:00",
+      "credit_cost": 6,
+      "display_name": "Cedar Master • Deepest Coach",
+      "provider_model": "openai/gpt-4.1",
+      "max_output_tokens": 700
+    }
+  ],
+  "tables": [
+    {
+      "name": "cedar_account_restrictions",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "scope",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "imposed_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "imposed_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "lifted_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "lifted_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        }
+      ],
+      "constraints": [
+        "CHECK (((expires_at IS NULL) OR (expires_at > imposed_at)))",
+        "PRIMARY KEY (user_id, scope)",
+        "CHECK (((char_length(reason) >= 10) AND (char_length(reason) <= 700)))",
+        "CHECK ((scope = ANY (ARRAY['site'::text, 'coach_arena'::text])))"
+      ]
+    },
+    {
+      "name": "coach_admin_roles",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "PRIMARY KEY (user_id)",
+        "CHECK ((role = ANY (ARRAY['owner'::text, 'moderator'::text, 'support'::text])))"
+      ]
+    },
+    {
+      "name": "coach_ai_bonus_spending",
+      "columns": [
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "bonus_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "credits",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((credits > 0))",
+        "PRIMARY KEY (request_id, bonus_id)"
+      ]
+    },
+    {
+      "name": "coach_ai_requests",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "tier_id",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "model_key",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "credits",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'reserved'::text",
+          "notnull": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        }
+      ],
+      "constraints": [
+        "CHECK (((credits >= 1) AND (credits <= 100)))",
+        "CHECK ((kind = ANY (ARRAY['chat'::text, 'deep_review'::text])))",
+        "CHECK (((output_tokens >= 0) AND (output_tokens <= 100000)))",
+        "PRIMARY KEY (id)",
+        "CHECK ((status = ANY (ARRAY['reserved'::text, 'settled'::text, 'refunded'::text])))",
+        "UNIQUE (user_id, request_key)"
+      ]
+    },
+    {
+      "name": "coach_bonus_credits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "granted_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "credits_granted",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "credits_remaining",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "gift_key",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((credits_remaining <= credits_granted))",
+        "CHECK (((credits_granted >= 1) AND (credits_granted <= 10000)))",
+        "CHECK ((credits_remaining >= 0))",
+        "UNIQUE (gift_key)",
+        "PRIMARY KEY (id)",
+        "CHECK (((char_length(reason) >= 5) AND (char_length(reason) <= 500)))"
+      ]
+    },
+    {
+      "name": "coach_credit_ledger",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "delta",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "reference_id",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "default": "'{}'::jsonb",
+          "notnull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((delta <> 0))",
+        "CHECK ((event_type = ANY (ARRAY['daily_grant'::text, 'purchase'::text, 'ad_reward'::text, 'ai_usage'::text, 'voice_usage'::text, 'refund'::text, 'admin_adjustment'::text, 'reservation_settlement'::text])))",
+        "CHECK (((char_length(idempotency_key) >= 8) AND (char_length(idempotency_key) <= 180)))",
+        "UNIQUE (idempotency_key)",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    {
+      "name": "coach_entitlements",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "plan_id",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'active'::text",
+          "notnull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "admin_gift_key",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "issued_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        }
+      ],
+      "constraints": [
+        "UNIQUE (admin_gift_key)",
+        "CHECK ((expires_at > starts_at))",
+        "UNIQUE (payment_id)",
+        "PRIMARY KEY (id)",
+        "CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))"
+      ]
+    },
+    {
+      "name": "coach_global_ai_budget",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "default": "1",
+          "notnull": true
+        },
+        {
+          "name": "day_utc",
+          "type": "date",
+          "default": "((now() AT TIME ZONE 'UTC'::text))::date",
+          "notnull": true
+        },
+        {
+          "name": "daily_requests",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "daily_ceiling",
+          "type": "integer",
+          "default": "50",
+          "notnull": true
+        },
+        {
+          "name": "month_utc",
+          "type": "date",
+          "default": "(date_trunc('month'::text, (now() AT TIME ZONE 'UTC'::text)))::date",
+          "notnull": true
+        },
+        {
+          "name": "monthly_requests",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "monthly_ceiling",
+          "type": "integer",
+          "default": "750",
+          "notnull": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK (((daily_ceiling >= 0) AND (daily_ceiling <= 10000)))",
+        "CHECK ((daily_requests >= 0))",
+        "CHECK ((id = 1))",
+        "CHECK (((monthly_ceiling >= 0) AND (monthly_ceiling <= 100000)))",
+        "CHECK ((monthly_requests >= 0))",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    {
+      "name": "coach_models",
+      "columns": [
+        {
+          "name": "model_key",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "provider_model",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "min_tier",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "credit_cost",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "max_output_tokens",
+          "type": "integer",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "default": "false",
+          "notnull": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK (((credit_cost >= 1) AND (credit_cost <= 100)))",
+        "CHECK (((max_output_tokens >= 64) AND (max_output_tokens <= 1200)))",
+        "PRIMARY KEY (model_key)",
+        "CHECK ((provider = ANY (ARRAY['groq'::text, 'gemini'::text, 'openrouter'::text])))"
+      ]
+    },
+    {
+      "name": "coach_payment_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((action = ANY (ARRAY['manual_approved'::text, 'manual_rejected'::text, 'bachs_verified'::text, 'fulfilment'::text, 'refund_requested'::text])))",
+        "CHECK ((length(note) <= 500))",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    {
+      "name": "coach_payments",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "default": "'bachs'::text",
+          "notnull": true
+        },
+        {
+          "name": "provider_reference",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "amount_minor_units",
+          "type": "bigint",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "default": "'NGN'::text",
+          "notnull": true
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "plan_id",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'pending'::text",
+          "notnull": true
+        },
+        {
+          "name": "receipt_reference",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "product_id",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "credits_to_grant",
+          "type": "bigint",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "duration_hours",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "provider_event_id",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        }
+      ],
+      "constraints": [
+        "CHECK ((amount_minor_units > 0))",
+        "CHECK ((credits_to_grant >= 0))",
+        "CHECK ((char_length(currency) = 3))",
+        "CHECK (((duration_hours >= 0) AND (duration_hours <= 8760)))",
+        "PRIMARY KEY (id)",
+        "CHECK ((provider = ANY (ARRAY['bachs'::text, 'manual'::text])))",
+        "UNIQUE (provider, provider_reference)",
+        "CHECK ((purpose = ANY (ARRAY['daily_pass'::text, 'credit_pack'::text])))",
+        "CHECK ((status = ANY (ARRAY['pending'::text, 'verified'::text, 'approved'::text, 'rejected'::text, 'failed'::text, 'refunded'::text])))"
+      ]
+    },
+    {
+      "name": "coach_plans",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "default": "false",
+          "notnull": true
+        },
+        {
+          "name": "daily_chat_limit",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "daily_voice_seconds",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "daily_deep_reviews",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "daily_credit_grant",
+          "type": "bigint",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "price_minor_units",
+          "type": "integer",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "default": "'NGN'::text",
+          "notnull": true
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((daily_chat_limit >= 0))",
+        "CHECK ((daily_credit_grant >= 0))",
+        "CHECK ((daily_deep_reviews >= 0))",
+        "CHECK ((daily_voice_seconds >= 0))",
+        "CHECK ((id = ANY (ARRAY['lite'::text, 'advanced'::text, 'master'::text])))",
+        "PRIMARY KEY (id)",
+        "CHECK (((price_minor_units IS NULL) OR (price_minor_units >= 0)))"
+      ]
+    },
+    {
+      "name": "coach_suspensions",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "scope",
+          "type": "text",
+          "default": "'coach_arena'::text",
+          "notnull": true
+        },
+        {
+          "name": "suspended_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "suspended_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false
+        },
+        {
+          "name": "revoked_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false
+        }
+      ],
+      "constraints": [
+        "CHECK (((expires_at IS NULL) OR (expires_at > suspended_at)))",
+        "PRIMARY KEY (user_id)",
+        "CHECK (((char_length(reason) >= 10) AND (char_length(reason) <= 700)))",
+        "CHECK ((scope = 'coach_arena'::text))"
+      ]
+    },
+    {
+      "name": "coach_usage_daily",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "day_utc",
+          "type": "date",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "ai_messages",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "deep_reviews",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "voice_seconds",
+          "type": "integer",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "bigint",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((ai_messages >= 0))",
+        "CHECK ((deep_reviews >= 0))",
+        "CHECK ((output_tokens >= 0))",
+        "PRIMARY KEY (user_id, day_utc)",
+        "CHECK ((voice_seconds >= 0))"
+      ]
+    },
+    {
+      "name": "coach_wallets",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true
+        },
+        {
+          "name": "available_credits",
+          "type": "bigint",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "reserved_credits",
+          "type": "bigint",
+          "default": "0",
+          "notnull": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true
+        }
+      ],
+      "constraints": [
+        "CHECK ((available_credits >= 0))",
+        "PRIMARY KEY (user_id)",
+        "CHECK ((reserved_credits >= 0))"
+      ]
+    }
+  ],
+  "functions": [
+    "CREATE OR REPLACE FUNCTION public.coach_fulfill_payment(p_payment_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare p record; v_plan record; v_wallet record; v_ent uuid; v_ledger uuid;\nbegin\n select * into p from public.coach_payments where id=p_payment_id for update;\n if not found then return jsonb_build_object('fulfilled',false,'reason','payment_not_found');end if;\n if p.processed_at is not null then\n   return jsonb_build_object('fulfilled',true,'reason','already_fulfilled');\n end if;\n if (p.provider='manual' and p.status<>'approved')\n    or (p.provider='bachs' and p.status<>'verified') then\n   return jsonb_build_object('fulfilled',false,'reason','payment_not_verified');\n end if;\n if p.product_id is null then return jsonb_build_object('fulfilled',false,'reason','no_product'); end if;\n if p.purpose='credit_pack' then\n   if p.credits_to_grant<=0 then\n     return jsonb_build_object('fulfilled',false,'reason','invalid_credit_package');\n   end if;\n   insert into public.coach_wallets(user_id) values(p.user_id) on conflict do nothing;\n   select * into v_wallet from public.coach_wallets where user_id=p.user_id for update;\n   insert into public.coach_credit_ledger(user_id,delta,event_type,idempotency_key,reference_id)\n   values(p.user_id,p.credits_to_grant,'purchase','purchase:'||p.id::text,p.id::text)\n   on conflict(idempotency_key) do nothing returning id into v_ledger;\n   if v_ledger is null then return jsonb_build_object('fulfilled',false,'reason','duplicate_ledger');end if;\n   update public.coach_wallets set available_credits=available_credits+p.credits_to_grant,\n     updated_at=now() where user_id=p.user_id;\n elsif p.purpose='daily_pass' then\n   select * into v_plan from public.coach_plans where id=p.plan_id and enabled=true;\n   if not found or p.duration_hours<1 then\n     return jsonb_build_object('fulfilled',false,'reason','plan_not_enabled');\n   end if;\n   insert into public.coach_entitlements(user_id,plan_id,payment_id,starts_at,expires_at)\n     values(p.user_id,p.plan_id,p.id,now(),now()+make_interval(hours=>p.duration_hours))\n   on conflict(payment_id) do nothing returning id into v_ent;\n   if v_ent is null then return jsonb_build_object('fulfilled',false,'reason','duplicate_entitlement');end if;\n else\n   return jsonb_build_object('fulfilled',false,'reason','invalid_product_purpose');\n end if;\n update public.coach_payments set processed_at=now(),updated_at=now() where id=p.id;\n insert into public.coach_payment_audit(payment_id,action,note)\n values(p.id,'fulfilment','Atomic entitlement or credit delivery');\n return jsonb_build_object('fulfilled',true,'payment_id',p.id,'purpose',p.purpose);\nend $function$\n",
+    "CREATE OR REPLACE FUNCTION public.coach_reserve_ai(p_user uuid, p_request_key uuid, p_model text, p_kind text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n v_now timestamptz := now(); v_day date := (now() at time zone 'UTC')::date;\n v_tier text := 'lite'; v_plan record; v_model record; v_wallet record;\n v_usage record; v_global record; v_req uuid; v_granted uuid; v_cost bigint;\n v_bonus_available bigint:=0; v_to_debit bigint:=0; v_row record; v_piece bigint;\nbegin\n if p_user is null or p_request_key is null or p_kind not in ('chat','deep_review') then\n   return jsonb_build_object('allowed',false,'reason','invalid_request');\n end if;\n if exists(select 1 from public.cedar_account_restrictions s where s.user_id=p_user\n   and s.lifted_at is null and (s.expires_at is null or s.expires_at>v_now)\n   and s.scope in ('site','coach_arena')) or\n  exists(select 1 from public.coach_suspensions s where s.user_id=p_user\n   and s.revoked_at is null and (s.expires_at is null or s.expires_at>v_now)) then\n   return jsonb_build_object('allowed',false,'reason','account_suspended');\n end if;\n if not exists(select 1 from auth.users where id=p_user) then\n   return jsonb_build_object('allowed',false,'reason','user_not_found');\n end if;\n select e.plan_id into v_tier from public.coach_entitlements e\n join public.coach_plans p on p.id=e.plan_id and p.enabled=true\n where e.user_id=p_user and e.status='active' and e.starts_at<=v_now and e.expires_at>v_now\n order by case e.plan_id when 'master' then 3 when 'advanced' then 2 else 1 end desc, e.expires_at desc limit 1;\n v_tier:=coalesce(v_tier,'lite');\n select * into v_plan from public.coach_plans where id=v_tier and enabled=true;\n if not found then return jsonb_build_object('allowed',false,'reason','plan_unavailable'); end if;\n select * into v_model from public.coach_models where model_key=p_model and enabled=true;\n if not found then return jsonb_build_object('allowed',false,'reason','model_unavailable'); end if;\n if (case v_tier when 'master' then 3 when 'advanced' then 2 else 1 end)\n    < (case v_model.min_tier when 'master' then 3 when 'advanced' then 2 else 1 end) then\n    return jsonb_build_object('allowed',false,'reason','upgrade_required');\n end if;\n insert into public.coach_wallets(user_id) values(p_user) on conflict do nothing;\n select * into v_wallet from public.coach_wallets where user_id=p_user for update;\n if exists (select 1 from public.coach_ai_requests\n            where user_id=p_user and request_key=p_request_key) then\n   return jsonb_build_object('allowed',false,'reason','request_already_used');\n end if;\n -- Free/paid plan's daily grant happens at most once, protected by locked wallet.\n insert into public.coach_credit_ledger(user_id,delta,event_type,idempotency_key)\n values (p_user,v_plan.daily_credit_grant,'daily_grant',\n   'daily:' || p_user::text || ':' || v_day::text || ':' || v_tier)\n on conflict(idempotency_key) do nothing returning id into v_granted;\n if v_granted is not null then\n   update public.coach_wallets set available_credits=available_credits+v_plan.daily_credit_grant,\n      updated_at=now() where user_id=p_user;\n end if;\n select * into v_wallet from public.coach_wallets where user_id=p_user;\n insert into public.coach_usage_daily(user_id,day_utc) values(p_user,v_day)\n  on conflict do nothing;\n select * into v_usage from public.coach_usage_daily where user_id=p_user and day_utc=v_day for update;\n if v_usage.ai_messages>=v_plan.daily_chat_limit then\n   return jsonb_build_object('allowed',false,'reason','daily_chat_limit','used',v_usage.ai_messages,\n       'limit',v_plan.daily_chat_limit,'balance',v_wallet.available_credits);\n end if;\n if p_kind='deep_review' and v_usage.deep_reviews>=v_plan.daily_deep_reviews then\n   return jsonb_build_object('allowed',false,'reason','daily_deep_review_limit');\n end if;\n v_cost:=v_model.credit_cost + case when p_kind='deep_review' then 1 else 0 end;\n select coalesce(sum(credits_remaining),0) into v_bonus_available\n from public.coach_bonus_credits\n where user_id=p_user and expires_at>v_now and credits_remaining>0;\n if v_wallet.available_credits+v_bonus_available<v_cost then\n   return jsonb_build_object('allowed',false,'reason','insufficient_credits',\n      'balance',v_wallet.available_credits+v_bonus_available,'required',v_cost);\n end if;\n select * into v_global from public.coach_global_ai_budget where id=1 for update;\n if v_global.day_utc<>v_day then\n   update public.coach_global_ai_budget set day_utc=v_day,daily_requests=0 where id=1;\n   v_global.daily_requests:=0;\n end if;\n if v_global.month_utc<>date_trunc('month',v_day)::date then\n   update public.coach_global_ai_budget set month_utc=date_trunc('month',v_day)::date,monthly_requests=0 where id=1;\n   v_global.monthly_requests:=0;\n end if;\n if v_global.daily_requests>=v_global.daily_ceiling or\n    v_global.monthly_requests>=v_global.monthly_ceiling then\n    return jsonb_build_object('allowed',false,'reason','global_budget_limit');\n end if;\n insert into public.coach_ai_requests(user_id,request_key,tier_id,model_key,kind,credits)\n values(p_user,p_request_key,v_tier,p_model,p_kind,v_cost) returning id into v_req;\n v_to_debit:=v_cost;\n for v_row in select id,credits_remaining from public.coach_bonus_credits\n   where user_id=p_user and expires_at>v_now and credits_remaining>0\n   order by expires_at,id for update\n loop\n   exit when v_to_debit<=0;\n   v_piece:=least(v_to_debit,v_row.credits_remaining);\n   update public.coach_bonus_credits set credits_remaining=credits_remaining-v_piece where id=v_row.id;\n   insert into public.coach_ai_bonus_spending(request_id,bonus_id,credits)\n     values(v_req,v_row.id,v_piece);\n   v_to_debit:=v_to_debit-v_piece;\n end loop;\n update public.coach_wallets set available_credits=available_credits-v_to_debit,updated_at=now()\n where user_id=p_user;\n insert into public.coach_credit_ledger(user_id,delta,event_type,idempotency_key,reference_id)\n values(p_user,-v_cost,'ai_usage','ai:'||v_req::text,v_req::text);\n update public.coach_usage_daily set ai_messages=ai_messages+1,\n deep_reviews=deep_reviews+case when p_kind='deep_review' then 1 else 0 end,\n updated_at=now() where user_id=p_user and day_utc=v_day;\n update public.coach_global_ai_budget set daily_requests=daily_requests+1,\n monthly_requests=monthly_requests+1,updated_at=now() where id=1;\n return jsonb_build_object('allowed',true,'request_id',v_req,'tier',v_tier,\n   'model',p_model,'credit_cost',v_cost,'balance',v_wallet.available_credits+v_bonus_available-v_cost,\n   'messages_used',v_usage.ai_messages+1,'messages_limit',v_plan.daily_chat_limit);\nend $function$\n",
+    "CREATE OR REPLACE FUNCTION public.coach_settle_ai(p_request_id uuid, p_succeeded boolean, p_output_tokens integer DEFAULT 0)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare r record; v_day date; v_restored bigint:=0; v_bonus record;\nbegin\n select * into r from public.coach_ai_requests where id=p_request_id for update;\n if not found or r.status<>'reserved' then return false; end if;\n v_day:=(r.created_at at time zone 'UTC')::date;\n if p_succeeded then\n   update public.coach_ai_requests set status='settled',settled_at=now(),\n     output_tokens=greatest(0,least(coalesce(p_output_tokens,0),100000)) where id=p_request_id;\n   update public.coach_usage_daily\n     set output_tokens=output_tokens+greatest(0,least(coalesce(p_output_tokens,0),100000)),\n     updated_at=now() where user_id=r.user_id and day_utc=v_day;\n else\n   update public.coach_ai_requests set status='refunded',settled_at=now() where id=p_request_id;\n   for v_bonus in\n     select b.id,b.expires_at,s.credits from public.coach_ai_bonus_spending s\n     join public.coach_bonus_credits b on b.id=s.bonus_id\n     where s.request_id=p_request_id for update of b\n   loop\n     if v_bonus.expires_at>now() then\n       update public.coach_bonus_credits\n       set credits_remaining=credits_remaining+v_bonus.credits where id=v_bonus.id;\n       v_restored:=v_restored+v_bonus.credits;\n     end if;\n   end loop;\n   update public.coach_wallets\n   set available_credits=available_credits+(r.credits-v_restored),\n     updated_at=now() where user_id=r.user_id;\n   insert into public.coach_credit_ledger(user_id,delta,event_type,idempotency_key,reference_id)\n   values(r.user_id,r.credits,'refund','refund:'||p_request_id::text,p_request_id::text);\n   update public.coach_usage_daily set ai_messages=greatest(0,ai_messages-1),\n     deep_reviews=greatest(0,deep_reviews-case when r.kind='deep_review' then 1 else 0 end),\n     updated_at=now() where user_id=r.user_id and day_utc=v_day;\n end if;\n return true;\nend $function$\n"
+  ]
+}

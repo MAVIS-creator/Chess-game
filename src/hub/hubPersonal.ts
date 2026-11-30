@@ -41,6 +41,11 @@ export function privacy(hub:Hub,data:Row){
       void hub.mutate(()=>hub.post({action:"privacy_delete_memory",id:m.id}),"Learning note deleted.");
     },"small outline"));
   }
+  const note=h("textarea");note.maxLength=600;note.setAttribute("aria-label","Learning note to remember");note.placeholder="An optional learning observation; not an engine verdict";
+  memories.append(note,button("Save my learning note",()=>{
+    if(!prefs.rememberCoaching){hub.announce("Enable and save Remember coaching notes first.");return;}
+    void hub.mutate(()=>hub.post({action:"memory_create",category:"habit",topic:"My study observation",summary:note.value}),"Learning note saved.");
+  },"outline"));
   const dataCard=card(hub.pane,"Review and export your data",
     "You can download a bounded recent account snapshot. For a complete access request, contact Cedar support.");
   line(dataCard,"Cloud chats",val(data.conversations?.length||0)+" recent saved conversations");

@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; media-src 'self' blob:"
         },
         {
           "key": "Referrer-Policy",
@@ -38,6 +38,18 @@
   "functions": {
     "api/engine.js": {
       "maxDuration": 20
+    },
+    "api/coach-voice.js": {
+      "maxDuration": 150
+    },
+    "api/coach-batch.js": {
+      "maxDuration": 30
+    },
+    "api/coach.js": {
+      "maxDuration": 30
+    },
+    "api/coach-research.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

@@ -6,6 +6,7 @@
  * Future curated, licensed PDFs can be converted to reviewed text passages
  * with an attributable source, then added through the same interface.
  */
+import { createHash } from "node:crypto";
 import { BOOK_CHUNKS } from "./coachKnowledge.generated.js";
 
 export const THEORY = [
@@ -34,9 +35,18 @@ const tokenize = (text) => (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter
  * It is deliberately small — candidates must be independently grounded
  * by chess.js/Stockfish/Syzygy before concrete move claims are made.
  */
+const selectionCache=new Map();
+const retrievalMetrics={hit:0,miss:0};
+export const theoryCacheMetrics=()=>({...retrievalMetrics});
 export function retrieveChessTheory(query, limit = 3) {
+  const revision=createHash('sha256').update(JSON.stringify([...THEORY,...BOOK_CHUNKS])).digest('hex');
+  const key=createHash('sha256').update(JSON.stringify({revision,q:query.toLowerCase().slice(0,1000),limit})).digest('hex');
+  const cached=selectionCache.get(key);
+  if(cached?.until>Date.now()){retrievalMetrics.hit++;return structuredClone(cached.passages);}
+  retrievalMetrics.miss++;
   const tokens = [...new Set(tokenize(query.slice(0, 1000)))];
-  const results = [...THEORY, ...BOOK_CHUNKS].map(item => {
+  const approved=BOOK_CHUNKS.filter(item=>item.reviewed===true && item.rightsChecked===true && /^[a-f0-9]{64}$/.test(item.sourceSha256||"") && item.page>0 && item.license && item.sourceUrl);
+  const results = [...THEORY, ...approved].map(item => {
     const tags = item.tags.map(t => t.toLowerCase());
     const title = item.title.toLowerCase();
     const body = item.text.toLowerCase();
@@ -48,9 +58,14 @@ export function retrieveChessTheory(query, limit = 3) {
     }
     return { item, score };
   }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
-  return results.slice(0, Math.max(0, Math.min(4, limit))).map(({item}) => ({
+  const passages=results.slice(0, Math.max(0, Math.min(4, limit))).map(({item}) => ({
     sourceId: item.id, topic: item.section, title: item.title,
     attribution: item.attribution || "Cedar original teaching notes",
+    page:item.page||null, license:item.license||"Cedar original notes",sourceUrl:item.sourceUrl||null,
+    sourceSha256:item.sourceSha256||createHash("sha256").update(item.text).digest("hex"),
     passage: item.text
   }));
+  if(selectionCache.size>=128)selectionCache.delete(selectionCache.keys().next().value);
+  selectionCache.set(key,{passages:structuredClone(passages),until:Date.now()+12*3600000});
+  return passages;
 }

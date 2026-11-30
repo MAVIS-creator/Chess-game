@@ -64,7 +64,7 @@ export function billing(hub:Hub,data:Row){
         if(!window.confirm("Continue to checkout for "+money(offer.priceMinor,offer.currency||"NGN")+"?"))return;
         void checkout(offer.id,"bachs").then(result=>{
           const url=new URL(String(result.checkoutUrl||""));
-          if(url.protocol!=="https:"||!["checkout.bachs.io","sandbox-checkout.bachs.io"].includes(url.hostname))
+          if(url.protocol!=="https:"||url.hostname!=="checkout.bachs.io" || url.username || url.password)
             throw Error("Checkout URL could not be verified.");
           window.location.assign(url.toString());
         }).catch(err=>hub.announce(err instanceof Error?err.message:"Checkout unavailable"));
