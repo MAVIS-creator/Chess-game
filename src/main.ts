@@ -67,6 +67,8 @@ const escapeHtml = (value: string) =>
 const renderAuth = () => {
   const pathname=window.location.pathname.replace(/\/+$/,"")||"/";
   const staffEntry=pathname==="/admin"||new URLSearchParams(window.location.search).get("mode")==="admin";
+  const membership=new URLSearchParams(window.location.search).get("membership")||"";
+  const membershipQuery=["advanced_daily","advanced_weekly","master_daily","master_weekly"].includes(membership)?"?mode=support&membership="+membership:"";
   if(staffEntry || pathname==="/login")authMode="login";
   else if(pathname==="/signup")authMode="signup";
   activeSessionCleanup?.();activeSessionCleanup=null;
@@ -75,6 +77,7 @@ const renderAuth = () => {
     mode:authMode,staff:staffEntry,playerName,error:authError,notice:authNotice
   });
 
+  if(membershipQuery)for(const a of app.querySelectorAll<HTMLAnchorElement>('a[href="/login"],a[href="/signup"]'))a.href=a.getAttribute("href")+membershipQuery;
   const nameInput=app.querySelector<HTMLInputElement>("#auth-player-name");
   const passwordInput=app.querySelector<HTMLInputElement>("#auth-password");
   const submitButton=app.querySelector<HTMLButtonElement>("#auth-submit");
@@ -111,13 +114,14 @@ const renderAuth = () => {
         authMode="login";
         authError="";
         authNotice="Account created. Check your email for a confirmation link before signing in.";
-        window.history.replaceState(null,"","/login");
+        window.history.replaceState(null,"","/login"+membershipQuery);
         renderAuth();return;
       }
       activePlayer=signedIn;
       authError="";authNotice="";
       playerName=signedIn.displayName;
       if(staffEntry)renderCedarAdmin();
+      else if(membershipQuery){window.history.replaceState(null,"","/"+membershipQuery);renderCedarSupport();}
       else{
         window.history.replaceState(null,"","/");
         await loadCedarHome();
@@ -330,12 +334,14 @@ const renderCedarSupport=()=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
   if(!activePlayer){renderAuth();return;}
   document.body.classList.remove("game-mode");
-  window.history.replaceState(null,"","/?mode=support");
+  const membership=new URLSearchParams(window.location.search).get("membership")||"";
+  const selected=["advanced_daily","advanced_weekly","master_daily","master_weekly"].includes(membership)?membership:"";
+  window.history.replaceState(null,"","/?mode=support"+(selected?"&membership="+selected:""));
   activeSessionCleanup=mountCedarSupport(app,()=>{
     activeSessionCleanup=null;
     window.history.replaceState(null,"","/");
     void loadCedarHome();
-  });
+  },selected);
 };
 const renderCedarAdmin=async()=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
@@ -1314,8 +1320,10 @@ const initApp = async () => {
 
   if (activePlayer) {
     const mode=window.location.pathname==="/admin"?"admin":searchParams.get("mode");
-    if(window.location.pathname==="/login"||window.location.pathname==="/signup")
-      window.history.replaceState(null,"","/");
+    if(window.location.pathname==="/login"||window.location.pathname==="/signup"){
+      const membership=searchParams.get("membership")||"";
+      window.history.replaceState(null,"","/"+(mode==="support"&&["advanced_daily","advanced_weekly","master_daily","master_weekly"].includes(membership)?"?mode=support&membership="+membership:""));
+    }
     if(mode==="support")renderCedarSupport();
     else if(mode==="hub"){
       const tab=searchParams.get("tab")||"overview";

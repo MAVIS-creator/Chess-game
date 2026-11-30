@@ -31,6 +31,10 @@ export function billing(hub:Hub,data:Row){
       plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
     if(plan.priceMinor!=null)item.append(h("span",money(plan.priceMinor,plan.currency||"NGN"),"ch-price"));
   }
+  const interest=card(hub.pane,"Private membership enquiries","Ask the owner about daily or weekly access. No payment is collected.");
+  for(const [key,name] of [["advanced_daily","Advanced daily"],["advanced_weekly","Advanced weekly"],["master_daily","Master daily"],["master_weekly","Master weekly"]]){
+    const a=h("a",name,"ch-button outline");a.href="/?mode=support&membership="+key;interest.append(a);
+  }
   const offers=card(hub.pane,"Buy credits or a plan pass",
     "Purchases are enabled only when Cedar has activated its approved payment method and products. Manual transfers require bank verification.");
   const products=Array.isArray(a.products)?a.products:[];

@@ -1,3 +1,4 @@
+import {pattern as membershipPattern} from "../server/cedar/_membershipRequests.js";
 import { sendJson } from "../server/cedar/_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
 import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail} from "../server/cedar/_membership.js";
@@ -164,8 +165,10 @@ export default async function handler(req,res) {
           writesEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
       }
       if(section==="support"){
-        return sendJson(res,200,{section,tickets:await records(db,"coach_support_tickets",
-          "id,user_id,subject,status,created_at,updated_at",60)});
+        let q=db.from("coach_support_tickets").select("id,user_id,subject,status,created_at,updated_at").order("updated_at",{ascending:false}).limit(60);
+        if(role!=="owner")q=q.not("subject","ilike",membershipPattern);
+        const {data,error}=await q;if(error)throw Error("Support inbox unavailable");
+        return sendJson(res,200,{section,tickets:data||[]});
       }
       if(section==="knowledge"){
         const {data,error}=await db.from("coach_knowledge")

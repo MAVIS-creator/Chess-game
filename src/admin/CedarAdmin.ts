@@ -432,7 +432,14 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  }
  function renderSupport(d:Data){
   const c=card("Support inbox","Handle requests and account appeals without accessing private coaching chats.");
-  for(const ticket of d.tickets||[]){
+  const tickets=d.tickets||[];
+  const membership=(t:Data)=>String(t.subject||"").toLowerCase().startsWith("[membership request]");
+  if(role==="owner"){
+   const requests=card("Membership requests","Private enquiries, not payment confirmations. Reply here. Do not grant paid access until availability and lawful payment are verified.");
+   for(const t of tickets.filter(membership))add(requests,val(t.subject),val(t.user_id)+" · "+when(t.updated_at),val(t.status)).append(button("Open private chat",()=>{void openTicket(t.id);}));
+   if(!tickets.some(membership))requests.append(el("p","No membership requests yet.","ca-muted"));
+  }
+  for(const ticket of tickets.filter((t:Data)=>!membership(t))){
    const row=add(c,val(ticket.subject),val(ticket.user_id)+" · "+when(ticket.updated_at),val(ticket.status));
    row.append(button("Open chat",()=>{void openTicket(ticket.id);}));
   }
@@ -451,8 +458,12 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
     thread.append(bubble);
    }c.append(thread);
    const reply=label("Support reply");
-   c.append(reply.field,button("Send reply",()=>{void change(()=>supportPost({
-    action:"reply",ticketId:id,message:reply.input.value}),"Send this message?");}));
+   const send=button("Send reply",()=>{void (async()=>{
+    if(send.disabled||!window.confirm("Send private reply?"))return;send.disabled=true;
+    try{await supportPost({action:"reply",ticketId:id,message:reply.input.value});await openTicket(id);}
+    catch(e){notice(e instanceof Error?e.message:"Reply unavailable");}finally{send.disabled=false;}
+   })();});
+   c.append(reply.field,send);
    const actions=el("div","","ca-actions");
    actions.append(button("Mark resolved",()=>{void change(()=>supportPost({
     action:"set_status",ticketId:id,status:"resolved"}));}),

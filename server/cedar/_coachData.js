@@ -1,3 +1,4 @@
+import {directCheckoutEnabled} from "./_membershipRequests.js";
 import { voiceRoute } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
 import { createClient } from "@supabase/supabase-js";
@@ -22,7 +23,7 @@ export const tierRank = name => name === "master" ? 3 : name === "advanced" ? 2 
  * a complete account AND the deployment permits manual payments.
  */
 export async function getManualBankDetails(db) {
-  if (process.env.COACH_MANUAL_PAYMENTS_ENABLED !== "1") return null;
+  if (!directCheckoutEnabled()||process.env.COACH_MANUAL_PAYMENTS_ENABLED !== "1") return null;
   const {data,error}=await db.from("cedar_manual_payment_settings")
     .select("bank_name,account_name,account_number,transfer_note,enabled")
     .eq("singleton",1).maybeSingle();
@@ -122,11 +123,11 @@ export async function getCoachAccount(db, userId) {
     })),
     manualEnabled:Boolean(manualBank),
     manualBank,
-    bachsEnabled:process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" &&
+    bachsEnabled:directCheckoutEnabled()&&process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" &&
       Boolean(process.env.BACHS_API_KEY) && Boolean(process.env.COACH_PUBLIC_ORIGIN),
-    manualInstructions:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"
+    manualInstructions:directCheckoutEnabled()&&process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"
       ? String(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS||"").slice(0,600) : "",
-    paymentsEnabled:(Boolean(manualBank) ||
+    paymentsEnabled:directCheckoutEnabled()&&(Boolean(manualBank) ||
        (process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" && Boolean(process.env.BACHS_API_KEY)))
        && (products || []).length > 0
   };
