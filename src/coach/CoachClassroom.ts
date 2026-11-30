@@ -501,7 +501,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     try {
       const headers = await getApiAuthHeaders();
       if (headers.Authorization) {
-        const response = await fetch("/api/coach", {
+        let response = await fetch("/api/coach", {
           method: "POST", headers, signal: abort.signal,
           body: JSON.stringify({
             question: q,
@@ -514,6 +514,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             dialogue: context
           })
         });
+        if (!response.ok && [403, 429, 503].includes(response.status) && !abort.signal.aborted) {
+          response = await fetch("/api/coach", {
+            method: "POST", headers, signal: abort.signal,
+            body: JSON.stringify({ action: "theory", question: q })
+          });
+        }
         if (dead || signal?.aborted) return;
         if (response.ok) {
           const result = await response.json() as { answer?: string };

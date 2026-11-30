@@ -25,12 +25,6 @@ export default async function handler(req, res) {
   }
   const player = await requirePlayer(req, res);
   if (!player) return;
-  if (process.env.COACH_AI_ENABLED !== "1") {
-    return sendJson(res, 503, { error: "Conversational coach is not enabled yet.", fallback: true });
-  }
-  if (!allowRequest(player.id, "coach-v1", 4, 60_000)) {
-    return sendJson(res, 429, { error: "Coach is cooling down. Try again shortly." });
-  }
   let data;
   try {
     data = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
@@ -41,6 +35,27 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: "Invalid request." });
   }
   const question = typeof data.question === "string" ? data.question.trim() : "";
+  if (data.action === "theory") {
+    if (!question || question.length > MAX_QUESTION) {
+      return sendJson(res, 400, { error: "Theory question rejected." });
+    }
+    if (!allowRequest(player.id, "coach-theory-v1", 12, 60_000)) {
+      return sendJson(res, 429, { error: "Theory lookup is cooling down." });
+    }
+    const sources = retrieveChessTheory(question, 3);
+    return sendJson(res, 200, {
+      answer: sources.slice(0, 2).map(({title,passage}) => title + "\n" + passage).join("\n\n"),
+      sources: sources.map(({sourceId,title,attribution}) => ({sourceId,title,attribution})),
+      provider: "cedar-theory"
+    });
+  }
+  if (process.env.COACH_AI_ENABLED !== "1") {
+    return sendJson(res, 503, { error: "Conversational coach is not enabled yet.", fallback: true });
+  }
+  if (!allowRequest(player.id, "coach-v1", 4, 60_000)) {
+    return sendJson(res, 429, { error: "Coach is cooling down. Try again shortly." });
+  }
+
   const fen = typeof data.fen === "string" ? data.fen.trim() : "";
   const mode = MODES.has(data.mode) ? data.mode : "teach";
   const level = LEVELS.has(data.level) ? data.level : "beginner";

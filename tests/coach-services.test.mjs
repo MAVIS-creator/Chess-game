@@ -22,7 +22,10 @@ test('legal chess cases and safe source-labelled retrieval',()=>{
  const scholar=new Chess();for(const m of ['e4','e5','Bc4','Nc6','Qh5','Nf6','Qxf7#'])scholar.move(m);assert.equal(scholar.isCheckmate(),true);
  const fork=new Chess('4k3/8/8/3q1r2/8/4N3/8/4K3 w - - 0 1');assert.ok(fork.move('Nf5'));
  const pin=new Chess('4r1k1/8/8/8/8/8/4R3/4K3 w - - 0 1');assert.throws(()=>pin.move('Ra2'));
- assert.ok(retrieveChessTheory('rook endgame')[0].sourceSha256);assert.ok(retrieveChessTheory('rook endgame').every(r=>r.attribution==='Cedar original teaching notes'));
+ const endgameSources=retrieveChessTheory('rook endgame');
+ assert.ok(endgameSources.every(source=>source.sourceSha256));
+ assert.ok(endgameSources.some(source=>source.attribution==='Cedar original teaching notes'));
+ assert.ok(endgameSources.every(source=>['Cedar original teaching notes','Cedar original coaching seed'].includes(source.attribution)));
 });
 const pgn='[Event "Fixture"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0';
 test('bounded PGN selection and completed-game contracts',()=>{

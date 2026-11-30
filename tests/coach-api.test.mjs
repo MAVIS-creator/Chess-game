@@ -30,6 +30,15 @@ test('API auth → Supabase quota/cost RPC → provider → settlement; payment 
  };
  try{
   assert.equal((await invoke(engine,{})).statusCode,400,'missing FEN cannot silently analyze the initial position');
+  process.env.COACH_AI_ENABLED='0';
+  const lookup={action:'theory',question:'minority attack'};
+  const theory=await invoke(coach,lookup);
+  assert.equal(theory.statusCode,200);
+  assert.equal(theory.data.provider,'cedar-theory');
+  assert.ok(theory.data.sources.some(source=>source.attribution==='Cedar original coaching seed'));
+  assert.equal(providerCalls,0);
+  assert.equal((await invoke(coach,lookup,'invalid')).statusCode,401);
+  process.env.COACH_AI_ENABLED='1';
   const turn={question:'Explain a fork',fen:new Chess().fen(),modelKey:'cedar-lite',requestKey:randomUUID()};
   const response=await invoke(coach,turn);assert.equal(response.statusCode,200);assert.equal(response.data.provider,'groq');assert.equal(response.data.engineVerified,false);assert.equal(response.data.creditsUsed,1);
   const duplicate=await invoke(coach,turn);assert.equal(duplicate.statusCode,429);assert.equal(providerCalls,1);

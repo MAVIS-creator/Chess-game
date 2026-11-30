@@ -24,3 +24,11 @@ Phase 8 continues the implementation in [draft PR 17](https://github.com/MAVIS-c
 | NOT STARTED | Production rollout and commercial checkout activation. |
 
 [Infrastructure verification, benchmark and rollback details](docs/CEDAR_PHASE8_INFRASTRUCTURE_VERIFICATION.md)
+
+## Cedar theory seed and branded Auth email
+
+Cedar's existing Coach endpoint now retrieves the 177 owner-approved original coaching records using the bundled lexical index. Existing notes remain eligible, IDs and passage hashes are preserved, and the classroom can request an authenticated theory lookup when the conversational provider is unavailable. The private review archive is excluded. No embeddings, database import or additional serverless function is required.
+
+The existing wooden board model includes embedded textures. The Content Security Policy permits the browser to fetch those local blob URLs so the board and two piece colors can render.
+
+The Supabase Auth templates in `supabase/templates/` cover signup confirmation, email change and password recovery. Once the public Cedar logo URL in the templates serves the PNG, apply the corresponding HTML bodies under Authentication → Email Templates. Retain the existing SMTP configuration and Supabase confirmation URL tokens.
