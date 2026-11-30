@@ -70,7 +70,10 @@ test('voice routing is server-controlled and fails closed', async () => {
  assert.equal(voiceRoute(cpu).key,'cedar-kokoro');
  assert.equal(voiceRoute({...cpu,COACH_NEURAL_VOICE_MODE:'basic'}),null);
  assert.equal(voiceRoute({...cpu,COACH_NEURAL_VOICE_MODE:'expressive'}),null);
- assert.equal(voiceRoute({COACH_NEURAL_VOICE_ENABLED:'1',COACH_PRIVATE_GPU_ENABLED:'1',COACH_VOICE_URL:'https://voice.run.app'}).key,'cedar-chatterbox');
+ assert.equal(voiceRoute({...cpu,COACH_NEURAL_VOICE_MODE:undefined}).key,'cedar-kokoro');
+ const gpu={COACH_NEURAL_VOICE_ENABLED:'1',COACH_PRIVATE_GPU_ENABLED:'1',COACH_VOICE_URL:'https://voice.run.app'};
+ assert.equal(voiceRoute(gpu),null);
+ assert.equal(voiceRoute({...gpu,COACH_NEURAL_VOICE_MODE:'expressive'}).key,'cedar-chatterbox');
 });
 
 test('Vercel federation exchanges only for the named invoker and audience', async () => {

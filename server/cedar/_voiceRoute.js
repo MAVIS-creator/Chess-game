@@ -12,9 +12,8 @@ const chatterbox = Object.freeze({
 export function voiceRoute(env = process.env) {
   if (env.COACH_NEURAL_VOICE_ENABLED !== '1') return null;
   const routes = { natural: kokoro, expressive: chatterbox };
-  const route = env.COACH_NEURAL_VOICE_MODE
-    ? Object.hasOwn(routes, env.COACH_NEURAL_VOICE_MODE) && routes[env.COACH_NEURAL_VOICE_MODE]
-    : chatterbox;
+  const mode = env.COACH_NEURAL_VOICE_MODE || 'natural';
+  const route = Object.hasOwn(routes, mode) && routes[mode];
   if (!route || env[route.enabled] !== '1' || !env[route.url]) return null;
   return { ...route, target: env[route.url] };
 }

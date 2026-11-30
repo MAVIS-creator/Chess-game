@@ -19,3 +19,7 @@ The templates in `supabase/templates/` reference the production logo. Once `/ced
 ## Release gates
 
 Keep PR 17 in preview while GitGuardian has an unresolved historical finding, signed-in owner and knowledge retrieval have no live evidence, and production database backup and restore validation remains open. Hosted provider and sandbox payment tests require scoped credentials. Commercial checkout and Expressive voice stay gated. Existing private Kokoro traffic stays on its current verified configuration until a faster, affordable configuration passes the same checks.
+
+The saved GitGuardian report identifies incident 42435629 with two historical Generic Password occurrences. Commit `5c5fee8` flags `src/hub/hubHome.ts:75`, where the button label is “Account email & password”. Commit `bdff725` flags `src/hub/hubPersonal.ts:82`, where the button label is “Change login email or password”. Both lines bind an account-navigation callback. The current check omits incident details, so an authorized GitGuardian reviewer still needs to confirm that it points to the same incident and classify the matches. [GitGuardian incident](https://dashboard.gitguardian.com/workspace/748030/incidents/42435629)
+
+Kokoro is the default neural backend when voice is enabled. Chatterbox requires explicit expressive mode and its own feature flag. Hosted activation still requires the voice ledger and private service identity.
