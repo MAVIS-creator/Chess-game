@@ -1,0 +1,55 @@
+You are Codex Web continuing an EXISTING Cedar Chess pull request. This is an implementation assignment, not a research-only answer.
+
+REPOSITORY: MAVIS-creator/Chess-game
+BASE BRANCH: feature/cedar-coach-classroom
+EXISTING DRAFT PR: https://github.com/MAVIS-creator/Chess-game/pull/17
+SUPABASE PROJECT (existing, do NOT recreate): krhayreuszwjdvwwwbmf
+
+Your first action must be to read these complete documents from this branch:
+1. docs/CEDAR_CODEX_HANDOFF.md  (DETAILED EXECUTION PLAN AND ACCEPTANCE TESTS)
+2. docs/CEDAR_GCP_VOICE_EXECUTION.md  (GCLOUD CLI INSTALL/AUTH, CLOUD RUN, EXACT MODEL DOWNLOAD, COSTS)
+3. docs/CEDAR_SITE_ADMIN_SETUP.md
+4. docs/COACH_ARENA_THEORY_PIPELINE.md
+5. docs/CEDAR_DESIGN_SYSTEM.md
+Then inspect source files referenced inside the handoff; do not guess existing architecture from the homepage.
+
+Work in the existing draft PR branch or a task branch based directly on it, preserve existing changes, and DO NOT merge it. Do not restart the app. Normal Cedar Chess Play must remain free; Coach Arena is optional. Keep the white/green/blue, accessible design, existing black and white chess pieces, admin RBAC, Account Hub and Support.
+
+START WITH READ-ONLY CHECKS:
+git status --short; git remote -v; git branch -a; npm ci; npm run build
+command -v gcloud || true
+bash scripts/cedar-gcp-preflight.sh
+
+If gcloud CLI is absent in the Codex Web environment, install it using the OFFICIAL Google Cloud CLI instructions copied into docs/CEDAR_GCP_VOICE_EXECUTION.md (on supported Debian/Ubuntu with sudo, install google-cloud-cli using Google's signed apt repository). If no authenticated GCP account is available, attempt ONLY an owner-approved Workload Identity Federation/credential configuration or document a Google Cloud Shell procedure. Codex Web does NOT inherit the user's browser session. Do NOT invent tokens/project IDs or ask for credentials to be posted in a PR. Continue all code work possible without GCP auth, then label deployment BLOCKED.
+
+THE MODELS ARE SPECIFIED; DO NOT PICK RANDOM SUBSTITUTES:
+- Chess evaluation: EXISTING Stockfish 19 Cloud Run endpoint, existing Syzygy when exact and existing Stockfish 19 browser fallback. Reuse, not redeploy.
+- Lite text: GROQ openai/gpt-oss-20b (cedar-lite, 1 Cedar credit, but COACH_AI_ENABLED=0 until budget ready). This is an API call, NOT a GCP weight download.
+- Advanced text (OFF): Gemini gemini-2.5-flash and OpenRouter openai/gpt-4.1-mini.
+- Master text (OFF): OpenRouter openai/gpt-4.1.
+- The EXPRESSIVE FEMALE VOICE model to test/download for private GCP staging is ResembleAI/chatterbox-turbo (Chatterbox-Turbo 350M), supporting audible laugh/chuckle; lighter candidate hexgrad/Kokoro-82M, browser TTS fallback. Do not voice clone without permission or a legitimate reference clip. Check upstream maintenance/licensing first.
+- Optional STT on Groq: whisper-large-v3-turbo, metered, NOT unlimited.
+- DO NOT host GPT-OSS 20B/120B on a continuously running GPU.
+
+THE ACTUAL DB PLAN LIMITS ARE NOT THE MARKETING PROPOSAL:
+Lite 8 messages / 2 deep reviews / 0 enhanced voice sec / 10 credits per day, enabled.
+Advanced 50 / 10 / 1800 sec / 110 credits, disabled.
+Master 100 / 25 / 5400 sec / 360 credits, disabled.
+Global 50 AI requests/day and 750/month, but these are NOT dollar caps.
+An earlier proposal mentioned 20/150/400 messages, 2/15/50 reviews and 10/60/180 min voice. DO NOT silently switch to these. Measure cost and seek owner approval before changing limits.
+
+COST GUARDRAILS: target approximately $30 USD/month across additional AI services, NOT unlimited inference. Neural GPU scale-to-zero (min 0, max 1) only if a paid staging benchmark is explicitly approved. No always-on GPU. Build server-side USD-microcost reservation/settlement and per-user/global quotas, a kill switch, and caching for identical engine FEN queries, exact tablebase answers, licensed theory retrieval and public video metadata. No cross-user private LLM/audio cache. Batch/de-duplicate PGN evaluations within bounded time. Log cache hit rates and measured tokens/voice seconds; show cost estimates for 10, 50, 200 and 300 active users. Google budget ALERTS are not hard caps.
+
+IMPLEMENT IN THIS ORDER:
+A. Verify existing code and auth, signed roles, Supabase tables, current branch/build and GCP preflight.
+B. Durable cost/voice concurrency controls, provider/model/tier routing and caching; preserve existing atomic credit ledger.
+C. Coach response grounding with chess.js/Stockfish + reliable source citations; opt-in learning memories with deletion.
+D. Licensed developer-only chess PDF/PGN theory RAG via scripts/prepare-coach-theory.py. NO user PDF upload; no unauthorized copyrighted books.
+E. Test Chess.com, Lichess and automatic Cedar PGN review, and optional Vertex/YouTube verified online results (OFF until authorized).
+F. Implement live turn-taking/interruptible streaming expressive female TTS with Chatterbox-Turbo; benchmark/private Cloud Run staging only when paid-test authorization exists. Preserve Lite browser voice fallback. Test cancel, refund, microphone denial and concurrency.
+G. Bachs sandbox webhook/reconciliation and manual admin approve/reject with two-user tests. Do not activate payments/live purchases without verified recipient and owner.
+H. Real browser/mobile QA at 360/390/430/768/1280px, keyboard/contrast/permission checks, security/race and cost failure simulations. Fix reproducible defects only.
+
+OWNER-ONLY BLOCKERS: zero Supabase owner roles currently assigned; no real bank details, no enabled paid products or premium tiers; no verified GCP service identity or chosen voice-reference permissions. DO NOT invent them or bypass safeguards. Continue everything non-billable; report exactly what is blocked.
+
+FINAL REPORT: HEAD SHA, PR URL, changed files, exact provider/model IDs, verified model weight revision if downloaded, actual GCP project and services if authenticated, build/test outcomes, measured voice/chat latency and caching metrics where tested, worst-case monthly cost estimates, pending owner-only steps, GO/NO-GO. If any critical provider/auth/billing test cannot be verified, say NO-GO. Do not merge or deploy to production without explicit user instruction.

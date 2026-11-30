@@ -1,0 +1,606 @@
+{
+  "mode": "OFFLINE_UI_FIXTURES_NO_LIVE_PROVIDER",
+  "failures": 0,
+  "results": [
+    {
+      "width": 360,
+      "view": "home",
+      "keyboardFocus": "A",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "login",
+      "keyboardFocus": "A",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "signup",
+      "keyboardFocus": "A",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "play",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "coach",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "admin",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "support",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "overview",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "billing",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "progress",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "library",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "notifications",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "rewards",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "privacy",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "view": "help",
+      "keyboardFocus": "BUTTON",
+      "scroll": 360,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "home",
+      "keyboardFocus": "A",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "login",
+      "keyboardFocus": "A",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "signup",
+      "keyboardFocus": "A",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "play",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "coach",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "admin",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "support",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "overview",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "billing",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "progress",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "library",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "notifications",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "rewards",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "privacy",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "view": "help",
+      "keyboardFocus": "BUTTON",
+      "scroll": 390,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "home",
+      "keyboardFocus": "A",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "login",
+      "keyboardFocus": "A",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "signup",
+      "keyboardFocus": "A",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "play",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "coach",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "admin",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "support",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "overview",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "billing",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "progress",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "library",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "notifications",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "rewards",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "privacy",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "view": "help",
+      "keyboardFocus": "BUTTON",
+      "scroll": 430,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "home",
+      "keyboardFocus": "A",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "login",
+      "keyboardFocus": "A",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "signup",
+      "keyboardFocus": "A",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "play",
+      "keyboardFocus": "BODY",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "coach",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "admin",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "support",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "overview",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "billing",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "progress",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "library",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "notifications",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "rewards",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "privacy",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "view": "help",
+      "keyboardFocus": "BUTTON",
+      "scroll": 768,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "home",
+      "keyboardFocus": "A",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "login",
+      "keyboardFocus": "A",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "signup",
+      "keyboardFocus": "A",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "play",
+      "keyboardFocus": "BODY",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "coach",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "admin",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "support",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "overview",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "billing",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "progress",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "library",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "notifications",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "rewards",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "privacy",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "view": "help",
+      "keyboardFocus": "BUTTON",
+      "scroll": 1280,
+      "body": false,
+      "errors": []
+    }
+  ]
+}

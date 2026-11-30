@@ -1,0 +1,83 @@
+{
+  "model": "hexgrad/Kokoro-82M",
+  "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+  "voice": "af_heart",
+  "threads": 2,
+  "versions": {
+    "torch": "2.10.0+cpu",
+    "kokoro": "0.9.4",
+    "misaki": "0.9.4",
+    "numpy": "2.5.5",
+    "en-core-web-sm": "3.8.0"
+  },
+  "model_load_seconds": 3.700318161000041,
+  "local_process_ready_seconds": 8.579739346999986,
+  "peak_rss_kib": 1773796,
+  "samples": {
+    "short": "After knight f three, develop your bishop before you castle kingside.",
+    "medium": "In the Queen's Gambit, white plays d four and c four.\nIf black takes on c four, develop quickly, regain the pawn, and watch the open file.",
+    "long": "In the Sicilian Defence, the half-open c file often matters more than a pawn.\nLook at knight takes e five, then check whether the queen can recapture on d eight.\nBefore castling queenside, count the attackers and check your pawn structure.\nIn the rook endgame, put your rook behind the passed pawn and activate the king."
+  },
+  "requests": [
+    {
+      "sample": "short",
+      "file": "kokoro-1-short.wav",
+      "chunks": 1,
+      "first_audio_seconds": 3.0975002940000422,
+      "request_seconds": 3.0976347640000768,
+      "cpu_seconds": 5.756930639,
+      "audio_seconds": 4.625,
+      "real_time_factor": 0.6697588678919085
+    },
+    {
+      "sample": "short",
+      "file": "kokoro-2-short.wav",
+      "chunks": 1,
+      "first_audio_seconds": 2.219911836999927,
+      "request_seconds": 2.2199349310000116,
+      "cpu_seconds": 4.260331319999999,
+      "audio_seconds": 4.625,
+      "real_time_factor": 0.4799859310270295
+    },
+    {
+      "sample": "medium",
+      "file": "kokoro-3-medium.wav",
+      "chunks": 2,
+      "first_audio_seconds": 2.2230496360000416,
+      "request_seconds": 7.865989783000032,
+      "cpu_seconds": 13.292079957999995,
+      "audio_seconds": 9.375,
+      "real_time_factor": 0.8390389101866701
+    },
+    {
+      "sample": "long",
+      "file": "kokoro-4-long.wav",
+      "chunks": 4,
+      "first_audio_seconds": 3.538977405999958,
+      "request_seconds": 11.172111402000041,
+      "cpu_seconds": 20.853133396999993,
+      "audio_seconds": 20.0,
+      "real_time_factor": 0.5586055701000021
+    },
+    {
+      "sample": "medium",
+      "file": "kokoro-5-medium.wav",
+      "chunks": 2,
+      "first_audio_seconds": 1.6016940670000395,
+      "request_seconds": 4.373062346999973,
+      "cpu_seconds": 8.396906873999995,
+      "audio_seconds": 9.375,
+      "real_time_factor": 0.4664599836799971
+    },
+    {
+      "sample": "long",
+      "file": "kokoro-6-long.wav",
+      "chunks": 4,
+      "first_audio_seconds": 2.3144314049999366,
+      "request_seconds": 8.868001692999997,
+      "cpu_seconds": 16.872064896999994,
+      "audio_seconds": 20.0,
+      "real_time_factor": 0.4434000846499998
+    }
+  ]
+}

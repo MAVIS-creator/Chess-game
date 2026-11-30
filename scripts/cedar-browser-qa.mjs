@@ -1,0 +1,48 @@
+// Fixture-only UI QA. No production login, providers, payments or GPU.
+import {createServer} from 'vite';import {chromium} from 'playwright';import fs from 'node:fs/promises';
+const output=process.env.CEDAR_QA_OUTPUT||'/tmp/cedar-browser-qa';await fs.mkdir(output,{recursive:true});
+process.env.VITE_SUPABASE_URL='https://cedar-fixture.supabase.co';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-public';
+const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});const results=[];let failures=0;
+try{
+ for(const width of [360,390,430,768,1280]){
+  const page=await browser.newPage({viewport:{width,height:950}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  await page.route('**/api/**',async route=>{
+   const url=new URL(route.request().url());const path=url.pathname;
+   if(path==='/api/cedar-access')return route.fulfill({json:{siteRestricted:false,coachRestricted:false,adminRole:null}});
+   if(path==='/api/ai'||path==='/api/engine')return route.fulfill({status:503,json:{fallback:true,error:'Offline QA'}});
+   if(path.includes('admin'))return route.fulfill({status:403,json:{error:'Staff role required.',allowed:false}});
+   if(path==='/api/coach'||path==='/api/coach-research'||path==='/api/coach-voice')return route.fulfill({status:503,json:{error:'Inactive provider (offline QA)',fallback:true}});
+   if(path==='/api/coach-account')return route.fulfill({json:{tier:'lite',aiEnabled:false,neuralVoiceReady:false,wallet:{available:0,regular:0,bonus:0,reserved:0,dailyGrantPending:true,dailyGrant:10},usage:{messages:0,messageLimit:8,deepReviews:0,deepReviewLimit:2,voiceSeconds:0,voiceSecondsLimit:0,resetsAt:'UTC'},plans:[],models:[],products:[],paymentsEnabled:false,manualEnabled:false,bachsEnabled:false,manualBank:null}});
+   return route.fulfill({json:{preferences:{rememberCoaching:false},memories:[],payments:[],conversations:[],tickets:[],notifications:[],gifts:[],goals:[],games:[],account:{},stats:{},recentGames:[]}});
+  });
+  for(const view of ['home','login','signup','play','coach','admin','support','overview','billing','progress','library','notifications','rewards','privacy','help']){
+   await page.goto('http://127.0.0.1:5181/__qa');await page.waitForFunction(()=>window.ready);
+   await page.evaluate(async view=>{
+    const root=document.getElementById('app');const {supabase}=await import('/src/auth/supabase.ts');supabase.auth.getSession=async()=>({data:{session:{access_token:'fixture-session',user:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',user_metadata:{username:'qa-player',display_name:'QA Player'}}}},error:null});
+    const back=()=>{};
+    if(view==='home')(await import('/src/public/PublicPages.ts')).renderPublicLanding(root);
+    else if(['login','signup'].includes(view))(await import('/src/public/PublicPages.ts')).renderPublicAuth(root,{mode:view,staff:false,playerName:'',error:'',notice:''});
+    else if(view==='play'){supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});history.replaceState(null,'','/?autostart=1');await import('/src/main.ts');}
+    else if(view==='coach'){window.SpeechRecognition=class{start(){queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back);}
+    else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back);
+    else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back);
+    else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back},view);
+   },view);
+   await page.waitForTimeout(180);
+   if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32)throw Error('Play initial position is not ready');}
+   if(view==='coach'){
+    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
+    if(!(await page.locator('#coach-neural').isDisabled()))throw Error('Neural voice unexpectedly active');
+    await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
+   }
+   await page.keyboard.press('Tab');
+   const state=await page.evaluate(()=>({keyboardFocus:document.activeElement?.tagName,width:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.innerText.includes('This page is temporarily unavailable')}));
+   if(state.scroll>width+1||state.body){failures++;}
+   results.push({width,view,...state,errors:[...errors]});
+   if([390,1280].includes(width))await page.screenshot({path:output+'/'+view+'-'+width+'.png',fullPage:true});
+  }
+  if(errors.length)failures+=errors.length;await page.close();
+ }
+}catch(e){failures++;throw e;}finally{await browser.close();await server.close();await fs.writeFile(output+'/results.json',JSON.stringify({mode:'OFFLINE_UI_FIXTURES_NO_LIVE_PROVIDER',failures,results},null,2));}
+console.log(JSON.stringify({pages:results.length,failures,output}));if(failures)process.exitCode=1;

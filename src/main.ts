@@ -1,4 +1,10 @@
 import "./styles.css";
+import "./cedarTheme.css";
+import { renderPublicLanding, renderPublicAuth, renderBoardPreview } from "./public/PublicPages";
+import { mountCedarHub } from "./hub/CedarHub";
+import { archiveCedarGame } from "./coach/cedarGames";
+import { mountCedarSupport } from "./support/CedarSupport";
+import { getApiAuthHeaders } from "./auth/apiSession";
 import { changeAccountEmail, changeAccountPassword, getAccountDetails } from "./auth/accountSettings";
 import {
   getCurrentPlayer,
@@ -21,7 +27,6 @@ import { ChessSoundboard } from "./audio/chessSounds";
 import { AiMoveController } from "./game/aiMoveController";
 import { ChessController } from "./game/ChessController";
 import type { GamePieceState, MoveSummary, PieceColor, PieceRole, SquareId } from "./game/types";
-import { ChessScene } from "./render/ChessScene";
 import { FlatChessBoard } from "./render/FlatChessBoard";
 import { Hud, type BoardPreferences } from "./ui/Hud";
 import { isMobileChessDevice } from "./ui/deviceLayout";
@@ -60,119 +65,65 @@ const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 const renderAuth = () => {
-  activeSessionCleanup?.();
-  activeSessionCleanup = null;
+  const pathname=window.location.pathname.replace(/\/+$/,"")||"/";
+  const staffEntry=new URLSearchParams(window.location.search).get("mode")==="admin";
+  if(staffEntry || pathname==="/login")authMode="login";
+  else if(pathname==="/signup")authMode="signup";
+  activeSessionCleanup?.();activeSessionCleanup=null;
   document.body.classList.remove("game-mode");
-  app.innerHTML = `
-    <main class="menu-shell auth-shell">
-      <section class="menu-hero auth-hero">
-        <div class="brand-mark" aria-hidden="true">
-          <div class="brand-emblem">
-            <span></span>
-            <span></span>
-            <span></span>
-            <span></span>
-          </div>
-          <div class="brand-copy">
-            <p class="eyebrow">Cedar Chess</p>
-            <strong>Player Access</strong>
-          </div>
-        </div>
-        <h1>Sign in before the board opens.</h1>
-        <p class="lede">
-          Use your player name or linked email and password to open the board and start a match.
-        </p>
-        <div class="menu-notes">
-          <div class="menu-chip"><span>Login</span><strong>Name or email + password</strong></div>
-          <div class="menu-chip"><span>Modes</span><strong>Choose your challenge</strong></div>
-          <div class="menu-chip"><span>Match</span><strong>Board opens right after setup</strong></div>
-        </div>
-      </section>
-      <aside class="menu-panel auth-panel">
-        <div class="hero-status">
-          <span class="hero-label">${authMode === "login" ? "Welcome back" : "Create account"}</span>
-          <strong>${authMode === "login" ? "Log in to continue." : "Claim your player profile."}</strong>
-          <p>${authMode === "login" ? "Enter your details and continue to the match menu." : "Create your login once, then come back anytime and start a new match."}</p>
-        </div>
-        <div class="auth-switch">
-          <button class="auth-switch-button ${authMode === "login" ? "is-active" : ""}" type="button" data-auth-mode="login">Login</button>
-          <button class="auth-switch-button ${authMode === "signup" ? "is-active" : ""}" type="button" data-auth-mode="signup">Sign up</button>
-        </div>
-        <label class="select-block">
-          <span>${authMode === "login" ? "Player name or email" : "Player name"}</span>
-          <input id="auth-player-name" class="menu-input" type="text" maxlength="254" autocomplete="username" placeholder="${authMode === "login" ? "Name or email" : "Your name"}" value="${escapeHtml(playerName)}" />
-        </label>
-        ${authMode === "signup" ? `
-          <label class="select-block">
-            <span>Personal email (recommended)</span>
-            <input id="auth-email" class="menu-input" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" />
-            <small class="account-note">Use a real email to verify and recover your account. Sign in with this email afterwards.</small>
-          </label>
-        ` : ""}
-        <label class="select-block">
-          <span>Password</span>
-          <input id="auth-password" class="menu-input" type="password" autocomplete="${authMode === "signup" ? "new-password" : "current-password"}" minlength="${authMode === "signup" ? 8 : 6}" placeholder="Enter your password" />
-        </label>
-        ${authMode === "login" ? '<button class="account-link-button auth-forgot-link" id="auth-forgot" type="button">Forgot password?</button>' : ""}
-        ${authError ? `<p class="auth-error" role="alert">${escapeHtml(authError)}</p>` : ""}
-        ${authNotice ? `<p class="account-message is-success" role="status">${escapeHtml(authNotice)}</p>` : ""}
-        <button class="start-button" id="auth-submit" type="button">${authMode === "login" ? "Enter game" : "Create account"}</button>
-      </aside>
-    </main>
-  `;
-
-  const nameInput = document.querySelector<HTMLInputElement>("#auth-player-name");
-  const passwordInput = document.querySelector<HTMLInputElement>("#auth-password");
-  const submitButton = document.querySelector<HTMLButtonElement>("#auth-submit");
-  const modeButtons = document.querySelectorAll<HTMLButtonElement>("[data-auth-mode]");
-
-  nameInput?.addEventListener("input", () => {
-    playerName = nameInput.value.trim();
+  renderPublicAuth(app,{
+    mode:authMode,staff:staffEntry,playerName,error:authError,notice:authNotice
   });
 
-  for (const button of modeButtons) {
-    button.addEventListener("click", () => {
-      authMode = button.dataset.authMode === "signup" ? "signup" : "login";
-      authError = "";
-      authNotice = "";
-      renderAuth();
-    });
-  }
-
-  document.querySelector<HTMLButtonElement>("#auth-forgot")?.addEventListener("click", renderForgotPassword);
-
-  submitButton?.addEventListener("click", async () => {
-    const username = nameInput?.value.trim() || "";
-    const password = passwordInput?.value ?? "";
-
-    if (!username || password.length < (authMode === "signup" ? 8 : 6)) {
-      authError = `Enter a name/email and a password with at least ${authMode === "signup" ? 8 : 6} characters.`;
-      renderAuth();
-      return;
+  const nameInput=app.querySelector<HTMLInputElement>("#auth-player-name");
+  const passwordInput=app.querySelector<HTMLInputElement>("#auth-password");
+  const submitButton=app.querySelector<HTMLButtonElement>("#auth-submit");
+  const form=app.querySelector<HTMLFormElement>("#cedar-auth-form");
+  nameInput?.addEventListener("input",()=>{playerName=nameInput.value.trim();});
+  app.querySelector<HTMLAnchorElement>("#auth-forgot")?.addEventListener("click",ev=>{
+    ev.preventDefault();
+    window.history.replaceState(null,"","/forgot-password");
+    renderForgotPassword();
+  });
+  form?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!submitButton)return;
+    const username=nameInput?.value.trim()||"";
+    const password=passwordInput?.value||"";
+    const signup=authMode==="signup"&&!staffEntry;
+    const email=app.querySelector<HTMLInputElement>("#auth-email")?.value.trim()||"";
+    const confirm=app.querySelector<HTMLInputElement>("#auth-confirm-password")?.value||"";
+    if(!username||password.length<(signup?8:6)){
+      authError="Enter a valid player name/email and a sufficiently long password.";
+      renderAuth();return;
     }
-
-    submitButton.disabled = true;
-    submitButton.textContent = authMode === "login" ? "Checking..." : "Creating...";
-
-    try {
-      const signedInPlayer =
-        authMode === "login"
-          ? await signInPlayer(username, password)
-          : await signUpPlayer(username, password, document.querySelector<HTMLInputElement>("#auth-email")?.value ?? "");
-      if (!signedInPlayer) {
-        authMode = "login";
-        authError = "";
-        authNotice = "Account created. Check your email for a confirmation link before signing in.";
-        renderAuth();
-        return;
+    if(signup&&(password!==confirm||!email)){
+      authError=password!==confirm?"Passwords do not match.":"A valid email is required.";
+      renderAuth();return;
+    }
+    submitButton.disabled=true;
+    submitButton.textContent=signup?"Creating account…":"Verifying account…";
+    try{
+      const signedIn=signup
+        ? await signUpPlayer(username,password,email)
+        : await signInPlayer(username,password);
+      if(!signedIn){
+        authMode="login";
+        authError="";
+        authNotice="Account created. Check your email for a confirmation link before signing in.";
+        window.history.replaceState(null,"","/login");
+        renderAuth();return;
       }
-      activePlayer = signedInPlayer;
-      authError = "";
-      authNotice = "";
-      playerName = activePlayer.displayName;
-      renderMenu();
-    } catch (error) {
-      authError = error instanceof Error ? error.message : "Authentication failed.";
+      activePlayer=signedIn;
+      authError="";authNotice="";
+      playerName=signedIn.displayName;
+      if(staffEntry)renderCedarAdmin();
+      else{
+        window.history.replaceState(null,"","/");
+        await loadCedarHome();
+      }
+    }catch(error){
+      authError=error instanceof Error?error.message:"Authentication failed.";
       renderAuth();
     }
   });
@@ -305,6 +256,139 @@ const renderPasswordRecovery = () => {
   });
 };
 
+type CedarAccessState = {
+  siteRestricted:boolean;coachRestricted:boolean;
+  siteReason:string|null;coachReason:string|null;
+  siteExpiresAt:string|null;coachExpiresAt:string|null;
+  adminRole:"owner"|"moderator"|"support"|null;
+};
+
+const readCedarAccess = async ():Promise<CedarAccessState> => {
+  const headers=await getApiAuthHeaders();
+  if(!headers.Authorization)throw Error("Not signed in");
+  const response=await fetch("/api/cedar-access",{
+    method:"GET",headers,cache:"no-store"
+  });
+  if(!response.ok)throw Error("Unable to verify account access");
+  return await response.json() as CedarAccessState;
+};
+const renderCedarRestriction=(reason:string,expiry:string|null)=>{
+  activeSessionCleanup?.();
+  activeSessionCleanup=null;
+  document.body.classList.remove("game-mode");
+  app.innerHTML='<main class="menu-shell auth-shell"><section class="menu-hero auth-hero">'+
+    '<div class="brand-copy"><p class="eyebrow">CEDAR CHESS</p><strong>Account access</strong></div>'+
+    '<h1>Access temporarily restricted.</h1>'+
+    '<p class="lede" id="cedar-block-reason"></p>'+
+    '<p class="lede" id="cedar-block-expiry"></p></section>'+
+    '<aside class="menu-panel auth-panel"><div class="hero-status"><strong>Need help?</strong>'+
+    '<p>Use the support desk to appeal or ask about this restriction.</p></div>'+
+    '<button class="start-button" id="cedar-block-support" type="button">Contact support</button>'+
+    '<button class="account-link-button" id="cedar-block-logout" type="button">Sign out</button></aside></main>';
+  app.querySelector<HTMLElement>("#cedar-block-reason")!.textContent=reason||
+    "This account cannot currently use Cedar Chess.";
+  app.querySelector<HTMLElement>("#cedar-block-expiry")!.textContent=expiry?
+    "Restriction expires: "+new Date(expiry).toLocaleString() :
+    "No automatic end time is currently shown.";
+  app.querySelector<HTMLElement>("#cedar-block-support")!.addEventListener("click",renderCedarSupport);
+  app.querySelector<HTMLElement>("#cedar-block-logout")!.addEventListener("click",()=>{
+    void signOutPlayer().finally(()=>{activePlayer=null;renderAuth();});
+  });
+};
+const ensureCedarAccess=async (scope:"site"|"coach_arena")=>{
+  try{
+    const access=await readCedarAccess();
+    if(access.siteRestricted){
+      renderCedarRestriction(access.siteReason||"Site access is restricted.",access.siteExpiresAt);
+      return false;
+    }
+    if(scope==="coach_arena"&&access.coachRestricted){
+      renderCedarRestriction(access.coachReason||"Coach Arena access is restricted.",access.coachExpiresAt);
+      return false;
+    }
+    return true;
+  }catch{
+    app.innerHTML='<main class="menu-shell auth-shell"><section class="menu-panel auth-panel">'+
+      '<h1>Account verification unavailable</h1>'+
+      '<p class="lede">Please retry when the account service is available. The chess service is not opened before access is verified.</p>'+
+      '<button id="cedar-check-retry" class="start-button">Retry</button>'+
+      '<button id="cedar-check-support" class="account-link-button">Contact support</button>'+
+      '</section></main>';
+    app.querySelector<HTMLElement>("#cedar-check-retry")!.addEventListener("click",()=>{
+      void loadCedarHome();
+    });
+    app.querySelector<HTMLElement>("#cedar-check-support")!.addEventListener("click",renderCedarSupport);
+    return false;
+  }
+};
+const renderCedarSupport=()=>{
+  activeSessionCleanup?.();activeSessionCleanup=null;
+  if(!activePlayer){renderAuth();return;}
+  document.body.classList.remove("game-mode");
+  window.history.replaceState(null,"","/?mode=support");
+  activeSessionCleanup=mountCedarSupport(app,()=>{
+    activeSessionCleanup=null;
+    window.history.replaceState(null,"","/");
+    void loadCedarHome();
+  });
+};
+const renderCedarAdmin=async()=>{
+  activeSessionCleanup?.();activeSessionCleanup=null;
+  if(!activePlayer){renderAuth();return;}
+  document.body.classList.remove("game-mode");
+  window.history.replaceState(null,"","/?mode=admin");
+  const player=activePlayer;
+  const currentView=app.firstElementChild;
+  const {mountCedarAdmin}=await import("./admin/CedarAdmin");
+  if(activePlayer!==player || app.firstElementChild!==currentView)return;
+  activeSessionCleanup=mountCedarAdmin(app,()=>{
+    activeSessionCleanup=null;
+    window.history.replaceState(null,"","/");
+    void loadCedarHome();
+  });
+};
+const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help"="overview")=>{
+  activeSessionCleanup?.();activeSessionCleanup=null;
+  if(!activePlayer){renderAuth();return;}
+  if(!(await ensureCedarAccess("site")))return;
+  const player=activePlayer;
+  document.body.classList.remove("game-mode");
+  window.history.replaceState(null,"","/?mode=hub&tab="+tab);
+  const leaveHub=()=>{
+    activeSessionCleanup?.();
+    activeSessionCleanup=null;
+  };
+  activeSessionCleanup=mountCedarHub(app,{
+    userId:player.id,
+    onBack:()=>{leaveHub();void loadCedarHome();},
+    onCoach:()=>{leaveHub();void renderCoach();},
+    onSupport:()=>{leaveHub();renderCedarSupport();},
+    onAccount:()=>{leaveHub();void renderAccountSettings();}
+  },tab);
+};
+const loadCedarHome=async()=>{
+  if(!activePlayer){renderAuth();return;}
+  if(!(await ensureCedarAccess("site")))return;
+  renderMenu();
+};
+
+const renderCoach = async () => {
+  activeSessionCleanup?.();
+  activeSessionCleanup = null;
+  if (!activePlayer) { renderAuth(); return; }
+  if (!(await ensureCedarAccess("coach_arena"))) return;
+  const player=activePlayer;
+  const currentView=app.firstElementChild;
+  const {mountCoachClassroom}=await import("./coach/CoachClassroom");
+  if(activePlayer!==player || app.firstElementChild!==currentView)return;
+  window.history.replaceState(null, "", "/?mode=coach-arena");
+  activeSessionCleanup = mountCoachClassroom(app, activePlayer.displayName, activePlayer.id, () => {
+    activeSessionCleanup = null;
+    window.history.replaceState(null, "", "/");
+    void loadCedarHome();
+  });
+};
+
 const renderMenu = () => {
   activeSessionCleanup?.();
   activeSessionCleanup = null;
@@ -315,7 +399,23 @@ const renderMenu = () => {
   playerName = activePlayer.displayName;
   document.body.classList.remove("game-mode");
   app.innerHTML = `
-    <main class="menu-shell">
+    <main class="menu-shell cedar-public-home">
+      <header class="cedar-signed-in-header">
+        <div class="cedar-signed-in-brand" aria-label="Cedar Chess">
+          <span class="cedar-signed-in-mark" aria-hidden="true">♞</span>
+          <span><strong>Cedar Chess</strong><small>PLAY · TRAIN · IMPROVE</small></span>
+        </div>
+        <nav class="cedar-signed-in-links" aria-label="Main chess navigation">
+          <a href="#cedar-match-panel">Play</a>
+          <button id="cedar-top-coach" type="button">Coach Arena</button>
+          <button id="cedar-top-dashboard" type="button">Dashboard</button>
+          <button id="cedar-top-help" type="button">Help</button>
+        </nav>
+        <div class="cedar-signed-in-player" aria-label="Signed in as ${escapeHtml(activePlayer.displayName)}">
+          <span aria-hidden="true">${escapeHtml(activePlayer.displayName.charAt(0).toUpperCase())}</span>
+          <strong>${escapeHtml(activePlayer.displayName)}</strong>
+        </div>
+      </header>
       <section class="menu-hero">
         <div class="brand-mark" aria-hidden="true">
           <div class="brand-emblem">
@@ -329,28 +429,25 @@ const renderMenu = () => {
             <strong>${escapeHtml(activePlayer.displayName)}</strong>
           </div>
         </div>
-        <h1>A clean wooden chess table, a focused match, and a strong AI opponent.</h1>
+        <h1>Chess is better when every move has purpose.</h1>
         <p class="lede">
-          Start from a simple match menu, choose your name and difficulty, then step straight into
-          the board. The game keeps the screen calm, the moves legal, and the match easy to read.
+          Challenge Cedar's chess engine, improve through real game analysis, and explore
+          optional coaching when you want a deeper lesson. Your board stays at the centre of everything.
         </p>
         <div class="menu-notes">
           <div class="menu-chip"><span>Board</span><strong>Floating 3D wooden set</strong></div>
           <div class="menu-chip"><span>Audio</span><strong>Classic move and capture sounds</strong></div>
           <div class="menu-chip"><span>Opponent</span><strong>Single-player vs AI</strong></div>
         </div>
-        <div class="hero-footnote">
-          <div class="hero-status compact">
-            <span class="hero-label">How it plays</span>
-            <strong>Click a piece, then click its highlighted destination.</strong>
+        <div class="cedar-home-chess-preview">
+          <div class="cedar-home-preview-head">
+            <strong>Explore a classic opening</strong>
+            <span>Same pieces as Cedar Play</span>
           </div>
-          <div class="hero-status compact">
-            <span class="hero-label">During the match</span>
-            <strong>Captured pieces slide to the board edge and stay visible.</strong>
-          </div>
+          <div class="cedar-home-preview-board" data-landing-demo aria-label="Static Cedar Chess opening board"></div>
         </div>
       </section>
-      <aside class="menu-panel">
+      <aside class="menu-panel" id="cedar-match-panel">
         <div class="hero-status">
           <span class="hero-label">Match setup</span>
           <strong>Set the match once, then go straight into play.</strong>
@@ -387,10 +484,28 @@ const renderMenu = () => {
           <p>Each clock counts down only while that side is to move. No reset after each move and no increment.</p>
         </div>
         <button class="start-button" id="start-match" type="button">Start game</button>
+        <button class="start-button" id="start-coach" type="button">✦ Enter Coach Arena</button>
+        <div class="cedar-home-actions" role="navigation" aria-label="Cedar account and tools">
+          <button class="account-link-button" id="open-cedar-hub" type="button">My Dashboard</button>
+          <button class="account-link-button" id="open-cedar-progress" type="button">Progress &amp; Training</button>
+          <button class="account-link-button" id="open-cedar-billing" type="button">Billing &amp; Credits</button>
+          <button class="account-link-button" id="open-cedar-library" type="button">Game Library</button>
+          <button class="account-link-button" id="open-cedar-support" type="button">Help &amp; Support</button>
+        </div>
+        <button class="account-link-button" id="open-cedar-admin" type="button" hidden>♜ Cedar Administration</button>
         <button class="account-link-button" id="open-account-settings" type="button">♔ Account settings · Change email or password</button>
       </aside>
     </main>
   `;
+
+  renderBoardPreview(app);
+  document.querySelector<HTMLButtonElement>("#cedar-top-coach")?.addEventListener("click",()=>{
+    void renderCoach();
+  });
+  document.querySelector<HTMLButtonElement>("#cedar-top-dashboard")?.addEventListener("click",()=>{
+    void renderCedarHub("overview");
+  });
+  document.querySelector<HTMLButtonElement>("#cedar-top-help")?.addEventListener("click",renderCedarSupport);
 
   const difficultySelect = document.querySelector<HTMLSelectElement>("#menu-difficulty");
   const playerNameInput = document.querySelector<HTMLInputElement>("#menu-player-name");
@@ -421,6 +536,31 @@ const renderMenu = () => {
   document.querySelector<HTMLButtonElement>("#open-account-settings")?.addEventListener("click", () => {
     void renderAccountSettings();
   });
+
+  document.querySelector<HTMLButtonElement>("#start-coach")?.addEventListener("click", () => {
+    void renderCoach();
+  });
+  document.querySelector<HTMLButtonElement>("#open-cedar-support")?.addEventListener("click", renderCedarSupport);
+  for(const [id,tab] of [
+    ["open-cedar-hub","overview"],["open-cedar-progress","progress"],
+    ["open-cedar-billing","billing"],["open-cedar-library","library"]
+  ] as const){
+    document.querySelector<HTMLButtonElement>("#"+id)?.addEventListener("click",()=>{
+      void renderCedarHub(tab);
+    });
+  }
+  const adminButton = document.querySelector<HTMLButtonElement>("#open-cedar-admin");
+  adminButton?.addEventListener("click",renderCedarAdmin);
+  void (async()=>{
+    try{
+      const headers=await getApiAuthHeaders();
+      const result=await fetch("/api/cedar-admin-access",{headers,cache:"no-store"});
+      if(!result.ok)return;
+      const access=await result.json() as {allowed:boolean};
+      if(access.allowed&&adminButton&&document.contains(adminButton))
+        adminButton.hidden=false;
+    }catch { /* No role, no admin menu. */ }
+  })();
 
   startButton?.addEventListener("click", () => {
     playerName = playerNameInput?.value.trim() || activePlayer?.displayName || "Guest";
@@ -639,11 +779,24 @@ const renderGameShell = () => {
   `;
 };
 
+async function createMatchBoard(stage: HTMLElement): Promise<BoardRenderer> {
+  if (!isMobileChessDevice()) {
+    try {
+      const { ChessScene } = await import("./render/ChessScene");
+      return new ChessScene(stage);
+    } catch {
+      stage.replaceChildren();
+    }
+  }
+  return new FlatChessBoard(stage);
+}
+
 const startGame = async () => {
   if (!activePlayer) {
     renderAuth();
     return;
   }
+  if (!(await ensureCedarAccess("site"))) return;
 
   document.body.classList.add("game-mode");
   renderGameShell();
@@ -655,9 +808,13 @@ const startGame = async () => {
     throw new Error("Required game UI nodes were not found.");
   }
 
+  const matchPlayerId = activePlayer.id;
   const playerColor: PieceColor = selectedPlayerColor;
-  const chessScene: BoardRenderer =
-    isMobileChessDevice() ? new FlatChessBoard(boardStage) : new ChessScene(boardStage);
+  const chessScene = await createMatchBoard(boardStage);
+  if(activePlayer?.id!==matchPlayerId || !boardStage.isConnected){
+    chessScene.dispose();
+    return;
+  }
   const controller = new ChessController();
   const aiController = new AiMoveController(controller, {
     playerColor,
@@ -678,6 +835,7 @@ const startGame = async () => {
   let lastTickAt = performance.now();
   let activeTurnColor: PieceColor = controller.getSnapshot().currentTurn;
   let recordedOutcomeSignature = "";
+  let archiveGameKey = crypto.randomUUID();
   const botColor: PieceColor = playerColor === "white" ? "black" : "white";
   let sessionActive = true;
   let clockStarted = false;
@@ -814,6 +972,26 @@ const startGame = async () => {
           aiController.recordMatchHistory(result, snapshot.moveCount, historyStatusText, outcomeSignature);
         }
 
+        if (snapshot.moveCount > 0) {
+          const humanResult: "win" | "loss" | "draw" =
+            externalResult ? "loss" :
+            timedOutSide ? (timedOutSide === playerColor ? "loss" : "win") :
+            snapshot.statusText.toLowerCase().startsWith("draw") ? "draw" :
+            snapshot.statusText.startsWith("White wins") ? (playerColor === "white" ? "win" : "loss") :
+            snapshot.statusText.startsWith("Black wins") ? (playerColor === "black" ? "win" : "loss") :
+            "draw";
+          void archiveCedarGame({
+            playerId: matchPlayerId,
+            playerName,
+            gameKey: archiveGameKey,
+            pgn: controller.getPgn(),
+            playerColor,
+            difficulty: selectedDifficulty,
+            humanResult,
+            moveCount: snapshot.moveCount,
+            statusText: historyStatusText
+          });
+        }
         recordedOutcomeSignature = outcomeSignature;
       }
     }
@@ -880,6 +1058,7 @@ const startGame = async () => {
 
   hud.bindReset(() => {
     controller.resetGame();
+    archiveGameKey = crypto.randomUUID();
     aiController.reset();
     hud.resetForNewMatch();
     reviewPly = null;
@@ -1113,6 +1292,10 @@ const initApp = async () => {
     return;
   }
 
+  if(window.location.pathname==="/forgot-password"){
+    renderForgotPassword();return;
+  }
+
   if (searchParams.get("reset-password") === "1") {
     renderForgotPassword();
     return;
@@ -1125,11 +1308,29 @@ const initApp = async () => {
   }
 
   if (activePlayer) {
-    renderMenu();
+    const mode=searchParams.get("mode");
+    if(window.location.pathname==="/login"||window.location.pathname==="/signup")
+      window.history.replaceState(null,"","/");
+    if(mode==="support")renderCedarSupport();
+    else if(mode==="hub"){
+      const tab=searchParams.get("tab")||"overview";
+      const supported=["overview","billing","progress","library","privacy","notifications","rewards","help"];
+      void renderCedarHub((supported.includes(tab)?tab:"overview") as "overview");
+    }
+    else if(mode==="admin")renderCedarAdmin();
+    else if(["coach","coach-arena"].includes(mode??""))void renderCoach();
+    else await loadCedarHome();
     return;
   }
 
-  renderAuth();
+  const publicPath=window.location.pathname.replace(/\/+$/,"")||"/";
+  if(publicPath==="/login"||publicPath==="/signup"||
+     searchParams.get("mode")==="admin"||searchParams.get("mode")==="hub"||
+     searchParams.get("mode")==="coach-arena"||searchParams.get("mode")==="support"){
+    renderAuth();
+  }else{
+    renderPublicLanding(app);
+  }
 };
 
 void initApp();

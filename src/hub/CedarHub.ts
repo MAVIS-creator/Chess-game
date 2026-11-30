@@ -1,0 +1,119 @@
+import { getApiAuthHeaders } from "../auth/apiSession";
+import { h,button,card,type Hub,type View,type Row } from "./hubCore";
+import { overview,help } from "./hubHome";
+import { billing,progress,library } from "./hubLearning";
+import { privacy,notifications,rewards } from "./hubPersonal";
+import "./cedarHub.css";
+
+type Controls={
+  userId:string;onBack:()=>void;onCoach:()=>void;onSupport:()=>void;onAccount:()=>void;
+};
+const pages:Array<[View,string,string,string]>=[
+  ["overview","Overview","Your dashboard","♞"],
+  ["billing","Billing & credits","Plans and passes","◈"],
+  ["progress","Progress & training","Chess improvement","♜"],
+  ["library","Game library","PGNs and imports","▤"],
+  ["notifications","Notifications","Account updates","◌"],
+  ["rewards","Rewards","Valid credit gifts","✦"],
+  ["privacy","Privacy & data","Consent and control","◇"],
+  ["help","Help & policies","Answers and support","?"]
+];
+export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="overview"):()=>void {
+  let dead=false,serial=0,current:View=initial;
+  document.body.classList.add("cedar-hub-mode");
+  root.innerHTML=[
+    '<main class="ch-shell">',
+    '<header class="ch-top"><div class="ch-brand"><span class="ch-brand-piece">♞</span>',
+    '<div><strong>CEDAR CHESS</strong><small>PLAYER ACCOUNT</small></div></div>',
+    '<div class="ch-header-actions"><button type="button" id="ch-coach">Coach Arena</button>',
+    '<button type="button" id="ch-play">← Back to Play</button></div></header>',
+    '<section class="ch-hero"><div><small class="ch-eyebrow">YOUR CHESS SPACE</small>',
+    '<h1>Every move counts.</h1>',
+    '<p>Your chess journey, learning, memberships and personal data in one place.</p></div>',
+    '<div class="ch-hero-piece" aria-hidden="true">♜</div></section>',
+    '<div class="ch-frame"><nav id="ch-nav" class="ch-nav" aria-label="Cedar account pages"></nav>',
+    '<div class="ch-main"><div class="ch-page-head"><div><small id="ch-subtitle">YOUR CEDAR ACCOUNT</small>',
+    '<h2 id="ch-heading">Overview</h2></div><button id="ch-refresh" type="button">Refresh</button></div>',
+    '<p id="ch-flash" role="status" aria-live="polite"></p>',
+    '<div id="ch-content" class="ch-content"></div></div></div>',
+    '<footer class="ch-footer"><span>CEDAR CHESS · Built for better moves</span>',
+    '<span>Private account area · Prices in NGN unless stated</span></footer></main>'
+  ].join("");
+  const pane=root.querySelector<HTMLElement>("#ch-content")!;
+  const flash=root.querySelector<HTMLElement>("#ch-flash")!;
+  const heading=root.querySelector<HTMLElement>("#ch-heading")!;
+  const subtitle=root.querySelector<HTMLElement>("#ch-subtitle")!;
+  const announce=(message:string)=>{if(!dead)flash.textContent=message;};
+  const request=async(path:string,body?:Row):Promise<Row>=>{
+    const headers=await getApiAuthHeaders();
+    if(!headers.Authorization)throw Error("Sign in to manage your Cedar account.");
+    const response=await fetch(path,{method:body?"POST":"GET",headers,
+      body:body?JSON.stringify(body):undefined,cache:"no-store"});
+    const result=await response.json().catch(()=>({error:"Unexpected server response."}));
+    if(!response.ok)throw Error(result.error||"Cedar could not finish this action.");
+    return result as Row;
+  };
+  const get=(view:View|"export")=>request("/api/cedar-hub?section="+view);
+  const post=(payload:Row)=>request("/api/cedar-hub",payload);
+  const study=(pgn?:string)=>{
+    if(pgn){
+      try{sessionStorage.setItem("cedar:pending-study-pgn",pgn);}
+      catch{announce("Could not open cross-page review. Download the game PGN instead.");return;}
+    }
+    controls.onCoach();
+  };
+  const hub:Hub={
+    root,pane,userId:controls.userId,onBack:controls.onBack,
+    onCoach:controls.onCoach,onAccount:controls.onAccount,onSupport:controls.onSupport,
+    announce,get,post,study,
+    show(view){void load(view);},
+    async mutate(fn,success="Saved successfully"){
+      announce("Saving account changes…");
+      try{await fn();await load(current);announce(success);}
+      catch(error){announce(error instanceof Error?error.message:"Unable to save changes.");}
+    }
+  };
+  const nav=root.querySelector<HTMLElement>("#ch-nav")!;
+  for(const [view,title,sub,icon] of pages){
+    const b=h("button","","ch-nav-item");b.type="button";b.dataset.view=view;
+    b.append(h("span",icon,"ch-nav-icon"));
+    const copy=h("span","","ch-nav-copy");
+    copy.append(h("strong",title),h("small",sub));b.append(copy);
+    b.addEventListener("click",()=>{void load(view);});nav.append(b);
+  }
+  async function load(view:View){
+    if(!pages.some(x=>x[0]===view))view="overview";
+    current=view;const seq=++serial;
+    const p=pages.find(x=>x[0]===view)!;
+    heading.textContent=p[1];subtitle.textContent=p[2].toUpperCase();
+    announce("");
+    window.history.replaceState(null,"","/?mode=hub&tab="+view);
+    for(const b of root.querySelectorAll<HTMLButtonElement>("[data-view]")){
+      const selected=b.dataset.view===view;
+      b.classList.toggle("active",selected);
+      b.setAttribute("aria-current",selected?"page":"false");
+    }
+    pane.replaceChildren(h("p","Loading "+p[1].toLowerCase()+"…","ch-loading"));
+    try{
+      const data=view==="help"?{}:await get(view);
+      if(dead||seq!==serial)return;
+      pane.replaceChildren();
+      const views={
+        overview,help,billing,progress,library,privacy,notifications,rewards
+      };
+      views[view](hub,data);
+    }catch(error){
+      if(dead||seq!==serial)return;
+      pane.replaceChildren();
+      const retry=card(pane,"This page is temporarily unavailable",
+        "Your saved chess game and other local information have not been erased.");
+      retry.append(button("Retry",()=>{void load(current);},"gold"));
+      announce(error instanceof Error?error.message:"Please try again.");
+    }
+  }
+  root.querySelector<HTMLElement>("#ch-play")!.addEventListener("click",controls.onBack);
+  root.querySelector<HTMLElement>("#ch-coach")!.addEventListener("click",()=>study());
+  root.querySelector<HTMLElement>("#ch-refresh")!.addEventListener("click",()=>{void load(current);});
+  void load(initial);
+  return()=>{dead=true;serial++;document.body.classList.remove("cedar-hub-mode");};
+}

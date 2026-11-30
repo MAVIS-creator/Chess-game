@@ -23,7 +23,7 @@ const sameOriginRequest = (req) => {
   }
 };
 
-export const requirePlayer = async (req, res) => {
+export const requirePlayer = async (req, res, options = {}) => {
   if (!sameOriginRequest(req)) {
     sendJson(res, 403, { error: "Cross-origin request rejected." });
     return null;
@@ -39,7 +39,7 @@ export const requirePlayer = async (req, res) => {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), 7500);
 
   try {
     const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -61,9 +61,46 @@ export const requirePlayer = async (req, res) => {
       return null;
     }
 
+    if (!options.allowRestricted) {
+      // Checked on every authenticated API route, including unrelated Cedar
+      // game APIs, rather than trusting a hidden admin link or browser state.
+      const requestPath = String(req.url || "");
+      const coachRequest = requestPath.includes("/api/coach");
+      const authHeaders = { apikey: publishableKey, Authorization: authorization };
+      const checks = await Promise.all([
+        fetch(supabaseUrl + "/rest/v1/cedar_account_restrictions?" +
+          "user_id=eq." + encodeURIComponent(user.id) +
+          "&lifted_at=is.null&select=scope,expires_at",{
+            headers:authHeaders,signal:controller.signal
+          }),
+        ...(coachRequest ? [
+          fetch(supabaseUrl + "/rest/v1/coach_suspensions?" +
+            "user_id=eq." + encodeURIComponent(user.id) +
+            "&revoked_at=is.null&select=scope,expires_at",{
+              headers:authHeaders,signal:controller.signal
+            })
+        ] : [])
+      ]);
+      if (checks.some(response => !response.ok)) {
+        sendJson(res,503,{error:"Account access checks are unavailable."});
+        return null;
+      }
+      const rows = (await Promise.all(checks.map(response=>response.json()))).flat();
+      const now = Date.now();
+      const active = rows.some(item =>
+        (!item.expires_at || Date.parse(item.expires_at) > now) &&
+        (item.scope === "site" || (coachRequest && (
+          item.scope === "coach_arena"
+        )))
+      );
+      if (active) {
+        sendJson(res,403,{error:"This Cedar Chess account has been restricted. Contact support to appeal.",code:"account_restricted"});
+        return null;
+      }
+    }
     return user;
   } catch {
-    sendJson(res, 503, { error: "Authentication service unavailable." });
+    sendJson(res, 503, { error: "Authentication or access verification unavailable." });
     return null;
   } finally {
     clearTimeout(timeout);

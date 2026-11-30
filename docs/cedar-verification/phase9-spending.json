@@ -1,0 +1,75 @@
+{
+  "phase_cap_usd": 50,
+  "ordinary_cap_usd": 40,
+  "emergency_reserve_usd": 10,
+  "reservations": [
+    {
+      "operation": "private us-central1 artifact storage and transfer operations",
+      "reserved_usd": 1,
+      "state": "staged_pending_settlement",
+      "object_expiry_days": 2,
+      "estimate_upper_bound_usd": 0.05,
+      "verified_objects": 14,
+      "verified_bytes": 3315420467
+    },
+    {
+      "operation": "one bounded E2_HIGHCPU_8 Chatterbox CPU Cloud Build",
+      "reserved_usd": 2,
+      "state": "failed_pending_settlement",
+      "timeout_seconds": 600,
+      "published_compute_rate_per_minute_usd": 0.0156,
+      "observed_duration_seconds": 183.703437,
+      "estimated_compute_usd": 0.0478
+    },
+    {
+      "operation": "explicitly authorized Chatterbox CPU retry",
+      "reserved_usd": 2,
+      "state": "failure_pending_settlement",
+      "timeout_seconds": 600,
+      "published_compute_rate_per_minute_usd": 0.0156,
+      "build_id": "ca38c0b1-4355-4a3e-a17d-1913e56e4716",
+      "observed_duration_seconds": 129.715131,
+      "estimated_compute_usd": 0.0337
+    },
+    {
+      "operation": "Phase 9 checked Chatterbox CPU run",
+      "reserved_usd": 2,
+      "state": "failure_pending_settlement",
+      "timeout_seconds": 600,
+      "published_compute_rate_per_minute_usd": 0.0156,
+      "build_id": "d020694f-b476-4a0b-bb3f-013addef00f3",
+      "observed_duration_seconds": 173.107558,
+      "estimated_compute_usd": 0.045
+    },
+    {
+      "operation": "Phase 9 private Kokoro image",
+      "reserved_usd": 2,
+      "state": "success_pending_settlement",
+      "timeout_seconds": 600,
+      "published_compute_rate_per_minute_usd": 0.0156,
+      "build_id": "e1b4c046-4346-41de-9797-7ec3bbf5973c",
+      "observed_duration_seconds": 285.91591,
+      "estimated_compute_usd": 0.0743
+    },
+    {
+      "operation": "Phase 9 Kokoro private staging deployment and probes",
+      "reserved_usd": 1,
+      "state": "verified_pending_settlement",
+      "observed_request_seconds": 75.64383554199958,
+      "estimated_compute_usd": 0.0044
+    },
+    {
+      "operation": "Phase 9 Chatterbox writable-cache retry",
+      "reserved_usd": 2,
+      "state": "success_pending_settlement",
+      "timeout_seconds": 600,
+      "published_compute_rate_per_minute_usd": 0.0156,
+      "build_id": "2e8076c1-28cf-4b0c-9bde-b2bb1d0c0759",
+      "observed_duration_seconds": 301.098661,
+      "estimated_compute_usd": 0.0783
+    }
+  ],
+  "remaining_unreserved_usd": 38,
+  "estimated_compute_usd": 0.2835,
+  "remaining_ordinary_unreserved_usd": 28
+}

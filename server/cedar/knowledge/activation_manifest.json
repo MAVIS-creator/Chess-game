@@ -1,0 +1,15 @@
+{
+  "package": "Cedar original chess rules \u2014 owner-approved runtime seed",
+  "schema_version": 1,
+  "record_count": 177,
+  "runtime_enabled_count": 177,
+  "approval": "owner_approved",
+  "approval_scope": "Original coaching records only; not a claim of third-party publication rights or independently verified book transcription.",
+  "upsert_key": "id",
+  "preferred_input": "cedar_rules.jsonl",
+  "raw_book_passages_included": 0,
+  "embedding_required": false,
+  "position_validation_required": true,
+  "cloud_upload_performed": false,
+  "records_sha256": "3336daf0d9b9cbcef9e491af87060717ad5b2ba0152871eaf134d9ad8a746c8d"
+}

@@ -1,0 +1,49 @@
+{
+  "assumptions": {
+    "days": 30,
+    "liteMessagesPerDay": 8,
+    "typicalInputTokens": 2000,
+    "envelopeInputTokens": 16000,
+    "maxOutputTokens": 240,
+    "cachedDiscount": 0,
+    "otherInfrastructureFees": "UNKNOWN_NOT_INCLUDED"
+  },
+  "scenarios": [
+    {
+      "users": 10,
+      "uncappedLiteCalls": 2400,
+      "publishedRateTypicalUSD": 0.5328,
+      "publishedRateEnvelopeUSD": 3.0528,
+      "existingGlobalMonthlyCalls": 750,
+      "globalCapTypicalUSD": 0.1665,
+      "globalCapEnvelopeUSD": 0.954
+    },
+    {
+      "users": 50,
+      "uncappedLiteCalls": 12000,
+      "publishedRateTypicalUSD": 2.664,
+      "publishedRateEnvelopeUSD": 15.264,
+      "existingGlobalMonthlyCalls": 750,
+      "globalCapTypicalUSD": 0.1665,
+      "globalCapEnvelopeUSD": 0.954
+    },
+    {
+      "users": 200,
+      "uncappedLiteCalls": 48000,
+      "publishedRateTypicalUSD": 10.656,
+      "publishedRateEnvelopeUSD": 61.056,
+      "existingGlobalMonthlyCalls": 750,
+      "globalCapTypicalUSD": 0.1665,
+      "globalCapEnvelopeUSD": 0.954
+    },
+    {
+      "users": 300,
+      "uncappedLiteCalls": 72000,
+      "publishedRateTypicalUSD": 15.984,
+      "publishedRateEnvelopeUSD": 91.584,
+      "existingGlobalMonthlyCalls": 750,
+      "globalCapTypicalUSD": 0.1665,
+      "globalCapEnvelopeUSD": 0.954
+    }
+  ]
+}

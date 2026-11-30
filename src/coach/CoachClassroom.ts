@@ -1,0 +1,933 @@
+import { prepareNeural, speakNeural } from "./neuralVoice";
+import { Chess, type Square } from "chess.js";
+import { StockfishEngine } from "../engine/stockfish";
+import { getApiAuthHeaders } from "../auth/apiSession";
+import { renderFlatPiece } from "../render/flatPieceArtwork";
+import type { PieceRole } from "../game/types";
+import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
+import { CoachCloudHistory } from "./coachCloudHistory";
+import { mountCoachPaymentControls, type CoachPaymentProduct } from "./coachPayments";
+import { CoachLiveVoice } from "./coachLiveVoice";
+import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
+import { saveImportedCoachGame, listImportedCoachGames } from "./importedGames";
+import "./coach.css";
+
+const PIECE_ROLES: Record<string, PieceRole> = {
+  p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king"
+};
+const MIC_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0 M12 17v5 M8 22h8"/></svg>';
+const START_FEN = new Chess().fen();
+type Message = { role: "student" | "coach"; text: string };
+type Recognition = {
+  lang: string; continuous: boolean; interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start(): void; stop(): void;
+};
+type RecognitionFactory = new () => Recognition;
+const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
+export function mountCoachClassroom(root: HTMLElement, playerName: string, playerId: string, onBack: () => void): () => void {
+  document.body.classList.add("coach-mode");
+  const engine = new StockfishEngine();
+  let fens = [START_FEN], moves: string[] = [], ply = 0;
+  let selected: Square | null = null;
+  let best: { from: Square; to: Square; san: string } | null = null;
+  let busy = false, chatBusy = false, dead = false, flipped = false, version = 0;
+  let mode: "teach" | "analyze" = "teach";
+  let level: "beginner" | "intermediate" | "advanced" = "beginner";
+  let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
+  let selectedModelKey = "cedar-lite";
+  let title = "Exploration board";
+  let studentColour: "white" | "black" | "unknown" = "unknown";
+  let recognition: Recognition | null = null;
+  const historyStore = new CoachHistoryStore(playerId);
+  const cloudHistory = new CoachCloudHistory(playerId);
+  let savedChatId: string | null = null;
+  const messages: Message[] = [{
+    role: "coach",
+    text: "Welcome to Coach Arena! Import a PGN or move the pieces. I can explain chess concepts and use Stockfish to suggest a move."
+  }];
+  const gameAt = () => new Chess(fens[ply]);
+  root.innerHTML = [
+    '<main class="cedar-coach-shell">',
+    '<header class="coach-top"><div class="coach-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>PLAY • TRAIN • REVIEW</small></div></div><nav><button id="coach-back" type="button">← Back to Cedar</button><span class="coach-tier">✦ Cedar Lite · Preview</span></nav></header>',
+    '<section class="coach-hero"><div><span class="coach-eyebrow">COACH ARENA • TRAINING SPACE</span><h1>Think deeper. <em>Play better.</em></h1><p>An optional space inside Cedar Chess for lessons, real-game review and guided training.</p></div><span class="coach-hero-mark">✦ COACH ARENA</span></section>',
+    '<section class="coach-layout"><div class="coach-board-side">',
+    '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
+    '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
+    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review game sample</button><button id="coach-batch-cancel" hidden>Cancel review</button></div>',
+    '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
+    '<div class="coach-moves" id="coach-moves"></div>',
+    '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
+    '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
+    '<div class="coach-import-tabs" role="group" aria-label="Choose import source"><button type="button" data-import-tab="cedar">My Cedar Games</button><button type="button" data-import-tab="pgn" class="active">PGN / FEN</button><button type="button" data-import-tab="chesscom">Chess.com</button><button type="button" data-import-tab="lichess">Lichess</button></div>',
+    '<section id="coach-pgn-tools" class="coach-import-pane"><label>Upload PGN file<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Or paste chess notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN position<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button type="button" id="coach-import-fen">Load FEN</button></section>',
+    '<section id="coach-cedar-tools" class="coach-import-pane" hidden><p>Completed games against Cedar AI are saved automatically. Select one to review with Cedar Coach.</p><div id="coach-cedar-list" class="coach-online-list"></div></section>',
+    '<section id="coach-online-tools" class="coach-import-pane" hidden><p class="coach-service-explain" id="coach-provider-note">Import recently completed public games by username. No password required.</p><form id="coach-online-form" class="coach-online-form"><label>Player username<input id="coach-online-username" maxlength="30" autocomplete="off" placeholder="Chess username" /></label><button type="submit" id="coach-online-fetch">Find games</button></form><div id="coach-online-list" class="coach-online-list"></div></section>',
+    '<details id="coach-previous-imports" class="coach-previous-imports"><summary>Previously imported games</summary><div id="coach-imported-list" class="coach-online-list"></div></details>',
+    '<p id="coach-import-status" role="status"></p></div></details>',
+    '</div><aside class="coach-talk-side">',
+    '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
+    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Browser voice is not metered</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
+    '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
+    '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><button id="coach-save-chat" type="button">Save chat</button><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
+    '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
+    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><label><input type="checkbox" id="coach-neural" disabled> <span id="coach-neural-note">Enhanced female voice (not activated)</span></label><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
+    '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
+    '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
+    '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
+    '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
+    '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
+    `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
+    '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
+    '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Neural expressive laughter, cloud memory and paid subscriptions are not enabled. Do not use engine help during competitive games.</p>',
+    '</aside></section></main>'
+  ].join("");
+  const byId = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
+  const notify = (text: string) => { byId("coach-import-status").textContent = text; };
+
+  let liveVoice: CoachLiveVoice | null = null;
+  let batchAbort:AbortController|null=null;
+  let selectedPlatform: "chesscom" | "lichess" = "chesscom";
+
+  type CoachAccountState = {
+    tier:string; aiEnabled:boolean;
+    wallet:{available:number;regular:number;bonus:number;bonusExpiresAt:string|null;
+      reserved:number;dailyGrantPending:boolean;dailyGrant:number};
+    usage:{messages:number;messageLimit:number;deepReviews:number;deepReviewLimit:number;
+      voiceSeconds:number;voiceSecondsLimit:number;resetsAt:string};
+    plans:Array<{id:string;name:string;enabled:boolean;priceMinor:number|null;currency:string}>;
+    models:Array<{key:string;name:string;minTier:string;creditCost:number;enabled:boolean;unlocked:boolean;usable:boolean}>;
+    paymentsEnabled:boolean;manualEnabled:boolean;bachsEnabled:boolean;manualInstructions:string;
+    manualBank:null|{bankName:string;accountName:string;accountNumber:string;transferNote:string};
+    products:CoachPaymentProduct[];
+  };
+  let paymentControls:ReturnType<typeof mountCoachPaymentControls>|null=null;
+  const updateAccountDisplay = (data: CoachAccountState) => {
+    if (dead) return;
+    byId("coach-tier-title").textContent = "✦ " + data.tier.charAt(0).toUpperCase() + data.tier.slice(1);
+    byId("coach-wallet-summary").textContent = data.wallet.available + " credits • " +
+      Math.max(0,data.usage.messageLimit-data.usage.messages) + " AI turns left";
+    byId("coach-credit-balance").textContent = data.wallet.available + " credits";
+    byId("coach-credit-note").textContent = data.wallet.bonus>0
+      ? data.wallet.bonus+" gift credits expire "+(data.wallet.bonusExpiresAt?new Date(data.wallet.bonusExpiresAt).toLocaleDateString():"soon")
+      : data.wallet.dailyGrantPending
+        ? "+"+data.wallet.dailyGrant+" daily credits on next AI turn" : "Daily grant applied";
+    byId("coach-ai-usage").textContent = data.usage.messages + " / " + data.usage.messageLimit;
+    byId("coach-deep-usage").textContent = data.usage.deepReviews + " / " + data.usage.deepReviewLimit;
+    const usedMin = (data.usage.voiceSeconds / 60).toFixed(1);
+    const maxMin = (data.usage.voiceSecondsLimit / 60).toFixed(1);
+    byId("coach-voice-usage").textContent = usedMin + " / " + maxMin + " min";
+    byId("coach-reset-time").textContent = "Daily reset at 00:00 UTC";
+    byId<HTMLElement>("coach-usage-fill").style.width =
+      (data.usage.messageLimit ? Math.min(100,100*data.usage.messages/data.usage.messageLimit) : 0) + "%";
+    const list=byId("coach-plan-list");
+    list.replaceChildren();
+    for (const plan of data.plans) {
+      const item=document.createElement("div");
+      item.className="coach-plan-row";
+      const title=document.createElement("strong");
+      title.textContent=plan.name;
+      const status=document.createElement("small");
+      status.textContent=plan.id===data.tier ? "Current tier" :
+        !plan.enabled ? "Coming later" :
+        plan.priceMinor===null ? "Not priced yet" : "Available after payment activation";
+      item.append(title,status);
+      list.append(item);
+    }
+    const model=byId<HTMLSelectElement>("coach-model");
+    model.replaceChildren();
+    for (const option of data.models) {
+      const opt=document.createElement("option");
+      opt.value=option.key;
+      opt.textContent=option.name+" · "+option.creditCost+" credits"+
+        (!option.unlocked ? " (requires "+option.minTier+")" : !option.usable ? " (offline)" : "");
+      opt.disabled=!option.usable;
+      model.append(opt);
+    }
+    if(!data.models.length){const opt=document.createElement("option");opt.value="cedar-lite";opt.textContent="Local study · cloud coach inactive";model.append(opt);}
+    const usable=data.models.filter(x=>x.usable);
+    if (!usable.some(x=>x.key===selectedModelKey)) selectedModelKey=usable[0]?.key||"cedar-lite";
+    model.value=selectedModelKey;
+    model.disabled=usable.length===0;
+    byId("coach-model-note").textContent=usable.length ?
+      "Only models included in your active plan are selectable." :
+      "Cloud AI is disabled or your model provider is not configured. Local study still works.";
+    paymentControls?.render({products:data.products,manualEnabled:data.manualEnabled,
+      bachsEnabled:data.bachsEnabled,manualInstructions:data.manualInstructions,
+      manualBank:data.manualBank});
+    byId("coach-account-status").textContent=data.paymentsEnabled ?
+      "Payment products are available subject to verification; no credits are granted until confirmed." :
+      "Daily passes, rewarded ads and credit top-ups are not enabled yet.";
+  };
+  const refreshAccount = async () => {
+    try {
+      const headers=await getApiAuthHeaders();
+      if (!headers.Authorization) throw Error("No active session");
+      const response=await fetch("/api/coach-account",{headers:{Authorization:headers.Authorization}});
+      if (!response.ok) throw Error("Account service unavailable");
+      const details=await response.json() as CoachAccountState;
+      if (!dead) {updateAccountDisplay(details);
+        const neural=byId<HTMLInputElement>("coach-neural");
+        const voice=details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean};
+        neural.disabled=!voice.neuralVoiceReady;
+        neural.dataset.prepare=voice.neuralVoicePreparation?'1':'0';
+        if(neural.disabled)neural.checked=false;
+        byId("coach-neural-note").textContent=neural.disabled?"Enhanced female voice (not activated)":"Enhanced female voice (private staging)";
+      }
+    } catch {
+      if (!dead) byId("coach-account-status").textContent=
+        "Online credit status unavailable. Local Stockfish study is still accessible.";
+    }
+  };
+  byId<HTMLSelectElement>("coach-model").addEventListener("change",e=>{
+    selectedModelKey=(e.target as HTMLSelectElement).value;
+  });
+  byId("coach-account-refresh").addEventListener("click",()=>{void refreshAccount();});
+  paymentControls=mountCoachPaymentControls(root,refreshAccount);
+  void refreshAccount();
+
+  let recentCedarGames: CedarArchivedGame[] = [];
+  let cloudChats: SavedCoachChat[] = [];
+  let syncTimer: number | null = null;
+  let syncInFlight = false;
+  const snapshotChat = (): SavedCoachChat | null => savedChatId ? {
+    id: savedChatId,
+    label: (messages.find(m => m.role === "student")?.text || title || "Chess study").slice(0, 55),
+    updatedAt: Date.now(),
+    messages: messages.slice(-100),
+    initialFen: fens[0],
+    moves: moves.slice(0, 400),
+    ply,
+    gameTitle: title
+  } : null;
+  const syncSavedChat = async (chat: SavedCoachChat, report = false) => {
+    if (!cloudHistory.available || syncInFlight) return;
+    syncInFlight = true;
+    try {
+      await cloudHistory.save(chat);
+      if (report && !dead) byId("coach-cloud-status").textContent = "Synced to your Supabase account";
+    } catch {
+      if (report && !dead) byId("coach-cloud-status").textContent =
+        "Chat saved on this device. Cloud sync failed; retry from Saved chats.";
+    } finally { syncInFlight = false; }
+  };
+  const persistSaved = () => {
+    const chat = snapshotChat();
+    if (!chat) return;
+    historyStore.save(chat);
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(() => {
+      syncTimer = null;
+      if (!dead) void syncSavedChat(chat);
+    }, 4000);
+  };
+  const renderSavedChats = () => {
+    const list = byId("coach-saved-list");
+    list.replaceChildren();
+    const all = new Map<string, SavedCoachChat>();
+    for (const chat of [...cloudChats, ...historyStore.list()]) {
+      const old = all.get(chat.id);
+      if (!old || chat.updatedAt > old.updatedAt) all.set(chat.id, chat);
+    }
+    const chats = [...all.values()].sort((x,y) => y.updatedAt-x.updatedAt).slice(0,20);
+    if (!chats.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No saved chats yet. Tap Save chat to preserve this session.";
+      list.append(empty); return;
+    }
+    for (const chat of chats) {
+      const row = document.createElement("div");
+      row.className = "coach-saved-item";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "coach-saved-open";
+      const date = new Date(chat.updatedAt);
+      open.textContent = chat.label + " · " + (Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString());
+      open.addEventListener("click", () => {
+        liveVoice?.stop();
+        let replay: Chess;
+        try { replay = new Chess(chat.initialFen); } catch { return; }
+        const rebuilt = [replay.fen()];
+        try {
+          for (const san of chat.moves) { replay.move(san); rebuilt.push(replay.fen()); }
+        } catch { return; }
+        savedChatId = chat.id;
+        fens = rebuilt;
+        moves = chat.moves.slice();
+        title = chat.gameTitle;
+        messages.splice(0, messages.length, ...chat.messages);
+        historyStore.save(chat);
+        goto(chat.ply);
+        renderChat();
+        byId("coach-history-panel").hidden = true;
+        notify("Restored chat and chess position.");
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "coach-saved-delete";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", "Delete saved chat " + chat.label);
+      remove.addEventListener("click", () => {
+        if (savedChatId === chat.id) {
+          savedChatId = null;
+          if (syncTimer !== null) window.clearTimeout(syncTimer);
+          syncTimer = null;
+        }
+        historyStore.delete(chat.id);
+        cloudChats = cloudChats.filter(item => item.id !== chat.id);
+        renderSavedChats();
+        void cloudHistory.remove(chat.id).catch(() => {
+          if (!dead) byId("coach-cloud-status").textContent =
+            "Cloud deletion failed. This chat may appear again until deletion is retried.";
+        });
+      });
+      row.append(open,remove);
+      list.append(row);
+    }
+  };
+  const refreshSavedChats = async () => {
+    renderSavedChats();
+    if (!cloudHistory.available) {
+      byId("coach-cloud-status").textContent = "Cloud sync not configured. Device history is available.";
+      return;
+    }
+    byId("coach-cloud-status").textContent = "Loading your cloud chats…";
+    try {
+      cloudChats = await cloudHistory.list();
+      if (dead) return;
+      renderSavedChats();
+      byId("coach-cloud-status").textContent = "Cloud history connected";
+      // Only sync device-only chats, never overwrite a newer cloud copy.
+      for (const local of historyStore.list().slice(0, 10)) {
+        const remote = cloudChats.find(x=>x.id===local.id);
+        if ((!remote || local.updatedAt > remote.updatedAt) && !dead) {
+          await cloudHistory.save(local).catch(()=>{});
+        }
+      }
+    } catch {
+      if (!dead) byId("coach-cloud-status").textContent =
+        "Cloud history unavailable; device chats remain available.";
+    }
+  };
+  const resetConversation = () => {
+    liveVoice?.stop();
+    savedChatId = null;
+    messages.splice(0, messages.length, {
+      role: "coach",
+      text: "New Coach Arena chat. Let's explore a chess position or review a completed game."
+    });
+    fens = [START_FEN]; moves = []; title = "Exploration board";
+    goto(0);
+    renderChat();
+    notify("New unsaved chat started.");
+  };
+
+  const renderChat = () => {
+    const container = byId("coach-messages");
+    container.innerHTML = messages.map(m => '<div class="coach-bubble ' + m.role + '"><small>'
+      + (m.role === "coach" ? "✦ Cedar" : escapeHtml(playerName))
+      + '</small><p>' + escapeHtml(m.text) + "</p></div>").join("");
+    container.scrollTop = container.scrollHeight;
+    persistSaved();
+  };
+  const say = (text: string) => {
+    if (liveVoice?.active) { liveVoice.speakReply(text); return; }
+    if (!byId<HTMLInputElement>("coach-read-aloud").checked || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    const available = window.speechSynthesis.getVoices();
+    const voice = available.find(v => /Samantha|Jenny|Aria|Zira|Victoria|female/i.test(v.name) && v.lang.startsWith("en"))
+      || available.find(v => v.lang.startsWith("en"));
+    if (voice) utterance.voice = voice;
+    utterance.rate = 1.02;
+    window.speechSynthesis.speak(utterance);
+  };
+  const reply = (text: string) => { messages.push({ role: "coach", text }); renderChat(); say(text); };
+  const addEvidencePlayback = (pane: HTMLElement, label: string, text: string) => {
+    if (!text.trim()) return;
+    const play = document.createElement("button");
+    play.type = "button";
+    play.textContent = label;
+    play.addEventListener("click", () => {
+      if (dead || !play.isConnected) return;
+      if (!liveVoice?.active && !byId<HTMLInputElement>("coach-read-aloud").checked) {
+        notify("Start Live Talk or enable Read aloud to hear this result.");
+        return;
+      }
+      say(text.slice(0, 590));
+    });
+    pane.append(play);
+  };
+  const goto = (index: number) => {
+    ply = Math.max(0, Math.min(moves.length, index));
+    selected = null; best = null; version++;
+    renderBoard();
+    persistSaved();
+  };
+  const renderBoard = () => {
+    const game = gameAt();
+    const ranks = flipped ? [1,2,3,4,5,6,7,8] : [8,7,6,5,4,3,2,1];
+    const files = flipped ? "hgfedcba" : "abcdefgh";
+    const legal = selected ? game.moves({ square: selected, verbose: true }).map(m => m.to) : [];
+    const grid = byId("coach-board");
+    grid.replaceChildren();
+    for (const rank of ranks) for (const file of files) {
+      const square = (file + rank) as Square;
+      const piece = game.get(square);
+      const light = ("abcdefgh".indexOf(file) + rank) % 2 === 0;
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "coach-square " + (light ? "light" : "dark")
+        + (selected === square ? " selected" : "")
+        + (legal.includes(square) ? " target" : "")
+        + (best?.from === square ? " best-from" : "")
+        + (best?.to === square ? " best-to" : "");
+      cell.setAttribute("aria-label", square + (piece ? " " + piece.color + piece.type : ""));
+      if (piece) {
+        const slot = document.createElement("span");
+        slot.className = "flat-piece-slot";
+        slot.innerHTML = renderFlatPiece(piece.color === "w" ? "white" : "black", PIECE_ROLES[piece.type]);
+        cell.append(slot);
+      }
+      cell.addEventListener("click", () => {
+        const now = gameAt(), p = now.get(square);
+        if (selected) {
+          try {
+            const candidates = now.moves({ square: selected, verbose: true }).filter(m => m.to === square);
+            if (candidates.length) {
+              const m = now.move({ from: selected, to: square, promotion: candidates.some(c => c.promotion) ? "q" : undefined });
+              moves = moves.slice(0, ply); fens = fens.slice(0, ply + 1);
+              moves.push(m.san); fens.push(now.fen());
+              title = "Exploration board"; goto(ply + 1); return;
+            }
+          } catch { /* Keep board unchanged for illegal moves. */ }
+        }
+        selected = p?.color === now.turn() ? square : null;
+        renderBoard();
+      });
+      grid.append(cell);
+    }
+    byId("coach-game-title").textContent = title;
+    byId("coach-turn").textContent = game.isGameOver() ? "Game finished" : (game.turn() === "w" ? "White" : "Black") + " to move";
+    byId("coach-ply").textContent = String(ply) + " / " + String(moves.length) + " plies";
+    const history = byId("coach-moves");
+    history.replaceChildren();
+    if (!moves.length) history.textContent = "Make a move or import a completed game.";
+    moves.forEach((m, index) => {
+      const b = document.createElement("button");
+      b.textContent = String(Math.ceil((index + 1) / 2)) + (index % 2 ? "... " : ". ") + m;
+      b.className = index + 1 === ply ? "active" : "";
+      b.addEventListener("click", () => goto(index + 1));
+      history.append(b);
+    });
+    for (const id of ["coach-first","coach-prev"]) byId<HTMLButtonElement>(id).disabled = ply === 0;
+    for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = ply === moves.length;
+  };
+  const loadPgn = (pgn: string, colour: "white" | "black" | "unknown" = "unknown") => {
+    if (pgn.length > 200000) { notify("PGN is too large for the preview."); return; }
+    try {
+      const imported = new Chess();
+      imported.loadPgn(pgn);
+      const headers = imported.getHeaders();
+      const replay = headers.FEN ? new Chess(headers.FEN) : new Chess();
+      const nextFens = [replay.fen()];
+      const nextMoves: string[] = [];
+      for (const move of imported.history({ verbose: true })) {
+        const played = replay.move({ from: move.from, to: move.to, promotion: move.promotion });
+        nextMoves.push(played.san);
+        nextFens.push(replay.fen());
+      }
+      if (!nextMoves.length) throw Error("No moves");
+      moves = nextMoves; fens = nextFens;
+      studentColour = colour;
+      title = [headers.White, headers.Black].filter(Boolean).join(" vs ") || "Imported game";
+      goto(moves.length);
+      notify("Loaded " + moves.length + " plies. " + title);
+      reply(colour === "unknown"
+        ? "Your game is loaded. Which player were you, White or Black?"
+        : "Your game is loaded. You played " + colour + ". Let's review your key decisions.");
+    } catch { notify("Could not parse PGN. Check its format and try again."); }
+  };
+  // A game opened from the Cedar Account Hub is passed once through session
+  // storage, then parsed through the same legal chess.js PGN loader as uploads.
+  // No arbitrary URL, script or game markup is accepted.
+  try {
+    const queued = sessionStorage.getItem("cedar:pending-study-pgn");
+    sessionStorage.removeItem("cedar:pending-study-pgn");
+    if(queued && queued.length<=100000)loadPgn(queued);
+  } catch { /* Continue with the normal study board when session storage is blocked. */ }
+
+  const analyze = async (signal?:AbortSignal) => {
+    if (busy) return;
+    const game = gameAt();
+    if (game.isGameOver()) { reply("This game has finished. Rewind to a position you'd like to analyze."); return; }
+    busy = true;
+    const v = version, fen = game.fen();
+    byId<HTMLButtonElement>("coach-analyze").disabled = true;
+    byId("coach-engine-status").textContent = "♟ Stockfish 19 • analyzing…";
+    try {
+      const result = await engine.analyzePosition({ fen, depth: 14, multiPv: 3, moveTimeMs: 1100, timeoutMs: 4200 });
+      if (dead || v !== version) return;
+      const uci = result.bestMove;
+      const proof = new Chess(fen);
+      const legalMove = proof.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      if (!legalMove) throw Error("Illegal result");
+      best = { from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, san: legalMove.san };
+      byId("coach-engine-status").textContent = "♟ " + (result.source || "Stockfish 19") + " • " + legalMove.san;
+      renderBoard();
+      reply("Stockfish suggests " + legalMove.san + ". The green highlighted squares show the proposed move. Try exploring the continuation on the board.");
+    } catch {
+      if (!dead && !signal?.aborted && v === version) reply("The engine is unavailable right now. Try again or continue studying the moves locally.");
+    } finally {
+      busy = false;
+      if (!dead) byId<HTMLButtonElement>("coach-analyze").disabled = false;
+    }
+  };
+  const offlineExplanation = (q: string): string => {
+    const lower = q.toLowerCase();
+    if (/fork/.test(lower)) return "A fork attacks two or more targets with one piece. Knights are especially good at this. Look for checking jumps first.";
+    if (/pin/.test(lower)) return "A pin occurs when moving a piece exposes something more valuable behind it. Look for pieces aligned on a file, rank, or diagonal.";
+    if (/opening|center|develop/.test(lower)) return "In the opening, control the center, develop your minor pieces, and keep your king safe. Your plan should fit the current position.";
+    if (/castle/.test(lower)) return "Castling protects your king and helps connect the rooks. You cannot castle out of, through, or into check.";
+    if (/stalemate/.test(lower)) return "Stalemate means a player has no legal move but their king is not in check, so the result is a draw.";
+    return "I can offer local chess explanations and Stockfish move suggestions. Open-ended conversations require the optional, authenticated AI service.";
+  };
+  const ask = async (question: string, signal?:AbortSignal) => {
+    const q = question.trim().slice(0, 500);
+    if (!q || chatBusy || dead) return;
+    const context = messages.slice(-4).map(item => ({ role: item.role, text: item.text.slice(0, 500) }));
+    messages.push({ role: "student", text: q });
+    renderChat();
+    byId<HTMLInputElement>("coach-question").value = "";
+    if (/best move|strongest move|stockfish|analy[sz]e/.test(q.toLowerCase())) {
+      await analyze(signal);
+      return;
+    }
+    const queryFen = gameAt().fen();
+    const queryVersion = version;
+    chatBusy = true;
+    byId<HTMLButtonElement>("coach-send").disabled = true;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), 18_000);
+    const cancel=()=>abort.abort();signal?.addEventListener("abort",cancel,{once:true});
+    try {
+      const headers = await getApiAuthHeaders();
+      if (headers.Authorization) {
+        let response = await fetch("/api/coach", {
+          method: "POST", headers, signal: abort.signal,
+          body: JSON.stringify({
+            question: q,
+            fen: queryFen, mode, level, style,
+            studentColour,
+            modelKey: selectedModelKey,
+            requestKey: crypto.randomUUID(),
+            recentMoves: moves.slice(Math.max(0, ply - 8), ply),
+            bestMove: best ? best.from + best.to : null,
+            dialogue: context
+          })
+        });
+        if (!response.ok && [403, 429, 503].includes(response.status) && !abort.signal.aborted) {
+          response = await fetch("/api/coach", {
+            method: "POST", headers, signal: abort.signal,
+            body: JSON.stringify({ action: "theory", question: q })
+          });
+        }
+        if (dead || signal?.aborted) return;
+        if (response.ok) {
+          const result = await response.json() as { answer?: string };
+          if (queryVersion === version && typeof result.answer === "string" && result.answer.trim()) {
+            reply(result.answer.trim().slice(0, 1800));
+            void refreshAccount();
+            return;
+          }
+        }
+      }
+      if (!dead && !signal?.aborted) reply(offlineExplanation(q));
+    } catch {
+      if (!dead && !signal?.aborted) reply(offlineExplanation(q));
+    } finally {
+      window.clearTimeout(timer);
+      signal?.removeEventListener("abort",cancel);
+      chatBusy = false;
+      if (!dead) {
+        byId<HTMLButtonElement>("coach-send").disabled = false;
+        void refreshAccount();
+      }
+    }
+  };
+
+  let neuralPreparation: AbortController | null=null;
+  let neuralReadyForSession=false;
+  liveVoice = new CoachLiveVoice(
+    async (spokenText,signal) => {
+      const repliesBefore = messages.filter(m => m.role === "coach").length;
+      await ask(spokenText,signal);
+      if (!signal?.aborted && liveVoice?.active && messages.filter(m => m.role === "coach").length === repliesBefore) {
+        liveVoice.speakReply("I'm still processing that question. Let's try once more.");
+      }
+    },
+    (status, active) => {
+      if(!active)neuralPreparation?.abort();
+      const label = byId("coach-live-label");
+      const statusNode = byId("coach-live-status");
+      label.textContent = active ? "End Live Talk" : "Start Live Talk";
+      statusNode.textContent = status;
+      byId("coach-live-toggle").classList.toggle("is-active", active);
+    },
+    ()=>{
+      const toggle=byId<HTMLInputElement>("coach-neural");
+      return toggle.checked&&(toggle.dataset.prepare!=='1'||neuralReadyForSession)?speakNeural:null;
+    }
+  );
+  byId<HTMLInputElement>("coach-neural").addEventListener("change",event=>{
+    if(!(event.currentTarget as HTMLInputElement).checked)neuralPreparation?.abort();
+  });
+  byId("coach-live-interrupt").addEventListener("click",()=>liveVoice?.interrupt());
+  byId("coach-live-toggle").addEventListener("click", () => {
+    if (liveVoice?.active) liveVoice.stop();
+    else {
+      window.speechSynthesis?.cancel();
+      neuralReadyForSession=false;
+      const toggle=byId<HTMLInputElement>("coach-neural");
+      if(liveVoice?.start()&&toggle.checked&&toggle.dataset.prepare==='1'){
+        const preparation=new AbortController();
+        neuralPreparation=preparation;
+        void prepareNeural(preparation.signal).then(()=>{
+          if(!preparation.signal.aborted&&neuralPreparation===preparation)neuralReadyForSession=true;
+        }).catch(()=>{}).finally(()=>{
+          if(neuralPreparation===preparation)neuralPreparation=null;
+        });
+      }
+    }
+  });
+  byId("coach-save-chat").addEventListener("click", () => {
+    if (!savedChatId) {
+      savedChatId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+        ? crypto.randomUUID() : "chat-" + Date.now().toString(36);
+    }
+    persistSaved();
+    const current = snapshotChat();
+    if (current) void syncSavedChat(current, true);
+    renderSavedChats();
+    notify("Chat saved on this device; cloud sync is attempted when available.");
+  });
+  byId("coach-saved-toggle").addEventListener("click", () => {
+    const panel = byId("coach-history-panel");
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) void refreshSavedChats();
+  });
+  byId("coach-new-chat").addEventListener("click", resetConversation);
+
+  const renderCedarGames = () => {
+    const list = byId("coach-cedar-list");
+    list.replaceChildren();
+    if (!recentCedarGames.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No completed Cedar matches archived yet. Finish a game in Play, then return here.";
+      list.append(empty); return;
+    }
+    for (const game of recentCedarGames) {
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.className = "coach-online-game";
+      choose.textContent = (game.human_result === "win" ? "Won" : game.human_result === "loss" ? "Lost" : "Draw")
+        + " vs Cedar AI · " + game.difficulty + " · " + game.move_count + " plies · "
+        + new Date(game.created_at).toLocaleDateString();
+      choose.addEventListener("click", () => {
+        loadPgn(game.pgn);
+        byId<HTMLDetailsElement>("coach-import-panel").open = false;
+      });
+      list.append(choose);
+    }
+  };
+  const refreshCedarGames = async () => {
+    try {
+      recentCedarGames = await listCedarGames(playerId, 12);
+      if (!dead && !byId("coach-cedar-tools").hidden) renderCedarGames();
+    } catch { if (!dead) notify("Could not sync Cedar match archive. PGN upload remains available."); }
+  };
+  void refreshCedarGames();
+  const showImportTab = (tab: "pgn" | "chesscom" | "lichess" | "cedar") => {
+    selectedPlatform = tab === "lichess" ? "lichess" : "chesscom";
+    byId("coach-pgn-tools").hidden = tab !== "pgn";
+    byId("coach-online-tools").hidden = tab === "pgn" || tab === "cedar";
+    byId("coach-cedar-tools").hidden = tab !== "cedar";
+    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
+      btn.classList.toggle("active", btn.dataset.importTab === tab);
+      btn.setAttribute("aria-pressed", String(btn.dataset.importTab === tab));
+    }
+    byId("coach-provider-note").textContent = tab === "chesscom"
+      ? "Chess.com: import recent completed public games by player username."
+      : "Lichess: import recent completed public games by player username.";
+    byId<HTMLInputElement>("coach-online-username").placeholder =
+      tab === "chesscom" ? "Chess.com username" : "Lichess username";
+    byId<HTMLDetailsElement>("coach-import-panel").open = true;
+    byId("coach-online-list").replaceChildren();
+    if (tab === "cedar") renderCedarGames();
+  };
+  for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
+    btn.addEventListener("click", () => showImportTab(
+      btn.dataset.importTab === "cedar" ? "cedar" : btn.dataset.importTab === "lichess" ? "lichess" : btn.dataset.importTab === "chesscom" ? "chesscom" : "pgn"
+    ));
+  }
+  for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-open-import]")) {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.openImport;
+      showImportTab(tab === "cedar" ? "cedar" : tab === "chesscom" ? "chesscom" : tab === "lichess" ? "lichess" : "pgn");
+      byId("coach-import-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+  byId<HTMLFormElement>("coach-online-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = byId<HTMLInputElement>("coach-online-username").value.trim();
+    if (!/^[a-zA-Z0-9_-]{2,30}$/.test(username)) {
+      notify("Enter a valid Chess.com or Lichess username (2–30 characters).");
+      return;
+    }
+    const container = byId("coach-online-list");
+    container.replaceChildren();
+    notify("Checking recent public completed games…");
+    const fetchButton = byId<HTMLButtonElement>("coach-online-fetch");
+    fetchButton.disabled = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    try {
+      const headers = await getApiAuthHeaders();
+      if (!headers.Authorization) {
+        notify("Please sign in to Cedar Chess before importing platform history.");
+        return;
+      }
+      const url = "/api/coach-games?platform=" + selectedPlatform + "&username=" + encodeURIComponent(username);
+      const response = await fetch(url, { headers: { Authorization: headers.Authorization }, signal: controller.signal });
+      const data = await response.json() as {
+        error?: string;
+        games?: Array<{ id: string; white: string; black: string; result: string; date: string; pgn: string }>;
+      };
+      if (!response.ok) throw new Error(data.error || "Game history is unavailable.");
+      if (!Array.isArray(data.games) || data.games.length === 0) {
+        notify("No recent completed public games found. You can still upload a PGN.");
+        return;
+      }
+      const games = data.games.filter(x => x && typeof x.pgn === "string" && x.pgn.length < 40000).slice(0, 8);
+      for (const item of games) {
+        const choose = document.createElement("button");
+        choose.type = "button";
+        choose.className = "coach-online-game";
+        choose.textContent = item.white + " vs " + item.black +
+          " · " + item.result + (item.date ? " · " + item.date : "") + " · Review";
+        choose.addEventListener("click", () => {
+          const colour: "white" | "black" | "unknown" =
+            item.white.toLowerCase() === username.toLowerCase() ? "white" :
+            item.black.toLowerCase() === username.toLowerCase() ? "black" : "unknown";
+          loadPgn(item.pgn,colour);
+          void saveImportedCoachGame({
+            userId:playerId,source:selectedPlatform,pgn:item.pgn,username
+          }).then(ok=>{
+            if (!ok && !dead) notify("Game opened, but cloud import saving is unavailable.");
+          });
+          byId<HTMLDetailsElement>("coach-import-panel").open = false;
+        });
+        container.append(choose);
+      }
+      notify("Found " + games.length + " completed public games. Select one to review.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not load completed games. Try a PGN upload.");
+    } finally {
+      window.clearTimeout(timer);
+      fetchButton.disabled = false;
+    }
+  });
+
+  byId("coach-research").addEventListener("click",async()=>{
+    const button=byId<HTMLButtonElement>("coach-research");button.disabled=true;
+    try{const headers=await getApiAuthHeaders();const response=await fetch('/api/coach-research',{method:'POST',headers,body:JSON.stringify({q:byId<HTMLInputElement>('coach-question').value.trim()||'chess endgame learning'})});
+      const data=await response.json();if(!response.ok)throw Error(data.error||'Research unavailable');
+      const pane=byId('coach-video-list');pane.replaceChildren();byId('coach-video-results').hidden=false;
+      const description=document.createElement('p');description.textContent=data.summary+' · '+data.retrievedAt+' · '+data.notice;pane.append(description);
+      for(const source of data.sources||[]){const url=new URL(source.url);if(url.protocol!=='https:')continue;const link=document.createElement('a');link.href=url.href;link.textContent=source.title;link.target='_blank';link.rel='noopener noreferrer';pane.append(link);}
+      if(typeof data.summary==='string'&&data.summary.trim()){
+        addEvidencePlayback(pane,"Read research summary","Google-grounded research. Cedar has not watched the linked videos. "+data.summary);
+      }
+    }catch(e){notify(e instanceof Error?e.message:'Research unavailable');}finally{button.disabled=false;}
+  });
+  byId('coach-batch-cancel').addEventListener('click',()=>batchAbort?.abort());
+  byId('coach-batch').addEventListener('click',async()=>{
+    if(batchAbort)return;batchAbort=new AbortController();byId('coach-batch-cancel').hidden=false;
+    const game=new Chess(fens[0]);for(const san of moves)game.move(san);const before=version;let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
+    try{const headers=await getApiAuthHeaders();const response=await fetch('/api/coach-batch',{method:'POST',headers,signal:batchAbort.signal,body:JSON.stringify({pgn:game.pgn(),requestKey:crypto.randomUUID()})});
+      if(!response.ok||!response.body)throw Error('Bounded review unavailable; single-position study remains available.');reader=response.body.getReader();const decoder=new TextDecoder();let pending='';
+      while(true){const part=await reader.read();if(part.done)break;pending+=decoder.decode(part.value,{stream:true});let end;
+        while((end=pending.indexOf('\n'))>=0){const row=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);if(dead||before!==version)continue;
+          if(row.type==='position')reply('Sampled ply '+row.ply+' ('+row.played+'): Stockfish19 suggests '+String(row.evidence.best_move_uci)+'. Search-limited evidence; not a blunder verdict.');
+          else notify(row.notice||'Review stopped.');
+        }
+      }
+    }catch(e){if(!dead)notify(batchAbort.signal.aborted?'Review cancelled.':e instanceof Error?e.message:'Review stopped');}
+    finally{await reader?.cancel().catch(()=>{});batchAbort=null;byId('coach-batch-cancel').hidden=true;}
+  });
+
+  byId("coach-find-videos").addEventListener("click", async () => {
+    const button = byId<HTMLButtonElement>("coach-find-videos");
+    const results = byId("coach-video-results");
+    const list = byId("coach-video-list");
+    results.hidden = false;
+    list.replaceChildren();
+    const topic = byId<HTMLInputElement>("coach-question").value.trim()
+      || [...messages].reverse().find(item => item.role === "student")?.text
+      || "grandmaster endgame training";
+    const status = document.createElement("p");
+    status.textContent = "Searching for chess lessons…";
+    list.append(status);
+    button.disabled = true;
+    try {
+      const headers = await getApiAuthHeaders();
+      if (!headers.Authorization) throw new Error("Please sign in first.");
+      const response = await fetch("/api/coach-videos?q=" + encodeURIComponent(topic), {
+        headers: { Authorization: headers.Authorization }
+      });
+      const payload = await response.json() as {
+        error?: string;
+        videos?: Array<{ url: string; title: string; channel: string }>
+      };
+      if (!response.ok) throw new Error(payload.error || "Video search unavailable.");
+      list.replaceChildren();
+      const videos = Array.isArray(payload.videos) ? payload.videos.slice(0,4) : [];
+      if (!videos.length) {
+        status.textContent = "No relevant videos found. Try a more specific chess topic.";
+        list.append(status);
+      }
+      const titles: string[] = [];
+      for (const video of videos) {
+        if (!/^https:\/\/www\.youtube\.com\/watch\?v=[a-zA-Z0-9_-]{11}$/.test(video.url)) continue;
+        const a = document.createElement("a");
+        a.href = video.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = video.title + " · " + video.channel;
+        list.append(a);
+        if (typeof video.title === "string" && video.title.trim()) titles.push(video.title.trim().slice(0, 100));
+      }
+      if (titles.length) addEvidencePlayback(list, "Read video titles",
+        "YouTube search results. Cedar has not watched these videos. " + titles.join(". "));
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "Video search unavailable.";
+      list.replaceChildren(status);
+    } finally { button.disabled = false; }
+  });
+
+  const refreshSavedImports = async () => {
+    const list=byId("coach-imported-list");
+    list.replaceChildren();
+    try {
+      const games=await listImportedCoachGames(playerId);
+      if (dead) return;
+      if (!games.length) {
+        const empty=document.createElement("p");
+        empty.textContent="Nothing imported yet. Select a Chess.com/Lichess game to save it here.";
+        list.append(empty);
+      }
+      for (const game of games) {
+        const choose=document.createElement("button");
+        choose.type="button";choose.className="coach-online-game";
+        choose.textContent=(game.white_player||"White")+" vs "+(game.black_player||"Black")
+          +" · "+game.source+" · Review saved game";
+        choose.addEventListener("click",()=>{
+          loadPgn(game.pgn,game.user_color);
+          byId<HTMLDetailsElement>("coach-import-panel").open=false;
+        });
+        list.append(choose);
+      }
+    } catch {
+      const note=document.createElement("p");
+      note.textContent="Cloud saved imports unavailable. You may still upload PGN files.";
+      list.append(note);
+    }
+  };
+  byId<HTMLDetailsElement>("coach-previous-imports").addEventListener("toggle",e=>{
+    if ((e.target as HTMLDetailsElement).open) void refreshSavedImports();
+  });
+
+  byId("coach-first").addEventListener("click", () => goto(0));
+  byId("coach-prev").addEventListener("click", () => goto(ply - 1));
+  byId("coach-next").addEventListener("click", () => goto(ply + 1));
+  byId("coach-last").addEventListener("click", () => goto(moves.length));
+  byId("coach-reset").addEventListener("click", () => { fens = [START_FEN]; moves = []; title = "Exploration board"; goto(0); });
+  byId("coach-flip").addEventListener("click", () => { flipped = !flipped; renderBoard(); });
+  byId("coach-analyze").addEventListener("click", () => { void analyze(); });
+  byId("coach-import-pgn").addEventListener("click", () => loadPgn(byId<HTMLTextAreaElement>("coach-pgn").value));
+  byId<HTMLInputElement>("coach-file").addEventListener("change", async e => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (file) loadPgn(await file.text());
+  });
+  byId("coach-import-fen").addEventListener("click", () => {
+    try {
+      const chess = new Chess(byId<HTMLInputElement>("coach-fen").value.trim());
+      fens = [chess.fen()]; moves = []; title = "Custom FEN"; goto(0); notify("FEN imported.");
+    } catch { notify("Invalid FEN position."); }
+  });
+  byId("coach-export").addEventListener("click", () => {
+    const game = new Chess(fens[0]);
+    for (const m of moves) game.move(m);
+    const url = URL.createObjectURL(new Blob([game.pgn()], { type: "application/x-chess-pgn" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "cedar-review.pgn"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  byId<HTMLFormElement>("coach-form").addEventListener("submit", e => {
+    e.preventDefault(); ask(byId<HTMLInputElement>("coach-question").value);
+  });
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-question]"))
+    b.addEventListener("click", () => ask(b.dataset.question || ""));
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-mode]"))
+    b.addEventListener("click", () => {
+      mode = b.dataset.mode === "analyze" ? "analyze" : "teach";
+      for (const button of root.querySelectorAll<HTMLButtonElement>("[data-mode]"))
+        button.classList.toggle("active", button === b);
+      reply(mode === "analyze"
+        ? "Analysis mode selected. We can directly discuss Stockfish-backed alternatives."
+        : "Teaching mode selected. I'll guide you with questions and chess concepts.");
+    });
+  byId<HTMLSelectElement>("coach-level").addEventListener("change", e => {
+    level = (e.target as HTMLSelectElement).value as typeof level;
+  });
+  byId<HTMLSelectElement>("coach-style").addEventListener("change", e => {
+    style = (e.target as HTMLSelectElement).value as typeof style;
+  });
+  byId("coach-mic").addEventListener("click", () => {
+    const w = window as Window & { SpeechRecognition?: RecognitionFactory; webkitSpeechRecognition?: RecognitionFactory };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor) { reply("This browser doesn't support voice recognition. Please type your question."); return; }
+    try {
+      recognition?.stop();
+      recognition = new Ctor(); recognition.lang = "en-US";
+      recognition.continuous = false; recognition.interimResults = false;
+      recognition.onresult = event => ask(event.results[0]?.[0]?.transcript || "");
+      recognition.onerror = () => reply("Microphone unavailable. Check permissions or type your question.");
+      recognition.onend = () => { byId("coach-mic").classList.remove("recording"); };
+      recognition.start();
+      byId("coach-mic").classList.add("recording");
+    } catch { reply("Couldn't start the microphone. Try typing instead."); }
+  });
+  const dispose = () => {
+    if (dead) return;
+    const finalChat = snapshotChat();
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = null;
+    if (finalChat) {
+      historyStore.save(finalChat);
+      void syncSavedChat(finalChat);
+    }
+    batchAbort?.abort();
+    dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
+    window.speechSynthesis?.cancel();
+    engine.dispose(); document.body.classList.remove("coach-mode");
+  };
+  byId("coach-back").addEventListener("click", () => { dispose(); onBack(); });
+  renderChat(); renderBoard();
+  return dispose;
+}

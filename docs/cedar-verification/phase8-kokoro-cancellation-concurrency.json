@@ -1,0 +1,24 @@
+{
+  "status": "measured local Kokoro inference",
+  "cancel_after_chunks": 1,
+  "cancelled_chunk_seconds": 2.45,
+  "recovery": {
+    "audio_seconds": 2.35,
+    "runtime_seconds": 1.7224524739999652,
+    "chunks": 1
+  },
+  "concurrency": 2,
+  "concurrent_batch_seconds": 3.080422842999951,
+  "calls": [
+    {
+      "audio_seconds": 3.3,
+      "runtime_seconds": 3.0784364569999525,
+      "chunks": 1
+    },
+    {
+      "audio_seconds": 2.875,
+      "runtime_seconds": 2.895700586999965,
+      "chunks": 1
+    }
+  ]
+}

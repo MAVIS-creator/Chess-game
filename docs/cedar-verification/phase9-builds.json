@@ -1,0 +1,99 @@
+[
+  {
+    "id": "d020694f-b476-4a0b-bb3f-013addef00f3",
+    "status": "FAILURE",
+    "startTime": "2026-11-30T06:18:40.320904154Z",
+    "finishTime": "2026-11-30T06:21:33.428462Z",
+    "steps": [
+      {
+        "id": "build-pinned-cpu-image",
+        "status": "SUCCESS"
+      },
+      {
+        "id": "load-staged-model",
+        "status": "SUCCESS"
+      },
+      {
+        "id": "benchmark-offline",
+        "status": "FAILURE"
+      },
+      {
+        "id": "store-samples",
+        "status": "QUEUED"
+      }
+    ],
+    "images": []
+  },
+  {
+    "id": "e1b4c046-4346-41de-9797-7ec3bbf5973c",
+    "status": "SUCCESS",
+    "startTime": "2026-11-30T06:23:55.013490454Z",
+    "finishTime": "2026-11-30T06:28:40.929400Z",
+    "steps": [
+      {
+        "id": null,
+        "status": "SUCCESS"
+      },
+      {
+        "id": null,
+        "status": "SUCCESS"
+      },
+      {
+        "id": null,
+        "status": "SUCCESS"
+      }
+    ],
+    "images": [
+      {
+        "name": "us-central1-docker.pkg.dev/joint-inspection-510310/cloud-run-source-deploy/cedar-kokoro-staging:phase9-20261130061810",
+        "digest": "sha256:b7abfec5a19eb3a41194d512718f901d4c715488ab77ee1cbc2c68a2ab3c5227"
+      }
+    ]
+  },
+  {
+    "id": "2e8076c1-28cf-4b0c-9bde-b2bb1d0c0759",
+    "status": "SUCCESS",
+    "startTime": "2026-11-30T06:30:25.907270252Z",
+    "finishTime": "2026-11-30T06:35:27.005931Z",
+    "steps": [
+      {
+        "id": "build-pinned-cpu-image",
+        "status": "SUCCESS"
+      },
+      {
+        "id": "load-staged-model",
+        "status": "SUCCESS"
+      },
+      {
+        "id": "benchmark-offline",
+        "status": "SUCCESS"
+      },
+      {
+        "id": "store-samples",
+        "status": "SUCCESS"
+      }
+    ],
+    "images": []
+  },
+  {
+    "id": "15c168e7-a158-468e-b7ab-4d8ec7021239",
+    "status": "EXPIRED",
+    "startTime": "2026-11-30T06:21:33.694749972Z",
+    "finishTime": "2026-11-30T06:21:33.694749972Z",
+    "steps": [
+      {
+        "id": null,
+        "status": null
+      },
+      {
+        "id": null,
+        "status": null
+      },
+      {
+        "id": null,
+        "status": null
+      }
+    ],
+    "images": []
+  }
+]

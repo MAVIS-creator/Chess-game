@@ -1,0 +1,36 @@
+{
+  "model": "ResembleAI/chatterbox-turbo",
+  "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+  "voice": "publisher-bundled conditioning, no audio prompt",
+  "model_load_seconds": 15.905897648999996,
+  "peak_rss_kib": 6350332,
+  "total_process_seconds": 121.34134462099999,
+  "requests": [
+    {
+      "file": "chatterbox-cpu-short.wav",
+      "audio_seconds": 2.88,
+      "request_seconds": 26.261307501999994,
+      "request_cpu_seconds": 41.56408275599999,
+      "real_time_factor": 9.118509549305553,
+      "sha256": "99d90c407a22ed2504eb23af2af94e1be94d7341c3a64d063d00762a45e6c4d1"
+    },
+    {
+      "file": "chatterbox-cpu-medium.wav",
+      "audio_seconds": 5.6,
+      "request_seconds": 25.874579951999976,
+      "request_cpu_seconds": 51.38452702299999,
+      "real_time_factor": 4.620460705714282,
+      "sha256": "a3b3363b09a815261cbc7f0a6d710c265b416bfc9c2f2220fd3ec28e241f62b7"
+    },
+    {
+      "file": "chatterbox-cpu-long.wav",
+      "audio_seconds": 9.0,
+      "request_seconds": 40.99739467699999,
+      "request_cpu_seconds": 81.29269882499999,
+      "real_time_factor": 4.555266075222221,
+      "sha256": "b7357d3208451f4c1e1e0eced2c5a3dfef72c2ee9c010f8a323f5dd5b422035d"
+    }
+  ],
+  "build_compute_cost_usd": 0.0783,
+  "build_cost_per_audio_minute_usd": 0.2688
+}
