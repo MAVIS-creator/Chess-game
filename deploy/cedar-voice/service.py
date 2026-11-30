@@ -2,6 +2,8 @@
 Cloud Run IAM AND Google-signed, allowlisted caller identity are required.
 """
 import asyncio, base64, hashlib, io, json, os, re, threading, time, wave
+from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 from uuid import UUID
 from fastapi import FastAPI, HTTPException, Request, Depends
@@ -19,9 +21,17 @@ if BACKEND == 'kokoro':
 elif BACKEND != 'chatterbox':
     raise ValueError('Unsupported Cedar voice backend')
 
-app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
+@asynccontextmanager
+async def lifespan(_app):
+    if BACKEND == "kokoro":
+        await asyncio.to_thread(load_model)
+    yield
+
+
+app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 lock=asyncio.Lock()
 model=None
+logger=logging.getLogger("uvicorn.error")
 
 async def authorized(request:Request):
     audience=os.getenv('CEDAR_VOICE_AUDIENCE'); caller=os.getenv('CEDAR_VOICE_CALLER')
@@ -48,7 +58,9 @@ def load_model():
     if model is not None:return model
     root=Path(os.environ['CEDAR_MODEL_DIR'])
     if BACKEND == 'kokoro':
-        model=kokoro_runtime.load(root)
+        phases={}
+        model=kokoro_runtime.load(root, phases)
+        logger.info("Kokoro initialization %s", json.dumps(phases))
         return model
     manifest=json.loads((root/'artifact.json').read_text())
     if manifest['revision']!=REVISION or manifest['model']!=MODEL:raise ValueError('Model identity mismatch')
@@ -62,22 +74,28 @@ def load_model():
     return model
 
 def synthesize(text):
+    started=time.perf_counter()
     import numpy as np
 
     m = load_model()
     if BACKEND == 'kokoro':
-        samples, sample_rate = kokoro_runtime.samples(m, text)
+        phases={}
+        samples, sample_rate = kokoro_runtime.samples(m, text, phases)
+        logger.info("Kokoro inference %s", json.dumps(phases))
     else:
         wav = m.generate(text, audio_prompt_path=os.environ['CEDAR_FEMALE_REFERENCE'])
         samples = wav.detach().cpu().numpy().reshape(-1)
         sample_rate = m.sr
     if not np.isfinite(samples).all() or not 0 < len(samples) <= sample_rate * 45:
         raise ValueError('Audio duration invalid')
+    encode_started=time.perf_counter()
     pcm = (np.clip(samples, -1, 1) * 32767).astype('<i2').tobytes()
     buf = io.BytesIO()
     with wave.open(buf, 'wb') as out:
         out.setparams((1, 2, sample_rate, 0, 'NONE', 'not compressed'))
         out.writeframes(pcm)
+    logger.info("Voice chunk synthesis and encoding seconds %.4f %.4f",
+                encode_started-started, time.perf_counter()-encode_started)
     return buf.getvalue(), len(samples) / sample_rate
 
 @app.post('/synthesize',dependencies=[Depends(authorized)])
@@ -111,7 +129,9 @@ async def speak(turn:Turn,request:Request):
             # Do not free concurrency while a non-cancellable CUDA call may run.
             # Container termination bounds the orphan; gateway retains its hold.
             raise
-        except Exception:
+        except Exception as failure:
+            # Log the failure class without request text, model paths or credentials.
+            logger.warning("Voice stream failed: %s", type(failure).__name__)
             yield json.dumps({'type':'error','request_id':str(turn.request_id),'message':'Synthesis unavailable'})+'\n'
         finally:
             # to_thread work can outlive cancellation: process isolation is required.

@@ -1,4 +1,4 @@
-import { speakNeural } from "./neuralVoice";
+import { prepareNeural, speakNeural } from "./neuralVoice";
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
@@ -172,7 +172,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const details=await response.json() as CoachAccountState;
       if (!dead) {updateAccountDisplay(details);
         const neural=byId<HTMLInputElement>("coach-neural");
-        neural.disabled=!(details as CoachAccountState & {neuralVoiceReady?:boolean}).neuralVoiceReady;
+        const voice=details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean};
+        neural.disabled=!voice.neuralVoiceReady;
+        neural.dataset.prepare=voice.neuralVoicePreparation?'1':'0';
         if(neural.disabled)neural.checked=false;
         byId("coach-neural-note").textContent=neural.disabled?"Enhanced female voice (not activated)":"Enhanced female voice (private staging)";
       }
@@ -544,8 +546,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     }
   };
 
+  let neuralPreparation: AbortController | null=null;
+  let neuralReadyForSession=false;
   liveVoice = new CoachLiveVoice(
     async (spokenText,signal) => {
+      // Preparation shares the user's paid-operation slot. Stop waiting when
+      // the player sends a question and leave this session on browser speech.
+      neuralPreparation?.abort();
       const repliesBefore = messages.filter(m => m.role === "coach").length;
       await ask(spokenText,signal);
       if (!signal?.aborted && liveVoice?.active && messages.filter(m => m.role === "coach").length === repliesBefore) {
@@ -553,20 +560,37 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }
     },
     (status, active) => {
+      if(!active)neuralPreparation?.abort();
       const label = byId("coach-live-label");
       const statusNode = byId("coach-live-status");
       label.textContent = active ? "End Live Talk" : "Start Live Talk";
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
     },
-    ()=>byId<HTMLInputElement>("coach-neural").checked?speakNeural:null
+    ()=>{
+      const toggle=byId<HTMLInputElement>("coach-neural");
+      return toggle.checked&&(toggle.dataset.prepare!=='1'||neuralReadyForSession)?speakNeural:null;
+    }
   );
+  byId<HTMLInputElement>("coach-neural").addEventListener("change",event=>{
+    if(!(event.currentTarget as HTMLInputElement).checked)neuralPreparation?.abort();
+  });
   byId("coach-live-interrupt").addEventListener("click",()=>liveVoice?.interrupt());
   byId("coach-live-toggle").addEventListener("click", () => {
     if (liveVoice?.active) liveVoice.stop();
     else {
       window.speechSynthesis?.cancel();
-      liveVoice?.start();
+      neuralReadyForSession=false;
+      const toggle=byId<HTMLInputElement>("coach-neural");
+      if(liveVoice?.start()&&toggle.checked&&toggle.dataset.prepare==='1'){
+        const preparation=new AbortController();
+        neuralPreparation=preparation;
+        void prepareNeural(preparation.signal).then(()=>{
+          if(!preparation.signal.aborted&&neuralPreparation===preparation)neuralReadyForSession=true;
+        }).catch(()=>{}).finally(()=>{
+          if(neuralPreparation===preparation)neuralPreparation=null;
+        });
+      }
     }
   });
   byId("coach-save-chat").addEventListener("click", () => {

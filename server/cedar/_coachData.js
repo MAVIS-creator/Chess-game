@@ -93,6 +93,7 @@ export async function getCoachAccount(db, userId) {
   const firstBonusExpiry=(bonuses||[]).map(item=>item.expires_at).sort()[0]||null;
   return {
     neuralVoiceReady:Boolean(voice && costReady && rates.has(voice.key)) && tier!=='lite' && config?.daily_voice_seconds>0,
+    neuralVoicePreparation:voice?.key==='cedar-kokoro' && process.env.COACH_VOICE_PREPARE_ENABLED==='1',
     tier, validUntil: activeEntitlements[0]?.expires_at || null,
     plans: (plans || []).map(p=>({
       id:p.id,name:p.display_name,enabled:p.enabled,priceMinor:p.price_minor_units,

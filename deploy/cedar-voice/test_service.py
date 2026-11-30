@@ -2,6 +2,7 @@
 import hashlib,io,json,sys,wave
 from pathlib import Path
 from fastapi.testclient import TestClient
+import pytest
 sys.path.insert(0,str(Path(__file__).parent))
 import service
 
@@ -44,3 +45,34 @@ def test_kokoro_rejects_unpinned_file_before_model_import(tmp_path):
         assert str(error) == 'Kokoro artifact hash mismatch: config.json'
     else:
         raise AssertionError('Altered model artifacts must be rejected')
+
+
+def test_kokoro_thread_budget(monkeypatch):
+    import os
+    import kokoro_runtime
+    monkeypatch.setenv("CEDAR_VOICE_VCPUS", "4")
+    monkeypatch.setenv("CEDAR_TORCH_INTRA_OP", "4")
+    monkeypatch.setenv("CEDAR_TORCH_INTER_OP", "1")
+    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "OMP_DYNAMIC", "MKL_DYNAMIC"):
+        monkeypatch.setenv(key, "test")
+    assert kokoro_runtime.configure_threads() == (4, 1)
+    assert os.environ["OMP_NUM_THREADS"] == os.environ["MKL_NUM_THREADS"] == "4"
+    monkeypatch.setenv("CEDAR_TORCH_INTER_OP", "2")
+    with pytest.raises(ValueError, match="oversubscription|vCPU"):
+        kokoro_runtime.configure_threads()
+
+
+def test_kokoro_preloads_before_authorized_health(monkeypatch):
+    calls = []
+    def load():
+        calls.append(True)
+        monkeypatch.setattr(service, "model", object())
+    monkeypatch.setattr(service, "BACKEND", "kokoro")
+    monkeypatch.setattr(service, "load_model", load)
+    service.app.dependency_overrides[service.authorized] = lambda: None
+    try:
+        with TestClient(service.app) as client:
+            assert calls == [True]
+            assert client.get("/health").json()["ready"] is True
+    finally:
+        service.app.dependency_overrides.clear()

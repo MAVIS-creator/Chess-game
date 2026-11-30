@@ -103,11 +103,23 @@ export class CoachLiveVoice {
     const synth=this.neural?.();
     if(synth){
       this.speaking=true;this.onStatus("Cedar enhanced voice · Interrupt or End to stop",true);
-      void synth(text,signal).catch(()=>{
-        if(!signal.aborted)this.onStatus("Enhanced voice unavailable. Use browser voice or text.",true);
-      }).finally(()=>{if(this.enabled&&epoch===this.epoch&&!signal.aborted){this.speaking=false;this.queueListen();}});
+      const current=()=>this.enabled&&epoch===this.epoch&&!signal.aborted;
+      const done=()=>{if(current()){this.speaking=false;this.queueListen();}};
+      void synth(text,signal).then(done,error=>{
+        if(!current())return;
+        if(error?.played===true){
+          this.onStatus("Enhanced voice stopped. The complete reply is in chat.",true);
+          done();
+        }else{
+          this.speakBrowser(text,epoch);
+        }
+      });
       return;
     }
+    this.speakBrowser(text,epoch);
+  }
+
+  private speakBrowser(text:string,epoch:number):void {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-US";
