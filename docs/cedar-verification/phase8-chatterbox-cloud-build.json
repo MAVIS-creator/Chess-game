@@ -1,0 +1,24 @@
+{
+  "id": "9def44bf-3c77-44a2-9efd-6220ea3d52f4",
+  "status": "FAILURE",
+  "startTime": "2026-11-30T05:32:21.135104955Z",
+  "finishTime": "2026-11-30T05:35:24.838541Z",
+  "steps": [
+    {
+      "id": "build-pinned-cpu-image",
+      "status": "SUCCESS"
+    },
+    {
+      "id": "load-staged-model",
+      "status": "SUCCESS"
+    },
+    {
+      "id": "benchmark-offline",
+      "status": "FAILURE"
+    },
+    {
+      "id": "store-samples",
+      "status": "QUEUED"
+    }
+  ]
+}

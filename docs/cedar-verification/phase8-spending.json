@@ -1,0 +1,26 @@
+{
+  "phase_cap_usd": 50,
+  "ordinary_cap_usd": 40,
+  "emergency_reserve_usd": 10,
+  "reservations": [
+    {
+      "operation": "private us-central1 artifact storage and transfer operations",
+      "reserved_usd": 1,
+      "state": "staged_pending_settlement",
+      "object_expiry_days": 2,
+      "estimate_upper_bound_usd": 0.05,
+      "verified_objects": 14,
+      "verified_bytes": 3315420467
+    },
+    {
+      "operation": "one bounded E2_HIGHCPU_8 Chatterbox CPU Cloud Build",
+      "reserved_usd": 2,
+      "state": "failed_pending_settlement",
+      "timeout_seconds": 600,
+      "published_compute_rate_per_minute_usd": 0.0156,
+      "observed_duration_seconds": 183.703437,
+      "estimated_compute_usd": 0.0478
+    }
+  ],
+  "remaining_unreserved_usd": 47
+}

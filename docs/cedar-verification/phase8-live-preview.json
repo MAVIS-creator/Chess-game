@@ -1,0 +1,169 @@
+{
+  "deployment": "dpl_3F1f23tobktTfcLdcaJKqJcXNWAk",
+  "commit": "628a36e7d96760ab3f210a957e46fc9725d52253",
+  "url": "https://chess-game-87lh6592o-maviss-projects-b1b6d60e.vercel.app",
+  "scope": "maviss-projects-b1b6d60e",
+  "checks": [
+    {
+      "path": "/",
+      "method": "GET",
+      "expected": 200,
+      "status": 200,
+      "passed": true
+    },
+    {
+      "path": "/login",
+      "method": "GET",
+      "expected": 200,
+      "status": 200,
+      "passed": true
+    },
+    {
+      "path": "/signup",
+      "method": "GET",
+      "expected": 200,
+      "status": 200,
+      "passed": true
+    },
+    {
+      "path": "/forgot-password",
+      "method": "GET",
+      "expected": 200,
+      "status": 200,
+      "passed": true
+    },
+    {
+      "path": "/api/ai",
+      "method": "POST",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/cedar-access",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/cedar-admin-access",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/cedar-hub?section=overview&route=cedar-admin",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/cedar-support",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-account",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-games?platform=lichess&username=fixture",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-videos?q=castling",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/cedar-admin",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-admin-payments",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-bachs-webhook",
+      "method": "GET",
+      "expected": 405,
+      "status": 405,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-batch",
+      "method": "POST",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-payments",
+      "method": "GET",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-research",
+      "method": "POST",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach-voice",
+      "method": "POST",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coach",
+      "method": "POST",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/engine",
+      "method": "POST",
+      "expected": 401,
+      "status": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/coachTheory",
+      "method": "GET",
+      "expected": 404,
+      "status": 404,
+      "passed": true
+    },
+    {
+      "path": "/api/something-missing",
+      "method": "GET",
+      "expected": 404,
+      "status": 404,
+      "passed": true
+    }
+  ]
+}
