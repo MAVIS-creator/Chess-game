@@ -48,11 +48,16 @@ test('grounded sources must be actual provider metadata HTTPS links',()=>{
 test('Cloud Run bridge uses a Google audience token, including WIF impersonation',async()=>{
  const {privateCloudHeaders}=await import('../server/cedar/_googleIdentity.js');
  await assert.rejects(privateCloudHeaders('https://evil.invalid/',{auth:{}}),/Private Cloud Run/);
+ const provider=process.env.CEDAR_VOICE_WIF_AUDIENCE;
+ delete process.env.CEDAR_VOICE_WIF_AUDIENCE;
  const old=process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT='voice@fixture-project.iam.gserviceaccount.com';
  try{let target;const result=await privateCloudHeaders('https://voice-fixture.run.app',{
   auth:{getClient:async()=>({type:'external_account'})},makeImpersonated:options=>{target=options.targetPrincipal;return {fetchIdToken:async(audience,options)=>{assert.equal(audience,'https://voice-fixture.run.app');assert.equal(options.includeEmail,true);return 'fixture-google-id-token';}};}});
   assert.equal(target,process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT);assert.equal(result.Authorization,'Bearer fixture-google-id-token');
- }finally{if(old===undefined)delete process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;else process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT=old;}
+ }finally{
+  if(old===undefined)delete process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;else process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT=old;
+  if(provider!==undefined)process.env.CEDAR_VOICE_WIF_AUDIENCE=provider;
+ }
 });
 
 test('voice routing is server-controlled and fails closed', async () => {
