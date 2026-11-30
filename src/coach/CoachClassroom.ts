@@ -348,6 +348,21 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     window.speechSynthesis.speak(utterance);
   };
   const reply = (text: string) => { messages.push({ role: "coach", text }); renderChat(); say(text); };
+  const addEvidencePlayback = (pane: HTMLElement, label: string, text: string) => {
+    if (!text.trim()) return;
+    const play = document.createElement("button");
+    play.type = "button";
+    play.textContent = label;
+    play.addEventListener("click", () => {
+      if (dead || !play.isConnected) return;
+      if (!liveVoice?.active && !byId<HTMLInputElement>("coach-read-aloud").checked) {
+        notify("Start Live Talk or enable Read aloud to hear this result.");
+        return;
+      }
+      say(text.slice(0, 590));
+    });
+    pane.append(play);
+  };
   const goto = (index: number) => {
     ply = Math.max(0, Math.min(moves.length, index));
     selected = null; best = null; version++;
@@ -735,6 +750,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const pane=byId('coach-video-list');pane.replaceChildren();byId('coach-video-results').hidden=false;
       const description=document.createElement('p');description.textContent=data.summary+' · '+data.retrievedAt+' · '+data.notice;pane.append(description);
       for(const source of data.sources||[]){const url=new URL(source.url);if(url.protocol!=='https:')continue;const link=document.createElement('a');link.href=url.href;link.textContent=source.title;link.target='_blank';link.rel='noopener noreferrer';pane.append(link);}
+      if(typeof data.summary==='string'&&data.summary.trim()){
+        addEvidencePlayback(pane,"Read research summary","Google-grounded research. Cedar has not watched the linked videos. "+data.summary);
+      }
     }catch(e){notify(e instanceof Error?e.message:'Research unavailable');}finally{button.disabled=false;}
   });
   byId('coach-batch-cancel').addEventListener('click',()=>batchAbort?.abort());
@@ -783,6 +801,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         status.textContent = "No relevant videos found. Try a more specific chess topic.";
         list.append(status);
       }
+      const titles: string[] = [];
       for (const video of videos) {
         if (!/^https:\/\/www\.youtube\.com\/watch\?v=[a-zA-Z0-9_-]{11}$/.test(video.url)) continue;
         const a = document.createElement("a");
@@ -791,7 +810,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         a.rel = "noopener noreferrer";
         a.textContent = video.title + " · " + video.channel;
         list.append(a);
+        if (typeof video.title === "string" && video.title.trim()) titles.push(video.title.trim().slice(0, 100));
       }
+      if (titles.length) addEvidencePlayback(list, "Read video titles",
+        "YouTube search results. Cedar has not watched these videos. " + titles.join(". "));
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Video search unavailable.";
       list.replaceChildren(status);
