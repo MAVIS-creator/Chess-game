@@ -1,5 +1,5 @@
-import { sendJson } from "./_auth.js";
-import { requireCedarAdmin,UUID,cedarAudit } from "./_cedarAdmin.js";
+import { sendJson } from "../server/cedar/_auth.js";
+import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
 
 const sections=new Set(["overview","players","player","matches","ai","finance","plans","support",
   "knowledge","security","staff","audit"]);

@@ -1,8 +1,8 @@
 import { createHash,randomUUID } from 'node:crypto';
-import { requirePlayer,sendJson,allowRequest } from './_auth.js';
-import { coachDb } from './_coachData.js';
-import { beginOperation,settleOperation } from './_coachCost.js';
-import { privateCloudHeaders } from './_googleIdentity.js';
+import { requirePlayer,sendJson,allowRequest } from '../server/cedar/_auth.js';
+import { coachDb } from '../server/cedar/_coachData.js';
+import { beginOperation,settleOperation } from '../server/cedar/_coachCost.js';
+import { privateCloudHeaders } from '../server/cedar/_googleIdentity.js';
 export default async function handler(req,res){
  if(req.method!=='POST')return sendJson(res,405,{error:'POST required.'});
  const user=await requirePlayer(req,res);if(!user)return;

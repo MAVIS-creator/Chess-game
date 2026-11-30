@@ -80,7 +80,7 @@ def main():
                 if len(entries) > 1500:
                     print("Too many passages. Split the corpus and review.")
                     return 2
-    output = Path(__file__).resolve().parent.parent / "api" / "coachKnowledge.generated.js"
+    output = Path(__file__).resolve().parent.parent / "server" / "cedar" / "coachKnowledge.generated.js"
     output.with_suffix(".review.json").write_text(json.dumps(review_queue,indent=2),"utf-8")
     output.write_text("// Offline, rights-cleared PDF passages. Review before publishing.\n" +
                       "export const BOOK_CHUNKS = " + json.dumps(entries, ensure_ascii=False, indent=2) + ";\n", "utf-8")

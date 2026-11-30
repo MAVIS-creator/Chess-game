@@ -7,3 +7,6 @@ artifacts/
 __pycache__/
 supabase/.temp/
 public/stockfish/
+
+# Local Vercel project settings and generated deployment output
+.vercel/

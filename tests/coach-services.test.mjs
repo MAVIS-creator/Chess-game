@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {Chess} from 'chess.js';
-import {EvidenceCache} from '../api/_coachCache.js';import {permittedModel,inputBound} from '../api/_coachCost.js';
-import {engineKey,legalPv} from '../api/_coachEngine.js';import {retrieveChessTheory} from '../api/coachTheory.js';
-import {batchPositions} from '../api/coach-batch.js';import {gameCard,chesscomGames,lichessGames} from '../api/coach-games.js';
+import {EvidenceCache} from '../server/cedar/_coachCache.js';import {permittedModel,inputBound} from '../server/cedar/_coachCost.js';
+import {engineKey,legalPv} from '../server/cedar/_coachEngine.js';import {retrieveChessTheory} from '../server/cedar/coachTheory.js';
+import {batchPositions} from '../api/coach-batch.js';import {gameCard,chesscomGames,lichessGames} from '../server/cedar/coach-games.js';
 import {verifyBachsSignature,toMinor} from '../api/coach-bachs-webhook.js';import {groundingSources} from '../api/coach-research.js';import {createHmac} from 'node:crypto';
 
 test('public evidence cache coalesces, expires, clones and reports avoided calls',async()=>{let now=0,calls=0;const c=new EvidenceCache({now:()=>now,ttlMs:100,max:2});const k=c.key('fen',{fen:new Chess().fen()});const load=async()=>{calls++;await Promise.resolve();return {pv:['e2e4']};};
@@ -46,7 +46,7 @@ test('grounded sources must be actual provider metadata HTTPS links',()=>{
 });
 
 test('Cloud Run bridge uses a Google audience token, including WIF impersonation',async()=>{
- const {privateCloudHeaders}=await import('../api/_googleIdentity.js');
+ const {privateCloudHeaders}=await import('../server/cedar/_googleIdentity.js');
  await assert.rejects(privateCloudHeaders('https://evil.invalid/',{auth:{}}),/Private Cloud Run/);
  const old=process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT='voice@fixture-project.iam.gserviceaccount.com';
  try{let target;const result=await privateCloudHeaders('https://voice-fixture.run.app',{

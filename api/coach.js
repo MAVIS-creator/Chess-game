@@ -1,10 +1,10 @@
 import { Chess } from "chess.js";
-import { allowRequest, requirePlayer, sendJson } from "./_auth.js";
-import { retrieveChessTheory } from "./coachTheory.js";
-import { coachDb } from "./_coachData.js";
+import { allowRequest, requirePlayer, sendJson } from "../server/cedar/_auth.js";
+import { retrieveChessTheory } from "../server/cedar/coachTheory.js";
+import { coachDb } from "../server/cedar/_coachData.js";
 import { randomUUID } from "node:crypto";
-import { permittedModel, beginOperation, settleOperation, inputBound } from "./_coachCost.js";
-import { engineEvidence,legalPv } from "./_coachEngine.js";
+import { permittedModel, beginOperation, settleOperation, inputBound } from "../server/cedar/_coachCost.js";
+import { engineEvidence,legalPv } from "../server/cedar/_coachEngine.js";
 
 const MAX_QUESTION = 500;
 const MODES = new Set(["teach", "analyze"]);

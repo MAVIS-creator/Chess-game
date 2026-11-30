@@ -1,8 +1,8 @@
 import { Chess } from 'chess.js';
 import { randomUUID } from 'node:crypto';
-import { requirePlayer,sendJson } from './_auth.js';
-import { coachDb } from './_coachData.js';
-import { engineEvidence } from './_coachEngine.js';
+import { requirePlayer,sendJson } from '../server/cedar/_auth.js';
+import { coachDb } from '../server/cedar/_coachData.js';
+import { engineEvidence } from '../server/cedar/_coachEngine.js';
 export function batchPositions(pgn){
  if(typeof pgn!=='string'||pgn.length>200000)throw Error('PGN too large');const game=new Chess();game.loadPgn(pgn);const history=game.history({verbose:true});
  if(!history.length||history.length>400)throw Error('Review requires1–400 legal plies');

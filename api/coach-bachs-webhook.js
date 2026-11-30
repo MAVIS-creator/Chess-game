@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual, createHash } from "node:crypto";
-import { sendJson } from "./_auth.js";
-import { coachDb } from "./_coachData.js";
+import { sendJson } from "../server/cedar/_auth.js";
+import { coachDb } from "../server/cedar/_coachData.js";
 
 // Bachs docs: sign "{timestamp}.{raw-body}" using HMAC-SHA256.
 // Only collection.succeeded can grant a paid pass or credits.

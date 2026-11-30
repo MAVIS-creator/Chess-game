@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
-import { allowRequest, requirePlayer, sendJson } from './_auth.js';
-import { engineEvidence } from './_coachEngine.js';
+import { allowRequest, requirePlayer, sendJson } from '../server/cedar/_auth.js';
+import { engineEvidence } from '../server/cedar/_coachEngine.js';
 const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.min(max,Math.max(min,Math.round(Number(n)))):fallback;
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return sendJson(res,405,{error:'POST required.'});}

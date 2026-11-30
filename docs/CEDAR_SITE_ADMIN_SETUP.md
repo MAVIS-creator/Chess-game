@@ -31,7 +31,7 @@ The database has **no seeded owner account yet**. We do not guess which Cedar ac
 - White, green and blue design overrides are scoped to Cedar's public, Account Hub, Coach Arena, Admin and Support pages. The Play board remains visually unchanged.
 
 ## Required backend configuration
-The \`api/_coachData.js\` backend requires \`SUPABASE_SERVICE_ROLE_KEY\` or \`SUPABASE_SECRET_KEY\` as a **server-only** secret. Configure \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` for existing Cedar login, or \`SUPABASE_URL\` for server-only URL. Never use a service-role key in any \`VITE_*\` variable.
+The \`server/cedar/_coachData.js\` backend requires \`SUPABASE_SERVICE_ROLE_KEY\` or \`SUPABASE_SECRET_KEY\` as a **server-only** secret. Configure \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` for existing Cedar login, or \`SUPABASE_URL\` for server-only URL. Never use a service-role key in any \`VITE_*\` variable.
 
 - \`CEDAR_ADMIN_CONFIG_WRITES_ENABLED=0\` is the default. It should remain off until owner access, payment product controls and spending limits are tested. Only when on may the owner change models, plans, checkout products, AI request ceilings and published knowledge through Admin.
 - \`COACH_AI_ENABLED=0\` until tested rate limits, provider spending controls and live keys are set.

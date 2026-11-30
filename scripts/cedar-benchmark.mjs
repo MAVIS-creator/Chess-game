@@ -1,6 +1,6 @@
 // CPU-only existing Stockfish; optional public completed-game metadata fetches.
 import {spawn} from 'node:child_process';import {performance} from 'node:perf_hooks';import fs from 'node:fs/promises';import {Chess} from 'chess.js';
-import {chesscomGames,lichessGames} from '../api/coach-games.js';
+import {chesscomGames,lichessGames} from '../server/cedar/coach-games.js';
 const output=process.env.CEDAR_BENCHMARK_OUTPUT||'/tmp/cedar-benchmark.json';
 const result={mode:'LOCAL_EXISTING_STOCKFISH19_CPU_NO_PAID_MODELS',providerBenchmarks:{groq:'BLOCKED_DISABLED_NO_TEST_BUDGET',chatterbox:'BLOCKED_VOICE_REFERENCE_AND_PAID_STAGE',kokoro:'METADATA_ONLY',advanced:'DISABLED',master:'DISABLED'},engine:[]};
 const child=spawn(process.execPath,['node_modules/stockfish/bin/stockfish-19-lite-single.js'],{stdio:['pipe','pipe','pipe']});

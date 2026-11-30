@@ -39,7 +39,7 @@ The chessboard is the main experience. Normal Play is not gated behind an AI-coa
 - \`src/coach/coach.css\`: white/green/blue Coach Arena and compact drawers, including voice/import/payment subpanels.
 - \`src/admin/cedarAdmin.css\`: restricted administration UI.
 - \`src/support/cedarSupport.css\`: private customer support interface.
-- \`api/cedar-hub.js\`, \`api/cedar-admin.js\`, \`api/coach-admin-payments.js\`: authenticated server-side data/actions.
+- \`server/cedar/cedar-hub.js\`, \`api/cedar-admin.js\`, \`api/coach-admin-payments.js\`: authenticated server-side data/actions.
 
 The previous floating landing-piece menu enhancer is not loaded by \`index.html\` for the redesigned pages. Do not re-enable it without redesigning its navigation semantics.
 

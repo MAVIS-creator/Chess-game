@@ -1,5 +1,5 @@
-import { sendJson, allowRequest } from "./_auth.js";
-import { requireCedarAdmin } from "./_cedarAdmin.js";
+import { sendJson, allowRequest } from "../server/cedar/_auth.js";
+import { requireCedarAdmin } from "../server/cedar/_cedarAdmin.js";
 
 const UUID=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 function parseBody(input){

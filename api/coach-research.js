@@ -1,9 +1,9 @@
 import { GoogleAuth } from 'google-auth-library';
 import { randomUUID } from 'node:crypto';
-import { requirePlayer,sendJson,allowRequest } from './_auth.js';
-import { coachDb,getCoachAccount } from './_coachData.js';
-import { beginOperation,settleOperation } from './_coachCost.js';
-import { EvidenceCache } from './_coachCache.js';
+import { requirePlayer,sendJson,allowRequest } from '../server/cedar/_auth.js';
+import { coachDb,getCoachAccount } from '../server/cedar/_coachData.js';
+import { beginOperation,settleOperation } from '../server/cedar/_coachCost.js';
+import { EvidenceCache } from '../server/cedar/_coachCache.js';
 const cache=new EvidenceCache({ttlMs:3600000});
 export function groundingSources(result){return (result?.candidates?.[0]?.groundingMetadata?.groundingChunks||[]).flatMap(c=>{try{const u=new URL(c.web?.uri);if(u.protocol!=='https:'||u.username||u.password)return [];return [{title:String(c.web.title||u.hostname).slice(0,150),url:u.href}];}catch{return [];}}).slice(0,5);}
 export default async function handler(req,res){

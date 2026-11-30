@@ -1,5 +1,5 @@
-import { requirePlayer, allowRequest, sendJson } from "./_auth.js";
-import { coachDb, getManualBankDetails } from "./_coachData.js";
+import { requirePlayer, allowRequest, sendJson } from "../server/cedar/_auth.js";
+import { coachDb, getManualBankDetails } from "../server/cedar/_coachData.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refPattern = /^[a-zA-Z0-9 /_.:-]{8,120}$/;

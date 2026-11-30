@@ -36,23 +36,23 @@ Record the commit SHA, test result and any GCP auth blocker. If preflight report
 | Component | Current source of truth |
 | --- | --- |
 | Vercel authenticated chess proxy | api/engine.js |
-| Regular chess move commentary | api/ai.js |
+| Regular chess move commentary | server/cedar/ai.js |
 | Authenticated Coach Arena LLM, Stockfish grounding and credit reservations | api/coach.js |
-| Current server-owned plan, model, wallet, bank settings | api/_coachData.js; api/coach-account.js |
+| Current server-owned plan, model, wallet, bank settings | server/cedar/_coachData.js; server/cedar/coach-account.js |
 | Model/plan/usage database functions | Supabase public.coach_reserve_ai; public.coach_settle_ai and related tables |
 | Browser Talk preview (NOT neural streaming) | src/coach/coachLiveVoice.ts |
 | Coach UI, voice/model controls and PGN study | src/coach/CoachClassroom.ts |
 | Browser/GCP engine | src/engine/stockfish.ts |
 | Coach saved chats and cloud archive | src/coach/coachHistory.ts; coachCloudHistory.ts |
 | Cedar completed game auto archive | src/coach/cedarGames.ts; cedar_coach_game_archive |
-| Chess.com/Lichess imported games | src/coach/importedGames.ts; api/coach-games.js |
-| Theory RAG retrieval | api/coachTheory.js; api/coachKnowledge.generated.js |
+| Chess.com/Lichess imported games | src/coach/importedGames.ts; server/cedar/coach-games.js |
+| Theory RAG retrieval | server/cedar/coachTheory.js; server/cedar/coachKnowledge.generated.js |
 | PDF-to-RAG developer preparation | scripts/prepare-coach-theory.py; docs/COACH_ARENA_THEORY_PIPELINE.md |
-| YouTube metadata search | api/coach-videos.js |
+| YouTube metadata search | server/cedar/coach-videos.js |
 | Bachs/manual payment | api/coach-payments.js; api/coach-bachs-webhook.js; api/coach-admin-payments.js |
-| Admin, staff RBAC, user support | api/cedar-admin.js; api/_cedarAdmin.js; api/cedar-support.js |
-| User Account Hub | api/cedar-hub.js; src/hub/* |
-| Security and user access checks | api/_auth.js; api/cedar-access.js |
+| Admin, staff RBAC, user support | api/cedar-admin.js; server/cedar/_cedarAdmin.js; server/cedar/cedar-support.js |
+| User Account Hub | server/cedar/cedar-hub.js; src/hub/* |
+| Security and user access checks | server/cedar/_auth.js; server/cedar/cedar-access.js |
 | Vercel feature flags / deployment | .env.example; vercel.json |
 | Google Cloud runtime guide | docs/CEDAR_GCP_VOICE_EXECUTION.md |
 | Design rules and release checklist | docs/CEDAR_DESIGN_SYSTEM.md; docs/CEDAR_REMAINING_RELEASE_CHECKLIST.md |
@@ -168,10 +168,10 @@ Batch only compatible tasks: for PGN review collect legal positions, de-duplicat
 - [ ] Prove citations resolve to exact licensed source/page, and unsafe/unreviewed material cannot be published.
 
 ### Phase 4 — Chess.com, Lichess, Cedar game imports and online research
-- [ ] Test the existing buttons and api/coach-games.js using real PUBLIC completed games, rate limit API access, handle pagination, usernames, no games, private/unavailable profiles, network timeouts, duplicates and PGN export. Respect each platform's current API/usage requirements.
+- [ ] Test the existing buttons and server/cedar/coach-games.js using real PUBLIC completed games, rate limit API access, handle pagination, usernames, no games, private/unavailable profiles, network timeouts, duplicates and PGN export. Respect each platform's current API/usage requirements.
 - [ ] Confirm completed Cedar Play games auto-save once and can be reviewed in Coach Arena without user upload; preserve identical PGN and account ownership. Stop unauthorized other-account imports.
 - [ ] Vertex grounded search is optional and initially OFF. Implement only after explicit quota, provider ID and server credentials are verified. When asked for new chess news/video advice, do a bounded search, return a real citation, retrieval timestamp and fact-versus-engine distinction. Don't claim a web hit was analyzed with Stockfish unless it truly was.
-- [ ] Verify api/coach-videos.js YouTube metadata search and external links. YouTube thumbnails/titles/descriptions are NOT proof Cedar watched the videos. Cache publicly available metadata and show limits clearly.
+- [ ] Verify server/cedar/coach-videos.js YouTube metadata search and external links. YouTube thumbnails/titles/descriptions are NOT proof Cedar watched the videos. Cache publicly available metadata and show limits clearly.
 
 ### Phase 5 — actual live female voice, not browser "Live Talk" only
 - [ ] Read **docs/CEDAR_GCP_VOICE_EXECUTION.md** in full.

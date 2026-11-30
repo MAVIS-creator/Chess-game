@@ -5,7 +5,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DictionaryObject,NameObject,DecodedStreamObject
 
 def test_source_hash_rights_page_review_and_dedup(tmp_path):
-    (tmp_path/'scripts').mkdir();(tmp_path/'api').mkdir()
+    (tmp_path/'scripts').mkdir();(tmp_path/'server/cedar').mkdir(parents=True)
     source=Path(__file__).parents[1]/'scripts/prepare-coach-theory.py'
     script=tmp_path/'scripts/prepare-coach-theory.py';shutil.copy(source,script)
     pdf=tmp_path/'notes.pdf';writer=PdfWriter();page=writer.add_blank_page(600,800)
@@ -18,7 +18,7 @@ def test_source_hash_rights_page_review_and_dedup(tmp_path):
     manifest=tmp_path/'manifest.json'
     def prepare(documents):
         manifest.write_text(json.dumps(documents));subprocess.run([sys.executable,str(script),str(manifest)],check=True,capture_output=True)
-        return (tmp_path/'api/coachKnowledge.generated.js').read_text()
+        return (tmp_path/'server/cedar/coachKnowledge.generated.js').read_text()
     assert 'pdf-' not in prepare([doc]),'changed/unreviewed source hash cannot publish'
     doc['reviewed_sha256']=digest
     valid=prepare([doc]);assert 'pdf-' in valid and digest in valid and '"reviewed": true' in valid
