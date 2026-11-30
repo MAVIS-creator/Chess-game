@@ -8,7 +8,7 @@
     "predev": "npm run prepare:stockfish",
     "dev": "vite",
     "prebuild": "npm run prepare:stockfish",
-    "build": "npm run check:vercel-functions && npm run test:chess && npm run test:contrast && npm run test:coach && tsc && vite build",
+    "build": "npm run check:vercel-functions && npm run test:chess && npm run test:contrast && npm run test:coach && tsc && vite build && node scripts/build-cedar-public.mjs && node scripts/check-cedar-public.mjs",
     "preview": "vite preview",
     "test:chess": "node scripts/run-chess-controls-tests.mjs",
     "test:contrast": "node scripts/check-cedar-contrast.mjs",

@@ -49,8 +49,8 @@ function publicNav(page: "home" | "login" | "signup" | "staff") {
     '<nav class="cedar-public-links" aria-label="Main navigation">' +
       '<a href="/"'+(page==="home"?' aria-current="page"':'')+'>Home</a>' +
       '<a href="/#features">Features</a>' +
-      '<a href="/#how-it-works">How it works</a>' +
-      '<a href="/#plans">Plans</a>' +
+      '<a href="/learn">Learn chess</a>' +
+      '<a href="/plans">Plans</a>' +
     '</nav>' +
     '<div class="cedar-public-auth-actions">' +
       (staff ? '<span class="cedar-public-staff-label">Secure staff sign-in</span>' :
@@ -128,10 +128,13 @@ export function renderPublicLanding(root: HTMLElement) {
     '</section>',
     '<footer class="cedar-public-footer"><span>♞ Cedar Chess · Play with purpose.</span>',
       '<span><a href="/login">Log in</a> · <a href="/signup">Sign up</a> · <a href="/?mode=admin">Staff access</a></span>',
+      '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a></nav>',
+      '<button type="button" data-cookie-preferences>Cookie preferences</button>',
     '</footer>',
     '</main>'
   ].join("");
   renderBoardPreview(root);
+  document.dispatchEvent(new Event('cedar:public-landing'));
 }
 
 export function renderPublicAuth(root: HTMLElement,options:{

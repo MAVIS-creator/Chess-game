@@ -1,0 +1,22 @@
+.cedar-static {margin:0;background:#f4f9fc;color:#163931;font:1rem/1.65 system-ui,sans-serif;min-height:100vh}
+.cedar-static * {box-sizing:border-box}
+.cedar-static a {color:#144e71}
+.cedar-static a:focus-visible,.cedar-static button:focus-visible {outline:3px solid #1a6194;outline-offset:3px}
+.cedar-static header,.cedar-static main,.cedar-static footer {width:min(1100px,100%);margin:auto;padding:clamp(18px,4vw,42px)}
+.cedar-static header {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.cedar-static nav {display:flex;flex-wrap:wrap;gap:10px 22px}
+.cedar-static .brand {display:inline-flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;color:#163931}
+.cedar-static main {background:white;border:1px solid #d7e9e1;border-radius:20px;padding-block:clamp(32px,8vw,88px)}
+.cedar-static h1 {font-size:clamp(2rem,6vw,4rem);line-height:1.1;margin:0 0 .5em;letter-spacing:-.035em}
+.cedar-static h2 {margin-top:1.7em}
+.cedar-static p {max-width:65ch}
+.cedar-static .intro {font-size:1.2rem}
+.cedar-static .start,.cedar-consent button {display:inline-block;background:#17634c;color:white;padding:.65em 1em;border:1px solid #17634c;border-radius:8px;text-decoration:none;font:inherit;cursor:pointer}
+.cedar-static footer {border-top:1px solid #d7e9e1;margin-top:30px}
+.cedar-static footer button {margin-top:16px}
+.cedar-static .skip {position:absolute;top:-5em;background:white;padding:10px}
+.cedar-static .skip:focus {top:2px;left:2px}
+.cedar-consent {position:fixed;inset:auto 1rem 1rem;max-width:40rem;z-index:100;background:#fff;color:#163931;border:1px solid #b7d3c6;border-radius:12px;padding:1rem;box-shadow:0 6px 25px #10281e24;font:1rem/1.5 system-ui,sans-serif}
+.cedar-consent p {margin:.4rem 0}
+.cedar-consent button {margin:.35rem}
+.cedar-consent button+button {color:#17634c;background:white}

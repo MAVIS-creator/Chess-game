@@ -2,9 +2,7 @@ import "./styles.css";
 import "./cedarTheme.css";
 import { renderPublicLanding, renderPublicAuth, renderBoardPreview } from "./public/PublicPages";
 import { mountCedarHub } from "./hub/CedarHub";
-import { mountCoachClassroom } from "./coach/CoachClassroom";
 import { archiveCedarGame } from "./coach/cedarGames";
-import { mountCedarAdmin } from "./admin/CedarAdmin";
 import { mountCedarSupport } from "./support/CedarSupport";
 import { getApiAuthHeaders } from "./auth/apiSession";
 import { changeAccountEmail, changeAccountPassword, getAccountDetails } from "./auth/accountSettings";
@@ -29,7 +27,6 @@ import { ChessSoundboard } from "./audio/chessSounds";
 import { AiMoveController } from "./game/aiMoveController";
 import { ChessController } from "./game/ChessController";
 import type { GamePieceState, MoveSummary, PieceColor, PieceRole, SquareId } from "./game/types";
-import { ChessScene } from "./render/ChessScene";
 import { FlatChessBoard } from "./render/FlatChessBoard";
 import { Hud, type BoardPreferences } from "./ui/Hud";
 import { isMobileChessDevice } from "./ui/deviceLayout";
@@ -335,11 +332,15 @@ const renderCedarSupport=()=>{
     void loadCedarHome();
   });
 };
-const renderCedarAdmin=()=>{
+const renderCedarAdmin=async()=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
   if(!activePlayer){renderAuth();return;}
   document.body.classList.remove("game-mode");
   window.history.replaceState(null,"","/?mode=admin");
+  const player=activePlayer;
+  const currentView=app.firstElementChild;
+  const {mountCedarAdmin}=await import("./admin/CedarAdmin");
+  if(activePlayer!==player || app.firstElementChild!==currentView)return;
   activeSessionCleanup=mountCedarAdmin(app,()=>{
     activeSessionCleanup=null;
     window.history.replaceState(null,"","/");
@@ -376,6 +377,10 @@ const renderCoach = async () => {
   activeSessionCleanup = null;
   if (!activePlayer) { renderAuth(); return; }
   if (!(await ensureCedarAccess("coach_arena"))) return;
+  const player=activePlayer;
+  const currentView=app.firstElementChild;
+  const {mountCoachClassroom}=await import("./coach/CoachClassroom");
+  if(activePlayer!==player || app.firstElementChild!==currentView)return;
   window.history.replaceState(null, "", "/?mode=coach-arena");
   activeSessionCleanup = mountCoachClassroom(app, activePlayer.displayName, activePlayer.id, () => {
     activeSessionCleanup = null;
@@ -774,6 +779,18 @@ const renderGameShell = () => {
   `;
 };
 
+async function createMatchBoard(stage: HTMLElement): Promise<BoardRenderer> {
+  if (!isMobileChessDevice()) {
+    try {
+      const { ChessScene } = await import("./render/ChessScene");
+      return new ChessScene(stage);
+    } catch {
+      stage.replaceChildren();
+    }
+  }
+  return new FlatChessBoard(stage);
+}
+
 const startGame = async () => {
   if (!activePlayer) {
     renderAuth();
@@ -793,8 +810,11 @@ const startGame = async () => {
 
   const matchPlayerId = activePlayer.id;
   const playerColor: PieceColor = selectedPlayerColor;
-  const chessScene: BoardRenderer =
-    isMobileChessDevice() ? new FlatChessBoard(boardStage) : new ChessScene(boardStage);
+  const chessScene = await createMatchBoard(boardStage);
+  if(activePlayer?.id!==matchPlayerId || !boardStage.isConnected){
+    chessScene.dispose();
+    return;
+  }
   const controller = new ChessController();
   const aiController = new AiMoveController(controller, {
     playerColor,
