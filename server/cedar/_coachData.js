@@ -70,7 +70,7 @@ export async function getCoachAccount(db, userId) {
     db.from("coach_credit_ledger").select("id")
       .eq("user_id",userId).eq("event_type","daily_grant")
       .like("idempotency_key","daily:"+userId+":"+today+":%").limit(1),
-    db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,amount_minor_units,currency,enabled").eq("enabled",true),
+    db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,duration_hours,amount_minor_units,currency,enabled").eq("enabled",true),
     db.from("coach_bonus_credits").select("credits_remaining,expires_at").eq("user_id",userId)
       .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100),
     getManualBankDetails(db)
@@ -118,7 +118,7 @@ export async function getCoachAccount(db, userId) {
     })),
     products:(products||[]).map(p=>({
       id:p.id,name:p.name,purpose:p.purpose,planId:p.plan_id,credits:p.credits,
-      priceMinor:p.amount_minor_units,currency:p.currency
+      durationHours:p.duration_hours,priceMinor:p.amount_minor_units,currency:p.currency
     })),
     manualEnabled:Boolean(manualBank),
     manualBank,

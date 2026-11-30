@@ -31,7 +31,7 @@ export function billing(hub:Hub,data:Row){
       plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
     if(plan.priceMinor!=null)item.append(h("span",money(plan.priceMinor,plan.currency||"NGN"),"ch-price"));
   }
-  const offers=card(hub.pane,"Buy credits or a day pass",
+  const offers=card(hub.pane,"Buy credits or a plan pass",
     "Purchases are enabled only when Cedar has activated its approved payment method and products. Manual transfers require bank verification.");
   const products=Array.isArray(a.products)?a.products:[];
   if(!products.length||!(a.manualEnabled||a.bachsEnabled)){
@@ -57,7 +57,7 @@ export function billing(hub:Hub,data:Row){
     const row=h("div","","ch-product");
     const details=h("div","","ch-product-info");
     details.append(h("strong",val(offer.name)),
-      h("small",offer.purpose==="credit_pack"?val(offer.credits)+" credits":"Time-limited plan access"));
+      h("small",offer.purpose==="credit_pack"?val(offer.credits)+" credits":Number(offer.durationHours)===24?"24-hour access":Number(offer.durationHours)===168?"7-day access":Number(offer.durationHours)>0?val(offer.durationHours)+" hours of access":"Time-limited plan access"));
     row.append(details,h("strong",money(offer.priceMinor,offer.currency||"NGN"),"ch-price"));
     if(a.bachsEnabled){
       row.append(button("Bachs checkout",()=>{

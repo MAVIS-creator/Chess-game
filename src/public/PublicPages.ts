@@ -43,6 +43,7 @@ const esc = (input: string) =>
 function publicNav(page: "home" | "login" | "signup" | "staff") {
   const staff=page==="staff";
   return '<header class="cedar-public-header">' +
+    '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/">Home</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/help">Help Center</a></nav></details>' +
     '<a class="cedar-public-brand" href="/" aria-label="Cedar Chess home">' +
       '<span class="cedar-public-brand-mark" aria-hidden="true">♞</span>' +
       '<span><strong>Cedar Chess</strong><small>PLAY · LEARN · IMPROVE</small></span></a>' +
@@ -127,7 +128,7 @@ export function renderPublicLanding(root: HTMLElement) {
       '<a href="https://github.com/MAVIS-creator/Chess-game/issues/new" target="_blank" rel="noopener noreferrer" class="cedar-public-secondary">Contact &amp; feedback</a>',
     '</section>',
     '<footer class="cedar-public-footer"><span>♞ Cedar Chess · Play with purpose.</span>',
-      '<span><a href="/login">Log in</a> · <a href="/signup">Sign up</a> · <a href="/?mode=admin">Staff access</a></span>',
+      '<span><a href="/login">Log in</a> · <a href="/signup">Sign up</a> · <a href="/admin">Staff access</a></span>',
       '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a></nav>',
       '<button type="button" data-cookie-preferences>Cookie preferences</button>',
     '</footer>',

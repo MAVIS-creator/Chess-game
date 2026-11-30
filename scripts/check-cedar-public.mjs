@@ -26,3 +26,10 @@ assert.equal((siteMap.match(/<loc>/g)||[]).length,pages.length);
 assert.match(await readFile('dist/app-shell.html','utf8'),/noindex,nofollow/);
 assert.match(await readFile('dist/404.html','utf8'),/Page not found/);
 console.log(`Verified ${pages.length} static Cedar pages, sitemap, metadata and ${production?'production':'preview'} indexing rules.`);
+
+const plansHtml=await readFile('dist/plans.html','utf8');
+assert.match(plansHtml,/Proposed membership prices/);
+assert.equal((plansHtml.match(/class="cedar-plan-card"/g)||[]).length,3);
+assert.match(plansHtml,/Paid passes are not currently offered/);
+for(const page of pages.slice(1)){const html=await readFile('dist/'+page[0]+'.html','utf8');assert.match(html,/class="cedar-mobile-menu"/);assert.match(html,/href="\/admin"/);}
+

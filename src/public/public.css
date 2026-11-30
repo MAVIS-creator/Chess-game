@@ -127,3 +127,24 @@ body:has(.cedar-public-site) #app{min-height:100dvh;background:linear-gradient(1
   .cedar-public-signin,.cedar-public-signup{font-size:12px}
   .cedar-public-visual-foot{font-size:11px}
 }
+
+
+/* Public shell navigation matches the statically rendered guides. */
+.cedar-public-header .cedar-mobile-menu{display:none;position:relative}
+.cedar-public-header .cedar-mobile-menu summary{list-style:none;cursor:pointer;background:#fff;border:1px solid #bedbe6;border-radius:9px;color:#145c87;padding:9px 10px;font-size:13px;font-weight:750}
+.cedar-public-header .cedar-mobile-menu summary::-webkit-details-marker{display:none}
+.cedar-public-header .cedar-mobile-menu[open]>nav{position:absolute;top:calc(100% + 8px);left:0;z-index:35;display:grid;width:min(270px,85vw);gap:4px;padding:12px;background:#fff;border:1px solid #c9dce6;border-radius:12px;box-shadow:0 14px 35px #133e5529}
+.cedar-public-header .cedar-mobile-menu nav a{padding:10px;color:#24596c;font-weight:700;font-size:13px}
+@media(max-width:760px){.cedar-public-header .cedar-mobile-menu{display:block}.cedar-public-header .cedar-public-links{display:none!important}.cedar-public-header{justify-content:flex-start;flex-wrap:wrap;gap:8px}.cedar-public-header .cedar-public-auth-actions{margin-left:auto}.cedar-public-header .cedar-public-brand small{display:none}.cedar-public-header .cedar-public-brand-mark{width:36px;height:36px}.cedar-public-header .cedar-public-brand strong{font-size:13px}}
+@media(max-width:400px){.cedar-public-header .cedar-mobile-menu summary span{display:none}}
+
+
+
+.cedar-access-error{display:grid;place-items:start center;padding:clamp(18px,5vw,72px) 16px;min-height:100dvh}
+.cedar-access-error section{width:min(100%,560px);padding:clamp(22px,5vw,40px);background:#fff;border:1px solid #d7e8ee;border-radius:18px;box-shadow:0 12px 35px #20586b14}
+.cedar-access-error h1{font:850 clamp(1.65rem,5vw,2.4rem)/1.2 Inter,system-ui,sans-serif;color:#143f55;margin:15px 0}
+.cedar-access-error p{font:400 1rem/1.7 Inter,system-ui,sans-serif;color:#435f70}
+.cedar-access-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:25px}
+.cedar-access-actions>*{min-width:0;cursor:pointer;text-align:center}
+@media(max-width:420px){.cedar-access-actions{grid-template-columns:1fr}}
+

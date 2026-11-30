@@ -1,0 +1,8 @@
+# Post-launch membership proposal (not enabled)
+Use the latest hosted Kokoro 4-vCPU canary estimate of USD0.0041/audio minute, not the isolated worker cost USD0.00230. Use a conservative planning FX of NGN1500/USD. Five minutes per day for seven days costs NGN215.25 in warm voice alone; ten minutes costs NGN430.50. Cold starts, idle retention, providers, payment fees, hosting and tax are separate.
+
+Recommended trial price: Lite free; Advanced NGN250 daily / NGN1200 weekly; Master NGN500 daily / NGN2500 weekly. Proposed voice caps 5 and 10 min/day. Separate high-cost model usage ceilings. Do not advertise unverified models or enable paid products until actual catalogue, live provider costs, ledger migration, payment verification and commercial hosting are approved.
+
+Existing product purpose daily_pass supports duration_hours: 24 or 168. Store kobo, not naira; retain existing admin-controlled server prices. The public comparison labels prices as illustrative, not a checkout offer. Existing gifting RPC rejects disabled plans; this is expected until verification. Direct /admin is a noindex alias for the same RBAC-gated UI. Do not remove checks to resolve 503. Verify SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY in production and matching project URL; inspect diagnostic logs. One owner and read privileges verified in live DB.
+
+Transactional emails require an authorized SMTP/API sender; Supabase Auth confirmation/recovery templates are not an arbitrary email API. Promo discount redemption and delivery outbox still need implementation and atomic integration testing. No GCP changes.

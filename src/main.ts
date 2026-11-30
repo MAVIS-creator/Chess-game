@@ -66,7 +66,7 @@ const escapeHtml = (value: string) =>
 
 const renderAuth = () => {
   const pathname=window.location.pathname.replace(/\/+$/,"")||"/";
-  const staffEntry=new URLSearchParams(window.location.search).get("mode")==="admin";
+  const staffEntry=pathname==="/admin"||new URLSearchParams(window.location.search).get("mode")==="admin";
   if(staffEntry || pathname==="/login")authMode="login";
   else if(pathname==="/signup")authMode="signup";
   activeSessionCleanup?.();activeSessionCleanup=null;
@@ -265,12 +265,14 @@ type CedarAccessState = {
 
 const readCedarAccess = async ():Promise<CedarAccessState> => {
   const headers=await getApiAuthHeaders();
-  if(!headers.Authorization)throw Error("Not signed in");
+  if(!headers.Authorization)throw Error("CEDAR_SESSION_EXPIRED");
   const response=await fetch("/api/cedar-access",{
     method:"GET",headers,cache:"no-store"
   });
-  if(!response.ok)throw Error("Unable to verify account access");
-  return await response.json() as CedarAccessState;
+  if(!response.ok)throw Error(response.status===401?"CEDAR_SESSION_EXPIRED":"CEDAR_ACCESS_UNAVAILABLE");
+  const state=await response.json() as CedarAccessState;
+  if(typeof state.siteRestricted!=="boolean"||typeof state.coachRestricted!=="boolean")throw Error("CEDAR_ACCESS_UNAVAILABLE");
+  return state;
 };
 const renderCedarRestriction=(reason:string,expiry:string|null)=>{
   activeSessionCleanup?.();
@@ -307,17 +309,20 @@ const ensureCedarAccess=async (scope:"site"|"coach_arena")=>{
       return false;
     }
     return true;
-  }catch{
-    app.innerHTML='<main class="menu-shell auth-shell"><section class="menu-panel auth-panel">'+
-      '<h1>Account verification unavailable</h1>'+
-      '<p class="lede">Please retry when the account service is available. The chess service is not opened before access is verified.</p>'+
-      '<button id="cedar-check-retry" class="start-button">Retry</button>'+
-      '<button id="cedar-check-support" class="account-link-button">Contact support</button>'+
-      '</section></main>';
-    app.querySelector<HTMLElement>("#cedar-check-retry")!.addEventListener("click",()=>{
-      void loadCedarHome();
+  }catch(error){
+    const expired=error instanceof Error&&error.message==="CEDAR_SESSION_EXPIRED";
+    document.body.classList.remove("game-mode");
+    app.innerHTML='<main class="cedar-public-site cedar-access-error"><section role="alert">'+
+      '<span class="cedar-public-eyebrow">CEDAR CHESS · ACCOUNT ACCESS</span>'+
+      '<h1>'+(expired?"Please sign in again":"Account verification unavailable")+'</h1>'+
+      '<p>'+(expired?"Your session may have expired. Sign out and log in again.":"We could not verify your account at the moment. Your games have not been deleted. Access stays protected until verification succeeds.")+'</p>'+
+      '<div class="cedar-access-actions"><button id="cedar-check-retry" class="cedar-public-primary" type="button">Retry</button>'+
+      '<button id="cedar-check-logout" class="cedar-public-secondary" type="button">Sign out</button>'+
+      '<a href="/help" class="cedar-public-secondary">Help Center</a><a href="/plans" class="cedar-public-secondary">Public plans</a></div></section></main>';
+    app.querySelector<HTMLElement>("#cedar-check-retry")!.addEventListener("click",()=>window.location.reload());
+    app.querySelector<HTMLElement>("#cedar-check-logout")!.addEventListener("click",()=>{
+      void signOutPlayer().then(()=>window.location.assign("/login")).catch(()=>window.location.reload());
     });
-    app.querySelector<HTMLElement>("#cedar-check-support")!.addEventListener("click",renderCedarSupport);
     return false;
   }
 };
@@ -336,7 +341,7 @@ const renderCedarAdmin=async()=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
   if(!activePlayer){renderAuth();return;}
   document.body.classList.remove("game-mode");
-  window.history.replaceState(null,"","/?mode=admin");
+  window.history.replaceState(null,"","/admin");
   const player=activePlayer;
   const currentView=app.firstElementChild;
   const {mountCedarAdmin}=await import("./admin/CedarAdmin");
@@ -1308,7 +1313,7 @@ const initApp = async () => {
   }
 
   if (activePlayer) {
-    const mode=searchParams.get("mode");
+    const mode=window.location.pathname==="/admin"?"admin":searchParams.get("mode");
     if(window.location.pathname==="/login"||window.location.pathname==="/signup")
       window.history.replaceState(null,"","/");
     if(mode==="support")renderCedarSupport();
@@ -1324,7 +1329,7 @@ const initApp = async () => {
   }
 
   const publicPath=window.location.pathname.replace(/\/+$/,"")||"/";
-  if(publicPath==="/login"||publicPath==="/signup"||
+  if(publicPath==="/login"||publicPath==="/signup"||publicPath==="/admin"||
      searchParams.get("mode")==="admin"||searchParams.get("mode")==="hub"||
      searchParams.get("mode")==="coach-arena"||searchParams.get("mode")==="support"){
     renderAuth();

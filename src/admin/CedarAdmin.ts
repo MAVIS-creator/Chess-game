@@ -153,7 +153,10 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
      "These gifts require an owner, a reason, and a validity period. Gift credits expire automatically.");
     const amount=intField("Credit amount",10),duration=intField("Validity hours",24),why=reason();
     const plan=select("Plan",[["advanced","Advanced"],["master","Master"]]);
-    gifts.append(amount.field,duration.field,why.field,
+    const preset=select("Gift duration",[["24","Daily · 24 hours"],["168","Weekly · 7 days"],["720","30 days"],["custom","Custom hours"]]);
+    preset.menu.addEventListener("change",()=>{if(preset.menu.value!=="custom")duration.input.value=preset.menu.value;});
+    duration.input.addEventListener("input",()=>{preset.menu.value="custom";});
+    gifts.append(amount.field,preset.field,duration.field,why.field,
      button("Gift expiring credits",()=>{void change(()=>post({action:"gift_credits",userId:id,
        amount:Number(amount.input.value),hours:Number(duration.input.value),
        reason:why.input.value,key:crypto.randomUUID()}),"Gift these credits?");}),
@@ -242,7 +245,7 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    const id=label("Product ID (lowercase, underscores)","advanced_day");
    const name=label("Product name","Cedar Advanced · 24h");
    const purpose=select("Product type",[
-     ["daily_pass","24-hour plan access"],["credit_pack","Credit pack"]
+     ["daily_pass","Timed plan access (daily or weekly)"],["credit_pack","Credit pack"]
    ]);
    const tier=select("Plan for daily pass",[
      ["advanced","Advanced"],["master","Master"],["","Not applicable to credits"]
