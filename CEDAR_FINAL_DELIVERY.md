@@ -2,15 +2,15 @@
 
 Phase 8 continues the implementation in [draft PR 17](https://github.com/MAVIS-creator/Chess-game/pull/17) on `feature/cedar-coach-classroom`. The verified starting HEAD was `b5bdd0b44bafb3cba2a2a2b8299904305ee2e9e7`. The previous CI checkpoint was run `46330568053`. The prior implementation report remains the record of that checkpoint. This file was added because the named final delivery file was absent at the starting HEAD.
 
-**Release status is gated.** The serverless limit is repaired in the local Vercel build. Hosted preview, migration, owner and payment validation remain release gates. Commercial checkout and public Advanced and Master activation remain disabled.
+**Release status is gated.** The serverless limit is repaired. Vercel reported a successful branch preview. Authenticated preview behavior, migration, owner and payment validation remain release gates. Commercial checkout and public Advanced and Master activation remain disabled.
 
 | Status | Phase 8 evidence |
 |---|---|
 | IMPLEMENTED | Reused the existing handlers and consolidated compatible routes into one Vercel dynamic entry point. The separate payment webhook, administrative routes and long-running functions retain their handlers and timeouts. |
 | VERIFIED WITH FIXTURES | Node 22 `vercel build` generated 10 function directories versus 19 at the starting commit. All 17 API paths have method and authentication regression coverage. Existing payment, spending, voice, chess and database fixtures passed. Chromium passed 75 fixture scenarios. |
-| VERIFIED LIVE | GCP CLI authenticated and confirmed the expected project, billing linkage and existing Cloud Run services. Hosted Supabase schema metadata was read. Kokoro produced six real local CPU audio samples using the pinned model and a publisher-provided voice. |
-| PREPARED | Pinned Chatterbox artifact staging and hash validation, private scale-to-zero deployment design, and Phase 8 spending plan. |
-| BLOCKED | The authenticated Vercel connector cannot inspect `chess-game`. No verified Mavis Supabase Auth UUID matched the linked GitHub account. Hosted backup and isolated staging evidence are required for migration. GPU billing and quota checks, hosted API credentials and Bachs sandbox access are tracked in the infrastructure report. |
+| VERIFIED LIVE | GCP CLI authenticated and confirmed the expected project, billing linkage and existing Cloud Run services. Hosted Supabase schema metadata was read. Kokoro produced six real local CPU audio samples using the pinned model and a publisher-provided voice. The approved pinned artifacts were downloaded, checksummed and staged in private short-lived GCP storage. |
+| PREPARED | Private scale-to-zero Chatterbox deployment design and a phase-wide reservation ledger. |
+| BLOCKED | The connected Vercel account cannot inspect `chess-game` or bypass preview authentication. No verified Mavis Supabase Auth UUID matched the linked GitHub account. Hosted backup and isolated staging evidence are required for migration. GPU billing and quota checks, hosted API credentials and Bachs sandbox access are tracked in the infrastructure report. |
 | NOT STARTED | Production rollout and commercial checkout activation. |
 
 [Infrastructure verification, benchmark and rollback details](docs/CEDAR_PHASE8_INFRASTRUCTURE_VERIFICATION.md)
