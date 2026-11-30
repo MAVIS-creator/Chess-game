@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from uuid import UUID
 from fastapi import FastAPI, HTTPException, Request, Depends
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -49,6 +49,10 @@ class Turn(BaseModel):
     text:str=Field(min_length=1,max_length=600)
     request_id:UUID
     text_sha256:str=Field(pattern='^[0-9a-f]{64}$')
+
+@app.get('/ready',include_in_schema=False)
+def readiness():
+    return Response(status_code=204 if model is not None else 503)
 
 @app.get('/health',dependencies=[Depends(authorized)])
 def health():return {'model':MODEL,'revision':REVISION,'ready':model is not None,'download_at_runtime':False}

@@ -550,9 +550,6 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let neuralReadyForSession=false;
   liveVoice = new CoachLiveVoice(
     async (spokenText,signal) => {
-      // Preparation shares the user's paid-operation slot. Stop waiting when
-      // the player sends a question and leave this session on browser speech.
-      neuralPreparation?.abort();
       const repliesBefore = messages.filter(m => m.role === "coach").length;
       await ask(spokenText,signal);
       if (!signal?.aborted && liveVoice?.active && messages.filter(m => m.role === "coach").length === repliesBefore) {

@@ -21,7 +21,7 @@ create table public.coach_provider_rates (
 create table public.coach_cost_operations (
  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id),
  request_key uuid not null, model_key text not null, provider text not null, model_id text not null,
- kind text not null check(kind in ('chat','deep_review','voice','research')),
+ kind text not null check(kind in ('chat','deep_review','voice','voice_prepare','research')),
  status text not null default 'reserved' check(status in ('reserved','settled','refunded','uncertain')),
  reserved_microusd bigint not null check(reserved_microusd>=0), charged_microusd bigint,
  input_bound integer not null, output_bound integer not null, seconds_bound integer not null,
@@ -47,7 +47,7 @@ begin
  -- All reservations/settlements lock the same row first: cross-worker atomic cap.
  select * into pol from public.coach_cost_policy where id=1 for update;
  if not found or not pol.enabled then return jsonb_build_object('allowed',false,'reason','cost_policy_disabled');end if;
- if p_user is null or p_key is null or p_kind not in ('chat','deep_review','voice','research') or
+ if p_user is null or p_key is null or p_kind not in ('chat','deep_review','voice','voice_prepare','research') or
   p_input_bound is null or p_output_bound is null or p_seconds_bound is null or p_input_bound not between 0 and 16000 or p_output_bound not between 0 and 1200 or p_seconds_bound not between 0 and 120 then
   return jsonb_build_object('allowed',false,'reason','invalid_bounds');end if;
  if exists(select 1 from public.coach_cost_operations where user_id=p_user and request_key=p_key) then
@@ -62,17 +62,24 @@ begin
  if p_kind in ('chat','deep_review') then
   select * into mdl from public.coach_models where model_key=p_model and enabled;
   if not found or mdl.provider<>rate.provider or mdl.provider_model<>rate.model_id then return jsonb_build_object('allowed',false,'reason','model_rate_mismatch');end if;
- elsif p_kind='voice' then
+ elsif p_kind in ('voice','voice_prepare') then
   if rate.provider<>'gcp' or not ((p_model='cedar-chatterbox' and rate.model_id='ResembleAI/chatterbox-turbo')
        or (p_model='cedar-kokoro' and rate.model_id='hexgrad/Kokoro-82M')) or v_tier='lite' or p_seconds_bound<1 then return jsonb_build_object('allowed',false,'reason','voice_upgrade_required');end if;
-  select coalesce(sum(seconds_bound),0) into used from public.coach_cost_operations where user_id=p_user and kind='voice' and status='reserved' and (created_at at time zone 'UTC')::date=v_day;
+  if p_kind='voice_prepare' and (p_model<>'cedar-kokoro' or p_seconds_bound>45 or p_input_bound<>0 or p_output_bound<>0) then
+   return jsonb_build_object('allowed',false,'reason','invalid_preparation_bounds');
+  end if;
+  select coalesce(sum(seconds_bound),0) into used from public.coach_cost_operations where user_id=p_user and kind in ('voice','voice_prepare') and status='reserved' and (created_at at time zone 'UTC')::date=v_day;
   if used+p_seconds_bound+coalesce((select voice_seconds from public.coach_usage_daily where user_id=p_user and day_utc=v_day),0)>v_plan.daily_voice_seconds then return jsonb_build_object('allowed',false,'reason','voice_limit');end if;
  elsif p_model<>'cedar-vertex-research' or rate.provider<>'vertex' or rate.model_id<>'gemini-2.5-flash' or p_seconds_bound<>1 or v_tier='lite' then return jsonb_build_object('allowed',false,'reason','research_upgrade_required');
  end if;
  -- Expired reservations stay encumbered, never automatically refund unknown usage.
- if (select count(*) from public.coach_cost_operations where status='reserved')>=pol.global_concurrency or
-    (select count(*) from public.coach_cost_operations where user_id=p_user and status='reserved')>=1 or
-    (p_kind='voice' and exists(select 1 from public.coach_cost_operations where kind='voice' and status='reserved')) then return jsonb_build_object('allowed',false,'reason','concurrency_limit');end if;
+ -- Preparation counts against global capacity, but may never occupy its last slot.
+ if (select count(*) from public.coach_cost_operations where status='reserved')>=
+      pol.global_concurrency-(case when p_kind='voice_prepare' then 1 else 0 end) or
+    (p_kind<>'voice_prepare' and exists(select 1 from public.coach_cost_operations where user_id=p_user and kind<>'voice_prepare' and status='reserved')) or
+    (p_kind in ('voice','voice_prepare') and exists(select 1 from public.coach_cost_operations where kind in ('voice','voice_prepare') and status='reserved')) then
+  return jsonb_build_object('allowed',false,'reason','concurrency_limit');
+ end if;
  cost:=ceil((p_input_bound::numeric*rate.input_per_million+p_output_bound::numeric*rate.output_per_million)/1000000)::bigint+p_seconds_bound::bigint*rate.per_second;
  if cost<1 then return jsonb_build_object('allowed',false,'reason','positive_cost_required');end if;
  select coalesce(sum(coalesce(charged_microusd,reserved_microusd)),0) into used from public.coach_cost_operations where (created_at>=date_trunc('month',now() at time zone 'UTC') at time zone 'UTC' or status in ('reserved','uncertain'));

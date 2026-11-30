@@ -64,6 +64,7 @@ def test_kokoro_thread_budget(monkeypatch):
 
 def test_kokoro_preloads_before_authorized_health(monkeypatch):
     calls = []
+    assert TestClient(service.app).get("/ready").status_code == 503
     def load():
         calls.append(True)
         monkeypatch.setattr(service, "model", object())
@@ -73,6 +74,7 @@ def test_kokoro_preloads_before_authorized_health(monkeypatch):
     try:
         with TestClient(service.app) as client:
             assert calls == [True]
+            assert client.get("/ready").status_code == 204
             assert client.get("/health").json()["ready"] is True
     finally:
         service.app.dependency_overrides.clear()

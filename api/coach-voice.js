@@ -18,7 +18,7 @@ export default async function handler(req,res){
  let headers,target;try{target=new URL(voice.target).origin;headers=await privateCloudHeaders(target,{oidcToken:req.headers?.['x-vercel-oidc-token']});}catch{return sendJson(res,503,{fallback:true,error:'Private voice identity is unavailable.'});}
  const key=/^[0-9a-f-]{36}$/i.test(p.requestKey||'')?p.requestKey:randomUUID();let operation;
  const secondsBound=preparing?45:120;
- try{operation=await beginOperation(db,user.id,key,voice.key,'voice',{seconds:secondsBound});}catch{return sendJson(res,429,{fallback:true,error:'Voice entitlement, budget or concurrency limit.'});}
+ try{operation=await beginOperation(db,user.id,key,voice.key,preparing?'voice_prepare':'voice',{seconds:secondsBound});}catch{return sendJson(res,429,{fallback:true,error:'Voice entitlement, budget or concurrency limit.'});}
  if(preparing){
   const start=performance.now();
   let outcome='uncertain';

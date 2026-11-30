@@ -28,6 +28,16 @@ test('real PostgreSQL cost, credit, refund, tier, voice and race contracts',asyn
  await db.exec("insert into coach_provider_rates values('cedar-kokoro','gcp','ResembleAI/chatterbox-turbo',0,0,48,'https://fixture.invalid','TEST',now()+interval '1 day',true)");
  assert.equal((await begin(a,randomUUID(),'cedar-kokoro','voice',120)).reason,'voice_upgrade_required');
  await db.exec("update coach_provider_rates set model_id='hexgrad/Kokoro-82M' where model_key='cedar-kokoro'");
+ const prepare=()=>call(db,'coach_begin_operation',[b,randomUUID(),'cedar-kokoro','voice_prepare',0,0,45]);
+ await db.exec('update coach_cost_policy set global_concurrency=1');
+ assert.equal((await prepare()).reason,'concurrency_limit','preparation keeps the final slot available for a user request');
+ await db.exec('update coach_cost_policy set global_concurrency=4');
+ const preparation=await prepare();assert.equal(preparation.allowed,true);
+ assert.equal((await prepare()).reason,'concurrency_limit','only one voice preparation or synthesis can be active');
+ const conversation=await begin(b);assert.equal(conversation.allowed,true,'voice preparation does not block chat');
+ assert.equal((await begin(b)).reason,'concurrency_limit','a second foreground request remains blocked');
+ await finish(conversation.operation_id,'not_sent');
+ await finish(preparation.operation_id,'success',0,0,3);
  const voice=await begin(a,randomUUID(),'cedar-chatterbox','voice',120);assert.equal(voice.allowed,true);
  assert.equal((await begin(b,randomUUID(),'cedar-chatterbox','voice',120)).reason,'concurrency_limit','cross-user GPU concurrency1');
  await finish(voice.operation_id,'success',0,0,20,5.2);
