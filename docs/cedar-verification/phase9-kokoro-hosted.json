@@ -1,0 +1,60 @@
+{
+  "model": "hexgrad/Kokoro-82M",
+  "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+  "url": "https://cedar-kokoro-staging-567370443508.us-central1.run.app",
+  "unauthorized_status": 403,
+  "requests": [
+    {
+      "sample": "cold-path",
+      "first_audio_seconds": 47.24556574300004,
+      "request_seconds": 47.249250728000334,
+      "chunks": 1,
+      "audio_seconds": 4.625,
+      "cancelled": false,
+      "runtime_seconds": 45.879955337,
+      "real_time_factor": 9.919990343135135,
+      "file": "kokoro-hosted-cold-path.wav"
+    },
+    {
+      "sample": "warm",
+      "first_audio_seconds": 5.057244505002018,
+      "request_seconds": 5.059372746000008,
+      "chunks": 1,
+      "audio_seconds": 4.625,
+      "cancelled": false,
+      "runtime_seconds": 4.505332909000003,
+      "real_time_factor": 0.9741260343783791,
+      "file": "kokoro-hosted-warm.wav"
+    },
+    {
+      "sample": "medium",
+      "first_audio_seconds": 4.051801795001666,
+      "request_seconds": 6.061399264999636,
+      "chunks": 2,
+      "audio_seconds": 7.125,
+      "cancelled": false,
+      "runtime_seconds": 5.598614421000008,
+      "real_time_factor": 0.7857704450526327,
+      "file": "kokoro-hosted-medium.wav"
+    },
+    {
+      "sample": "long",
+      "first_audio_seconds": 4.758204475001548,
+      "request_seconds": 12.50933858099961,
+      "chunks": 3,
+      "audio_seconds": 14.775,
+      "cancelled": false,
+      "runtime_seconds": 12.036733542000007,
+      "real_time_factor": 0.8146689368527924,
+      "file": "kokoro-hosted-long.wav"
+    },
+    {
+      "sample": "interruption",
+      "first_audio_seconds": 4.7632199300023785,
+      "request_seconds": 4.76447422199999,
+      "chunks": 1,
+      "audio_seconds": 5.025,
+      "cancelled": true
+    }
+  ]
+}

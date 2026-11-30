@@ -4,16 +4,16 @@ Students never upload PDFs in Coach Arena. Student imports are PGN, FEN, and pub
 
 Before importing any PDF, verify copyright, attribution, redistribution and AI-use permissions. Do not publish proprietary chess books.
 
-Place approved PDFs locally under knowledge_sources (do not commit originals) and create a JSON manifest in that folder. The manifest is a list of source objects with path, title, author, license, source_url, category, and rights_checked set to true after manual legal review.
+Place approved PDFs locally under knowledge_sources (do not commit originals) and create a JSON manifest in that folder. The manifest is a JSON array. For each PDF, supply title, author, source URL, a licence or permission record, and the pages you want Cedar to index. Use the relative local file path and category. Set `rights_checked` after reviewing the rights. Mark exact page approvals only after reviewing the contents.
 
 Example manifest object:
 ~~~json
-{"path":"approved-notes.pdf","title":"Licensed opening notes","author":"Author","license":"Rights cleared for public redistribution","category":"Openings","source_url":"https://example.org/notes","rights_checked":true}
+{"path":"approved-notes.pdf","title":"Licensed opening notes","author":"Author","license":"Rights cleared for public redistribution","category":"Openings","source_url":"https://example.org/notes","rights_checked":true,"reviewed_sha256":"REPLACE_WITH_THE_EXACT_PDF_SHA256","approved_pages":[1,2]}
 ~~~
 
-Run locally:
+Compute the file hash with `sha256sum knowledge_sources/approved-notes.pdf`. Then run locally:
 ~~~bash
-python -m pip install pypdf
+python -m pip install pypdf==6.1.3
 python scripts/prepare-coach-theory.py knowledge_sources/manifest.json
 ~~~
 

@@ -1,5 +1,15 @@
 # Cedar Chess delivery
 
+## Phase 9
+
+The latest implementation commit `1382e76` passed CI and has a Ready 10-function preview. Both pinned models were retained and verified in private storage. Kokoro is running on private Cloud Run staging and produced four hosted WAVs. Chatterbox produced three offline CPU WAVs. The observed Kokoro cold path and Chatterbox CPU inference latency leave premium voice gated.
+
+Production release remains gated on ownership, database backup and migration, signed-in gateway and provider/payment validation, the scanner check, and commercial hosting compliance. PR 17 stays draft.
+
+[Phase 9 evidence and rollback](docs/CEDAR_PHASE9_VERIFICATION.md) · [Chess PDF intake](docs/COACH_ARENA_THEORY_PIPELINE.md)
+
+## Phase 8 checkpoint
+
 Phase 8 continues the implementation in [draft PR 17](https://github.com/MAVIS-creator/Chess-game/pull/17) on `feature/cedar-coach-classroom`. The verified starting HEAD was `b5bdd0b44bafb3cba2a2a2b8299904305ee2e9e7`. The previous CI checkpoint was run `46330568053`. The prior implementation report remains the record of that checkpoint. This file was added because the named final delivery file was absent at the starting HEAD.
 
 **Release status is gated.** The serverless limit is repaired. Vercel reported a successful branch preview. The preview passed 23 authenticated HTTP smoke checks. Hosted migration, verified owner access, provider and payment tests remain release gates. Commercial checkout and public Advanced and Master activation remain disabled.
