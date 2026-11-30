@@ -1,5 +1,6 @@
 import { requirePlayer, allowRequest, sendJson } from "./_auth.js";
 import { coachDb, getCoachAccount } from "./_coachData.js";
+import {promotionsEnabled,promotionCode,notifyGiftByReference} from "./_membership.js";
 
 /**
  * Cedar Account Hub. Every query is scoped to the verified JWT subject.
@@ -170,7 +171,7 @@ export default async function handler(req,res){
           db.from("coach_entitlements").select("id,plan_id,expires_at,status,starts_at")
             .eq("user_id",player.id).order("created_at",{ascending:false}).limit(30)
         ]);
-        return sendJson(res,200,{section,account,
+        return sendJson(res,200,{section,promotionsEnabled:promotionsEnabled(),account,
           payments:required(payments,"payment history"),
           events:required(events,"credit history"),
           bonuses:required(bonuses,"bonus credit expiry"),
@@ -228,6 +229,17 @@ export default async function handler(req,res){
     if(!body||typeof body!=="object"||Array.isArray(body))
       return sendJson(res,400,{error:"Invalid account action."});
     const action=clean(body.action,50);
+    if(action==="promo_redeem"){
+      if(!promotionsEnabled())return sendJson(res,403,{error:"Promotions are not enabled"});
+      if(!allowRequest(player.id,"cedar-promo-redeem",5,60000))return sendJson(res,429,{error:"Too many promotion attempts"});
+      const code=promotionCode(body.code);
+      if(!code)return sendJson(res,400,{error:"Invalid or unavailable promotion"});
+      const {data,error}=await db.rpc("cedar_redeem_promotion",{p_user:player.id,p_hash:code.hash});
+      if(error)return sendJson(res,503,{error:"Promotion service unavailable"});
+      if(!data?.ok)return sendJson(res,409,{error:"Invalid or unavailable promotion"});
+      if(!data.duplicate)await notifyGiftByReference(db,data.kind,data.reference);
+      return sendJson(res,200,{ok:true,duplicate:Boolean(data.duplicate)});
+    }
     if(action==="preferences"){
       const values=body.values;
       if(!values||typeof values!=="object"||Array.isArray(values))

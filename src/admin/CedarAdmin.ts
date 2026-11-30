@@ -238,6 +238,30 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    details.append(body);c.append(details);
   }
   if(!d.writesEnabled)c.append(el("p","Live configuration editing requires explicit server activation.","ca-muted"));
+  const promos=card("Complimentary promotions","Create limited-use access or credit codes. Checkout discounts are not yet supported.");
+  if(d.promotionsReady&&d.writesEnabled){
+    const code=label("Promotion code"),title=label("Campaign name"),kind=select("Reward type",[["credits","Gift credits"],["plan","Gift plan"]]);
+    code.input.value=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
+    const plan=select("Plan",[["advanced","Advanced"],["master","Master"]]),credits=intField("Credits",10),
+      hours=intField("Reward duration in hours",24),max=intField("Maximum accounts",25),days=intField("Code validity in days",7);
+    promos.append(code.field,title.field,kind.field,plan.field,credits.field,hours.field,max.field,days.field,
+      el("p","Save or copy the complete code before creating it. Only the last four characters are shown afterward.","ca-muted"),
+      button("Create promotion",()=>{void change(()=>post({action:"promo_create",code:code.input.value,label:title.input.value,
+        kind:kind.menu.value,planId:plan.menu.value,credits:Number(credits.input.value),durationHours:Number(hours.input.value),
+        maxRedemptions:Number(max.input.value),validDays:Number(days.input.value)}),"Create this bounded complimentary promotion?");}));
+    for(const x of d.promotions||[]){
+      const row=add(promos,val(x.label)+" · …"+val(x.code_hint),val(x.kind)+" · "+val(x.redeemed_count)+"/"+val(x.max_redemptions)+" · expires "+when(x.expires_at),x.enabled?"Enabled":"Disabled");
+      if(x.enabled)row.append(button("Disable",()=>{void change(()=>post({action:"promo_disable",promotionId:x.id}),"Disable further redemptions?");},"danger"));
+    }
+  }else promos.append(el("p","Promotion management is disabled pending verified database setup and owner activation.","ca-muted"));
+  const mail=card("Gift email delivery","Brevo acceptance is not proof of inbox delivery. Uncertain sends require reconciliation.");
+  if(d.emailQueueReady){
+    for(const x of d.mailQueue||[]){
+      const row=add(mail,"Gift notice "+val(x.notification_id),when(x.created_at)+" · "+val(x.failure_code||""),val(x.status));
+      if(x.status==="queued")row.append(button("Send notification",()=>{void change(()=>post({action:"gift_email_send",notificationId:x.notification_id}),"Send this queued gift notice?");}));
+    }
+    if(!d.mailQueue?.length)mail.append(el("p","No gift notifications queued.","ca-muted"));
+  }else mail.append(el("p","Transactional email is not configured or its queue has not been installed.","ca-muted"));
   const products=card("Payment products",
    "Configure a daily pass or credits pack. Prices are entered in kobo, so ₦500 is 50000.");
   if(!d.products?.length)products.append(el("p","No products configured yet.","ca-muted"));

@@ -93,6 +93,18 @@ export function billing(hub:Hub,data:Row){
     }
     offers.append(row);
   }
+  const promo=card(hub.pane,"Redeem a promotion","Complimentary plan or credit codes can be redeemed once per eligible account.");
+  if(data.promotionsEnabled===true){
+    const form=h("form","","ch-transfer-form"), code=field("Promotion code","text","","Enter your code");
+    code.input.required=true;code.input.minLength=12;code.input.maxLength=64;code.input.autocomplete="off";
+    const submit=button("Redeem code",()=>{},"gold");submit.type="submit";
+    form.append(code.label,submit);
+    form.addEventListener("submit",event=>{event.preventDefault();submit.disabled=true;
+      void hub.post({action:"promo_redeem",code:code.input.value.trim()}).then(result=>{
+        code.input.value="";hub.show("billing");hub.announce(result.duplicate?"This code was already redeemed on your account.":"Promotion applied. Check your pass and notifications.");
+      }).catch(error=>hub.announce(error instanceof Error?error.message:"Redemption unavailable")).finally(()=>{submit.disabled=false;});
+    });promo.append(form);
+  }else promo.append(h("p","Code redemption is not enabled yet.","ch-muted"));
   const grants=card(hub.pane,"Pass validity & bonus credits",
     "Purchased plan passes and time-limited gift credits are tracked separately.");
   for(const item of data.entitlements||[]){
