@@ -504,6 +504,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     messages.push({ role: "student", text: q });
     renderChat();
     byId<HTMLInputElement>("coach-question").value = "";
+    // Identity questions do not require a paid provider call or theory retrieval.
+    if (/^(?:(?:hi|hello|hey)[,!. ]+)?(?:what(?: is|'s) your name|who are you|what are you called|tell me your name|introduce yourself|are you cedar(?: ai)?)[?.! ]*$/i.test(q)) {
+      reply("I'm Cedar AI, your personal AI chess coach. I can help you understand positions, review games, and improve your chess skills. What would you like to work on?");
+      return;
+    }
     if (/best move|strongest move|stockfish|analy[sz]e/.test(q.toLowerCase())) {
       await analyze(signal);
       return;

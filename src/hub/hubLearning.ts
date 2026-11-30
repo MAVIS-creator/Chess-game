@@ -31,7 +31,11 @@ export function billing(hub:Hub,data:Row){
       plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
     if(plan.priceMinor!=null)item.append(h("span",money(plan.priceMinor,plan.currency||"NGN"),"ch-price"));
   }
-  const offers=card(hub.pane,"Buy credits or a day pass",
+  const interest=card(hub.pane,"Private membership enquiries","Ask the owner about daily or weekly access. No payment is collected.");
+  for(const [key,name] of [["advanced_daily","Advanced daily"],["advanced_weekly","Advanced weekly"],["master_daily","Master daily"],["master_weekly","Master weekly"]]){
+    const a=h("a",name,"ch-button outline");a.href="/?mode=support&membership="+key;interest.append(a);
+  }
+  const offers=card(hub.pane,"Buy credits or a plan pass",
     "Purchases are enabled only when Cedar has activated its approved payment method and products. Manual transfers require bank verification.");
   const products=Array.isArray(a.products)?a.products:[];
   if(!products.length||!(a.manualEnabled||a.bachsEnabled)){
@@ -57,7 +61,7 @@ export function billing(hub:Hub,data:Row){
     const row=h("div","","ch-product");
     const details=h("div","","ch-product-info");
     details.append(h("strong",val(offer.name)),
-      h("small",offer.purpose==="credit_pack"?val(offer.credits)+" credits":"Time-limited plan access"));
+      h("small",offer.purpose==="credit_pack"?val(offer.credits)+" credits":Number(offer.durationHours)===24?"24-hour access":Number(offer.durationHours)===168?"7-day access":Number(offer.durationHours)>0?val(offer.durationHours)+" hours of access":"Time-limited plan access"));
     row.append(details,h("strong",money(offer.priceMinor,offer.currency||"NGN"),"ch-price"));
     if(a.bachsEnabled){
       row.append(button("Bachs checkout",()=>{
@@ -93,6 +97,18 @@ export function billing(hub:Hub,data:Row){
     }
     offers.append(row);
   }
+  const promo=card(hub.pane,"Redeem a promotion","Complimentary plan or credit codes can be redeemed once per eligible account.");
+  if(data.promotionsEnabled===true){
+    const form=h("form","","ch-transfer-form"), code=field("Promotion code","text","","Enter your code");
+    code.input.required=true;code.input.minLength=12;code.input.maxLength=64;code.input.autocomplete="off";
+    const submit=button("Redeem code",()=>{},"gold");submit.type="submit";
+    form.append(code.label,submit);
+    form.addEventListener("submit",event=>{event.preventDefault();submit.disabled=true;
+      void hub.post({action:"promo_redeem",code:code.input.value.trim()}).then(result=>{
+        code.input.value="";hub.show("billing");hub.announce(result.duplicate?"This code was already redeemed on your account.":"Promotion applied. Check your pass and notifications.");
+      }).catch(error=>hub.announce(error instanceof Error?error.message:"Redemption unavailable")).finally(()=>{submit.disabled=false;});
+    });promo.append(form);
+  }else promo.append(h("p","Code redemption is not enabled yet.","ch-muted"));
   const grants=card(hub.pane,"Pass validity & bonus credits",
     "Purchased plan passes and time-limited gift credits are tracked separately.");
   for(const item of data.entitlements||[]){

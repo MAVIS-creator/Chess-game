@@ -25,7 +25,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     '<main class="ch-shell">',
     '<header class="ch-top"><div class="ch-brand"><span class="ch-brand-piece">♞</span>',
     '<div><strong>CEDAR CHESS</strong><small>PLAYER ACCOUNT</small></div></div>',
-    '<div class="ch-header-actions"><button type="button" id="ch-coach">Coach Arena</button>',
+    '<div class="ch-header-actions"><button type="button" id="ch-menu-toggle" aria-controls="ch-nav" aria-expanded="false">☰ Menu</button><button type="button" id="ch-coach">Coach Arena</button>',
     '<button type="button" id="ch-play">← Back to Play</button></div></header>',
     '<section class="ch-hero"><div><small class="ch-eyebrow">YOUR CHESS SPACE</small>',
     '<h1>Every move counts.</h1>',
@@ -74,13 +74,22 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     }
   };
   const nav=root.querySelector<HTMLElement>("#ch-nav")!;
+  const toggle=root.querySelector<HTMLButtonElement>("#ch-menu-toggle")!;
+  const setMenu=(open:boolean)=>{nav.classList.toggle("ch-nav-open",open);toggle.setAttribute("aria-expanded",String(open));};
+  toggle.addEventListener("click",()=>setMenu(toggle.getAttribute("aria-expanded")!=="true"));
+  root.addEventListener("keydown",event=>{if(event.key==="Escape"&&nav.classList.contains("ch-nav-open")){setMenu(false);toggle.focus();}});
   for(const [view,title,sub,icon] of pages){
     const b=h("button","","ch-nav-item");b.type="button";b.dataset.view=view;
     b.append(h("span",icon,"ch-nav-icon"));
     const copy=h("span","","ch-nav-copy");
     copy.append(h("strong",title),h("small",sub));b.append(copy);
-    b.addEventListener("click",()=>{void load(view);});nav.append(b);
+    b.addEventListener("click",()=>{setMenu(false);void load(view);});nav.append(b);
   }
+  // The link is a convenience only: the admin API independently enforces RBAC.
+  void request("/api/cedar-admin-access").then(data=>{
+    if(dead||data.allowed!==true)return;
+    const a=h("a","Administration","ch-nav-item ch-staff-link");a.href="/admin";nav.append(a);
+  }).catch(()=>{ /* Ordinary users and unavailable services get no staff link. */ });
   async function load(view:View){
     if(!pages.some(x=>x[0]===view))view="overview";
     current=view;const seq=++serial;

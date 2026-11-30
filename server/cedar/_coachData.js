@@ -1,3 +1,4 @@
+import {directCheckoutEnabled} from "./_membershipRequests.js";
 import { voiceRoute } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
 import { createClient } from "@supabase/supabase-js";
@@ -22,7 +23,7 @@ export const tierRank = name => name === "master" ? 3 : name === "advanced" ? 2 
  * a complete account AND the deployment permits manual payments.
  */
 export async function getManualBankDetails(db) {
-  if (process.env.COACH_MANUAL_PAYMENTS_ENABLED !== "1") return null;
+  if (!directCheckoutEnabled()||process.env.COACH_MANUAL_PAYMENTS_ENABLED !== "1") return null;
   const {data,error}=await db.from("cedar_manual_payment_settings")
     .select("bank_name,account_name,account_number,transfer_note,enabled")
     .eq("singleton",1).maybeSingle();
@@ -70,7 +71,7 @@ export async function getCoachAccount(db, userId) {
     db.from("coach_credit_ledger").select("id")
       .eq("user_id",userId).eq("event_type","daily_grant")
       .like("idempotency_key","daily:"+userId+":"+today+":%").limit(1),
-    db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,amount_minor_units,currency,enabled").eq("enabled",true),
+    db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,duration_hours,amount_minor_units,currency,enabled").eq("enabled",true),
     db.from("coach_bonus_credits").select("credits_remaining,expires_at").eq("user_id",userId)
       .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100),
     getManualBankDetails(db)
@@ -118,15 +119,15 @@ export async function getCoachAccount(db, userId) {
     })),
     products:(products||[]).map(p=>({
       id:p.id,name:p.name,purpose:p.purpose,planId:p.plan_id,credits:p.credits,
-      priceMinor:p.amount_minor_units,currency:p.currency
+      durationHours:p.duration_hours,priceMinor:p.amount_minor_units,currency:p.currency
     })),
     manualEnabled:Boolean(manualBank),
     manualBank,
-    bachsEnabled:process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" &&
+    bachsEnabled:directCheckoutEnabled()&&process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" &&
       Boolean(process.env.BACHS_API_KEY) && Boolean(process.env.COACH_PUBLIC_ORIGIN),
-    manualInstructions:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"
+    manualInstructions:directCheckoutEnabled()&&process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1"
       ? String(process.env.COACH_MANUAL_PAYMENT_INSTRUCTIONS||"").slice(0,600) : "",
-    paymentsEnabled:(Boolean(manualBank) ||
+    paymentsEnabled:directCheckoutEnabled()&&(Boolean(manualBank) ||
        (process.env.COACH_BACHS_CHECKOUT_ENABLED==="1" && Boolean(process.env.BACHS_API_KEY)))
        && (products || []).length > 0
   };

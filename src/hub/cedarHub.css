@@ -114,3 +114,8 @@ body.cedar-hub-mode #app{min-height:100dvh;background:linear-gradient(180deg,#f0
 .ch-nav-copy small{font-size:11px}
 .ch-brand small{font-size:11px}
 .ch-metric strong{letter-spacing:-.02em}
+
+
+#ch-menu-toggle{display:none}.ch-staff-link{text-decoration:none;color:#145c87;font-weight:750}
+@media(max-width:790px){#ch-menu-toggle{display:inline-flex}.ch-nav{display:none;overflow:visible;max-width:min(100%,300px);width:100%;flex-direction:column;gap:5px}.ch-nav.ch-nav-open{display:flex}.ch-nav-item{width:100%;text-align:left}.ch-nav-copy small{display:block}}
+

@@ -1,5 +1,7 @@
+import {pattern as membershipPattern} from "../server/cedar/_membershipRequests.js";
 import { sendJson } from "../server/cedar/_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
+import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail} from "../server/cedar/_membership.js";
 
 const sections=new Set(["overview","players","player","matches","ai","finance","plans","support",
   "knowledge","security","staff","audit"]);
@@ -149,13 +151,24 @@ export default async function handler(req,res) {
           db.from("coach_payment_products").select("*").order("id"),
           db.from("coach_global_ai_budget").select("*").eq("id",1).single()
         ]);
+        let promotions=[],mailQueue=[],promotionsReady=false,emailQueueReady=false;
+        if(promotionsEnabled()){
+          const result=await db.from("cedar_promotions").select(promoFields).order("created_at",{ascending:false}).limit(100);
+          if(!result.error){promotions=result.data||[];promotionsReady=true;}
+        }
+        if(giftEmailEnabled()){
+          const result=await db.from("cedar_email_outbox").select(outboxFields).order("created_at",{ascending:false}).limit(50);
+          if(!result.error){mailQueue=result.data||[];emailQueueReady=true;}
+        }
         return sendJson(res,200,{section,plans:plans.data||[],models:models.data||[],
-          products:products.data||[],budget:budget.data,
+          products:products.data||[],budget:budget.data,promotions,mailQueue,promotionsReady,emailQueueReady,
           writesEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
       }
       if(section==="support"){
-        return sendJson(res,200,{section,tickets:await records(db,"coach_support_tickets",
-          "id,user_id,subject,status,created_at,updated_at",60)});
+        let q=db.from("coach_support_tickets").select("id,user_id,subject,status,created_at,updated_at").order("updated_at",{ascending:false}).limit(60);
+        if(role!=="owner")q=q.not("subject","ilike",membershipPattern);
+        const {data,error}=await q;if(error)throw Error("Support inbox unavailable");
+        return sendJson(res,200,{section,tickets:data||[]});
       }
       if(section==="knowledge"){
         const {data,error}=await db.from("coach_knowledge")
@@ -213,6 +226,31 @@ export default async function handler(req,res) {
       return sendJson(res,data?.ok?200:409,data);
     }
     if(role!=="owner")return sendJson(res,403,{error:"Owner required"});
+    if(action==="promo_create"||action==="promo_disable"){
+      if(!promotionsEnabled()||process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED!=="1")
+        return sendJson(res,403,{error:"Promotions are not enabled"});
+      if(action==="promo_disable"){
+        if(!UUID.test(String(body.promotionId||"")))return sendJson(res,400,{error:"Invalid promotion"});
+        const {data,error}=await db.rpc("cedar_disable_promotion",{p_actor:player.id,p_id:body.promotionId});
+        return sendJson(res,error?503:data?.ok?200:409,error?{error:"Promotion service unavailable"}:data?.ok?data:{error:"Promotion not changed"});
+      }
+      const code=promotionCode(body.code),label=norm(body.label,100),kind=body.kind;
+      const hours=Number(body.durationHours),max=Number(body.maxRedemptions),days=Number(body.validDays);
+      const plan=kind==="plan"?body.planId:null,credits=kind==="credits"?Number(body.credits):0;
+      if(!code||label.length<3||!["plan","credits"].includes(kind)||!Number.isInteger(hours)||hours<1||hours>720||
+         !Number.isInteger(max)||max<1||max>1000||!Number.isInteger(days)||days<1||days>90||
+         (kind==="plan"&&!["advanced","master"].includes(plan))||(kind==="credits"&&(!Number.isInteger(credits)||credits<1||credits>1000)))
+        return sendJson(res,400,{error:"Enter a valid promotion code and bounded reward"});
+      const {data,error}=await db.rpc("cedar_create_promotion",{p_actor:player.id,p_hash:code.hash,p_hint:code.hint,
+        p_label:label,p_kind:kind,p_plan:plan,p_credits:credits,p_hours:hours,p_max:max,p_days:days});
+      return sendJson(res,error?503:data?.ok?201:409,error?{error:"Promotion service unavailable"}:data?.ok?data:{error:data?.reason||"Promotion not created"});
+    }
+    if(action==="gift_email_send"){
+      if(!giftEmailEnabled())return sendJson(res,403,{error:"Transactional mail not configured"});
+      if(!UUID.test(String(body.notificationId||"")))return sendJson(res,400,{error:"Invalid notification"});
+      const result=await sendQueuedGiftEmail(db,body.notificationId);
+      return sendJson(res,result.emailStatus==="accepted"?200:409,result.emailStatus==="accepted"?{ok:true,...result}:{error:"Email status: "+result.emailStatus});
+    }
     if(action==="staff_grant"||action==="staff_revoke"){
       if(!UUID.test(target)||!["moderator","support"].includes(body.role)||
          reason.length<10||reason.length>500)
@@ -238,7 +276,11 @@ export default async function handler(req,res) {
         p_key:key,p_amount:amount,p_hours:hours,p_plan:body.planId||null
       });
       if(error)throw Error("Gift/revocation failed");
-      return sendJson(res,data?.ok?200:409,data);
+      if(data?.ok&&!data.duplicate&&["grant_plan","gift_credits"].includes(action)){
+        const email=await notifyGiftByReference(db,action==="grant_plan"?"plan":"credits",data.reference);
+        return sendJson(res,200,{...data,...email});
+      }
+      return sendJson(res,data?.ok?200:409,data?.ok?data:{error:data?.reason||"Gift/revocation denied"});
     }
     if(["set_model","set_plan","set_budget","set_product","set_bank","publish_knowledge"].includes(action)){
       if(process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED!=="1")

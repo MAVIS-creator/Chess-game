@@ -5,7 +5,7 @@ const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbb
 async function invoke(handler,body,user='a',extra={}){const req={method:'POST',url:'/api/coach',headers:{host:'localhost',origin:'http://localhost',authorization:'Bearer '+user},body,...extra};const res=new EventEmitter();res.headers={};res.setHeader=(k,v)=>res.headers[k]=v;res.end=text=>{res.writableEnded=true;res.data=JSON.parse(text);};await handler(req,res);return res;}
 test('API auth → Supabase quota/cost RPC → provider → settlement; payment ownership and sandbox fixtures',async()=>{
  const native=globalThis.fetch,old={...process.env};const db=await testDatabase();let fail=false,providerCalls=0;
- Object.assign(process.env,{VITE_SUPABASE_URL:'https://cedar-fixture.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',COACH_AI_ENABLED:'1',COACH_GROQ_API_KEY:'fixture-not-credential',MCP_AUTH_TOKEN:'',COACH_BACHS_CHECKOUT_ENABLED:'1',COACH_BACHS_WEBHOOK_ENABLED:'1',COACH_BACHS_LIVE_ENABLED:'0',BACHS_WEBHOOK_SECRET:'local-fixture-only',BACHS_ACCOUNT_ID:'acct_fixture'});
+ Object.assign(process.env,{VITE_SUPABASE_URL:'https://cedar-fixture.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',COACH_AI_ENABLED:'1',COACH_GROQ_API_KEY:'fixture-not-credential',MCP_AUTH_TOKEN:'',COACH_PAYMENT_MODE:'direct',COACH_BACHS_CHECKOUT_ENABLED:'1',COACH_BACHS_WEBHOOK_ENABLED:'1',COACH_BACHS_LIVE_ENABLED:'0',BACHS_WEBHOOK_SECRET:'local-fixture-only',BACHS_ACCOUNT_ID:'acct_fixture'});
  await db.query('insert into auth.users values($1),($2)',[a,b]);
  await db.exec("create table coach_payment_products(id text primary key,name text,purpose text,plan_id text,credits integer,duration_hours integer,amount_minor_units bigint,currency text,enabled boolean);insert into coach_payment_products values('fixture-pack','Fixture pack','credit_pack',null,3,0,2100,'NGN',true)");await db.exec("update coach_cost_policy set enabled=true;insert into coach_provider_rates values('cedar-lite','groq','openai/gpt-oss-20b',100000,500000,0,'https://fixture.invalid','TEST',now()+interval '1 day',true)");
  globalThis.fetch=async(input,init={})=>{
@@ -59,6 +59,10 @@ test('API auth → Supabase quota/cost RPC → provider → settlement; payment 
   assert.equal(Number((await db.query('select available_credits from coach_wallets where user_id=$1',[b])).rows[0].available_credits),5);
   assert.equal((await invoke(webhook,undefined,'a',{rawBody:Buffer.from('{}'),headers})).statusCode,400);
   process.env.BACHS_API_KEY='sk_sandbox_fixture_not_real';process.env.COACH_PUBLIC_ORIGIN='https://cedar-fixture.invalid';
+  process.env.COACH_PAYMENT_MODE='request';
+  assert.equal((await invoke(payments,{productId:'fixture-pack',method:'bachs'},'a')).statusCode,403);
+  assert.equal((await invoke(payments,undefined,'a',{method:'GET'})).data.checkoutEnabled,false);
+  process.env.COACH_PAYMENT_MODE='direct';
   const checkout=await invoke(payments,{productId:'fixture-pack',method:'bachs',userId:b},'a');
   assert.equal(checkout.statusCode,201,JSON.stringify(checkout.data));assert.equal(checkout.data.checkoutUrl,'https://checkout.bachs.io/c/Fixture123');
   const pending=(await db.query("select user_id,status,provider_environment from coach_payments where provider_reference='chk_newfixture'")).rows[0];

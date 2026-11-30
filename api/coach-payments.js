@@ -1,3 +1,4 @@
+import {directCheckoutEnabled} from "../server/cedar/_membershipRequests.js";
 import { requirePlayer, allowRequest, sendJson } from "../server/cedar/_auth.js";
 import { coachDb, getManualBankDetails } from "../server/cedar/_coachData.js";
 
@@ -31,10 +32,11 @@ export default async function handler(req,res) {
     if (error) return sendJson(res,503,{error:"Could not read payment history."});
     return sendJson(res,200,{
       payments:data||[],
-      manualEnabled:process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1",
-      checkoutEnabled:process.env.COACH_BACHS_CHECKOUT_ENABLED==="1"
+      manualEnabled:directCheckoutEnabled()&&process.env.COACH_MANUAL_PAYMENTS_ENABLED==="1",
+      checkoutEnabled:directCheckoutEnabled()&&process.env.COACH_BACHS_CHECKOUT_ENABLED==="1"
     });
   }
+  if(!directCheckoutEnabled())return sendJson(res,403,{error:"Direct payment is unavailable. Send a private membership enquiry. Do not send money yet."});
   const body=typeof req.body==="string" ? (()=>{try{return JSON.parse(req.body)}catch{return null}})() : req.body;
   if (!body || typeof body!=="object" || Array.isArray(body))
     return sendJson(res,400,{error:"Invalid payment request."});

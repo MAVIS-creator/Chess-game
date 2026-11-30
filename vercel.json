@@ -50,7 +50,7 @@
       ]
     },
     {
-      "source": "/(login|signup|forgot-password|app-shell)",
+      "source": "/(login|signup|forgot-password|app-shell|admin)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -102,6 +102,10 @@
     },
     {
       "source": "/forgot-password",
+      "destination": "/app-shell"
+    },
+    {
+      "source": "/admin",
       "destination": "/app-shell"
     }
   ],

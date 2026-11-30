@@ -153,7 +153,10 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
      "These gifts require an owner, a reason, and a validity period. Gift credits expire automatically.");
     const amount=intField("Credit amount",10),duration=intField("Validity hours",24),why=reason();
     const plan=select("Plan",[["advanced","Advanced"],["master","Master"]]);
-    gifts.append(amount.field,duration.field,why.field,
+    const preset=select("Gift duration",[["24","Daily · 24 hours"],["168","Weekly · 7 days"],["720","30 days"],["custom","Custom hours"]]);
+    preset.menu.addEventListener("change",()=>{if(preset.menu.value!=="custom")duration.input.value=preset.menu.value;});
+    duration.input.addEventListener("input",()=>{preset.menu.value="custom";});
+    gifts.append(amount.field,preset.field,duration.field,why.field,
      button("Gift expiring credits",()=>{void change(()=>post({action:"gift_credits",userId:id,
        amount:Number(amount.input.value),hours:Number(duration.input.value),
        reason:why.input.value,key:crypto.randomUUID()}),"Gift these credits?");}),
@@ -235,6 +238,30 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    details.append(body);c.append(details);
   }
   if(!d.writesEnabled)c.append(el("p","Live configuration editing requires explicit server activation.","ca-muted"));
+  const promos=card("Complimentary promotions","Create limited-use access or credit codes. Checkout discounts are not yet supported.");
+  if(d.promotionsReady&&d.writesEnabled){
+    const code=label("Promotion code"),title=label("Campaign name"),kind=select("Reward type",[["credits","Gift credits"],["plan","Gift plan"]]);
+    code.input.value=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
+    const plan=select("Plan",[["advanced","Advanced"],["master","Master"]]),credits=intField("Credits",10),
+      hours=intField("Reward duration in hours",24),max=intField("Maximum accounts",25),days=intField("Code validity in days",7);
+    promos.append(code.field,title.field,kind.field,plan.field,credits.field,hours.field,max.field,days.field,
+      el("p","Save or copy the complete code before creating it. Only the last four characters are shown afterward.","ca-muted"),
+      button("Create promotion",()=>{void change(()=>post({action:"promo_create",code:code.input.value,label:title.input.value,
+        kind:kind.menu.value,planId:plan.menu.value,credits:Number(credits.input.value),durationHours:Number(hours.input.value),
+        maxRedemptions:Number(max.input.value),validDays:Number(days.input.value)}),"Create this bounded complimentary promotion?");}));
+    for(const x of d.promotions||[]){
+      const row=add(promos,val(x.label)+" · …"+val(x.code_hint),val(x.kind)+" · "+val(x.redeemed_count)+"/"+val(x.max_redemptions)+" · expires "+when(x.expires_at),x.enabled?"Enabled":"Disabled");
+      if(x.enabled)row.append(button("Disable",()=>{void change(()=>post({action:"promo_disable",promotionId:x.id}),"Disable further redemptions?");},"danger"));
+    }
+  }else promos.append(el("p","Promotion management is disabled pending verified database setup and owner activation.","ca-muted"));
+  const mail=card("Gift email delivery","Brevo acceptance is not proof of inbox delivery. Uncertain sends require reconciliation.");
+  if(d.emailQueueReady){
+    for(const x of d.mailQueue||[]){
+      const row=add(mail,"Gift notice "+val(x.notification_id),when(x.created_at)+" · "+val(x.failure_code||""),val(x.status));
+      if(x.status==="queued")row.append(button("Send notification",()=>{void change(()=>post({action:"gift_email_send",notificationId:x.notification_id}),"Send this queued gift notice?");}));
+    }
+    if(!d.mailQueue?.length)mail.append(el("p","No gift notifications queued.","ca-muted"));
+  }else mail.append(el("p","Transactional email is not configured or its queue has not been installed.","ca-muted"));
   const products=card("Payment products",
    "Configure a daily pass or credits pack. Prices are entered in kobo, so ₦500 is 50000.");
   if(!d.products?.length)products.append(el("p","No products configured yet.","ca-muted"));
@@ -242,7 +269,7 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    const id=label("Product ID (lowercase, underscores)","advanced_day");
    const name=label("Product name","Cedar Advanced · 24h");
    const purpose=select("Product type",[
-     ["daily_pass","24-hour plan access"],["credit_pack","Credit pack"]
+     ["daily_pass","Timed plan access (daily or weekly)"],["credit_pack","Credit pack"]
    ]);
    const tier=select("Plan for daily pass",[
      ["advanced","Advanced"],["master","Master"],["","Not applicable to credits"]
@@ -405,7 +432,14 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  }
  function renderSupport(d:Data){
   const c=card("Support inbox","Handle requests and account appeals without accessing private coaching chats.");
-  for(const ticket of d.tickets||[]){
+  const tickets=d.tickets||[];
+  const membership=(t:Data)=>String(t.subject||"").toLowerCase().startsWith("[membership request]");
+  if(role==="owner"){
+   const requests=card("Membership requests","Private enquiries, not payment confirmations. Reply here. Do not grant paid access until availability and lawful payment are verified.");
+   for(const t of tickets.filter(membership))add(requests,val(t.subject),val(t.user_id)+" · "+when(t.updated_at),val(t.status)).append(button("Open private chat",()=>{void openTicket(t.id);}));
+   if(!tickets.some(membership))requests.append(el("p","No membership requests yet.","ca-muted"));
+  }
+  for(const ticket of tickets.filter((t:Data)=>!membership(t))){
    const row=add(c,val(ticket.subject),val(ticket.user_id)+" · "+when(ticket.updated_at),val(ticket.status));
    row.append(button("Open chat",()=>{void openTicket(ticket.id);}));
   }
@@ -424,8 +458,12 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
     thread.append(bubble);
    }c.append(thread);
    const reply=label("Support reply");
-   c.append(reply.field,button("Send reply",()=>{void change(()=>supportPost({
-    action:"reply",ticketId:id,message:reply.input.value}),"Send this message?");}));
+   const send=button("Send reply",()=>{void (async()=>{
+    if(send.disabled||!window.confirm("Send private reply?"))return;send.disabled=true;
+    try{await supportPost({action:"reply",ticketId:id,message:reply.input.value});await openTicket(id);}
+    catch(e){notice(e instanceof Error?e.message:"Reply unavailable");}finally{send.disabled=false;}
+   })();});
+   c.append(reply.field,send);
    const actions=el("div","","ca-actions");
    actions.append(button("Mark resolved",()=>{void change(()=>supportPost({
     action:"set_status",ticketId:id,status:"resolved"}));}),

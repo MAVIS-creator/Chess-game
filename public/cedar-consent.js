@@ -31,7 +31,7 @@ function showPreferences() {
   panel.className = 'cedar-consent';
   panel.id = 'cedar-consent';
   panel.setAttribute('aria-label','Cookie preferences');
-  panel.innerHTML = '<strong>Optional analytics</strong><p>Allow Cedar to use analytics to understand how the public site is used. Chess and account features work either way.</p><button type="button" data-choice="accept">Accept analytics</button><button type="button" data-choice="reject">Reject analytics</button><a href="/cookies">Cookie information</a>';
+  panel.innerHTML = '<strong>Optional analytics</strong><p>Allow Cedar to use analytics to understand how the public site is used. Chess and account features work either way.</p><div class="consent-actions"><button type="button" data-choice="accept">Accept analytics</button><button type="button" data-choice="reject">Reject analytics</button></div><a href="/cookies">Cookie information</a>';
   panel.addEventListener('click', event => {
     const choice = event.target.closest('button')?.dataset.choice;
     if (!choice) return;
@@ -53,3 +53,5 @@ function initializeConsent() {
 
 document.addEventListener('cedar:public-landing', initializeConsent);
 initializeConsent();
+
+document.addEventListener('keydown', event => { if(event.key==='Escape') for(const menu of document.querySelectorAll('.cedar-mobile-menu[open]')) { menu.open=false; menu.querySelector('summary')?.focus(); } });
