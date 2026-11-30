@@ -54,3 +54,38 @@ test('Cloud Run bridge uses a Google audience token, including WIF impersonation
   assert.equal(target,process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT);assert.equal(result.Authorization,'Bearer fixture-google-id-token');
  }finally{if(old===undefined)delete process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;else process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT=old;}
 });
+
+test('voice routing is server-controlled and fails closed', async () => {
+ const { voiceRoute } = await import('../server/cedar/_voiceRoute.js');
+ assert.equal(voiceRoute({COACH_NEURAL_VOICE_MODE:'natural',COACH_PRIVATE_CPU_ENABLED:'1'}),null);
+ const cpu={COACH_NEURAL_VOICE_ENABLED:'1',COACH_NEURAL_VOICE_MODE:'natural',COACH_PRIVATE_CPU_ENABLED:'1',COACH_KOKORO_VOICE_URL:'https://voice.run.app'};
+ assert.equal(voiceRoute(cpu).key,'cedar-kokoro');
+ assert.equal(voiceRoute({...cpu,COACH_NEURAL_VOICE_MODE:'basic'}),null);
+ assert.equal(voiceRoute({...cpu,COACH_NEURAL_VOICE_MODE:'expressive'}),null);
+ assert.equal(voiceRoute({COACH_NEURAL_VOICE_ENABLED:'1',COACH_PRIVATE_GPU_ENABLED:'1',COACH_VOICE_URL:'https://voice.run.app'}).key,'cedar-chatterbox');
+});
+
+test('Vercel federation exchanges only for the named invoker and audience', async () => {
+ const {privateCloudHeaders}=await import('../server/cedar/_googleIdentity.js');
+ const provider=process.env.CEDAR_VOICE_WIF_AUDIENCE;
+ const account=process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;
+ process.env.CEDAR_VOICE_WIF_AUDIENCE='//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/cedar/providers/vercel';
+ process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT='invoker@fixture.iam.gserviceaccount.com';
+ try {
+  const calls=[];
+  const fetcher=async (url, options)=>{
+   calls.push({url,options});
+   return {ok:true,json:async()=>calls.length===1?{access_token:'federated'}:{token:'google-signed'}};
+  };
+  const identity=await privateCloudHeaders('https://cedar.run.app',{oidcToken:'a.b.c',fetcher});
+  assert.equal(identity.Authorization,'Bearer google-signed');
+  assert.equal(calls[0].options.body.get('audience'),process.env.CEDAR_VOICE_WIF_AUDIENCE);
+  assert.match(calls[1].url,/invoker%40fixture\.iam\.gserviceaccount\.com:generateIdToken$/);
+  assert.deepEqual(JSON.parse(calls[1].options.body),{audience:'https://cedar.run.app',includeEmail:true});
+  await assert.rejects(privateCloudHeaders('https://cedar.run.app',{fetcher}),/Vercel voice identity required/);
+  assert.equal(calls.length,2);
+ } finally {
+  if(provider===undefined)delete process.env.CEDAR_VOICE_WIF_AUDIENCE;else process.env.CEDAR_VOICE_WIF_AUDIENCE=provider;
+  if(account===undefined)delete process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;else process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT=account;
+ }
+});

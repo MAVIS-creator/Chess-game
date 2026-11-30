@@ -1,3 +1,4 @@
+import { voiceRoute } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
 import { createClient } from "@supabase/supabase-js";
 
@@ -86,11 +87,12 @@ export async function getCoachAccount(db, userId) {
   const control=paidConfigured?await db.rpc('coach_cost_overview'):{data:null,error:null};
   const costReady=!control.error&&control.data?.policy?.enabled===true;
   const rates=new Set((control.data?.rates||[]).filter(r=>r.enabled&&Date.parse(r.validUntil)>Date.now()).map(r=>r.model));
+  const voice = voiceRoute();
   const aiEnabled = process.env.COACH_AI_ENABLED === "1" && costReady;
   const bonusCredits=(bonuses||[]).reduce((sum,item)=>sum+Number(item.credits_remaining||0),0);
   const firstBonusExpiry=(bonuses||[]).map(item=>item.expires_at).sort()[0]||null;
   return {
-    neuralVoiceReady:process.env.COACH_NEURAL_VOICE_ENABLED==='1' && process.env.COACH_PRIVATE_GPU_ENABLED==='1' && Boolean(process.env.COACH_VOICE_URL) && costReady && rates.has('cedar-chatterbox') && tier!=='lite' && config?.daily_voice_seconds>0,
+    neuralVoiceReady:Boolean(voice && costReady && rates.has(voice.key)) && tier!=='lite' && config?.daily_voice_seconds>0,
     tier, validUntil: activeEntitlements[0]?.expires_at || null,
     plans: (plans || []).map(p=>({
       id:p.id,name:p.display_name,enabled:p.enabled,priceMinor:p.price_minor_units,

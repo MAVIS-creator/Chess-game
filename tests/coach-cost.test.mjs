@@ -25,11 +25,16 @@ test('real PostgreSQL cost, credit, refund, tier, voice and race contracts',asyn
  assert.equal((await begin(a,randomUUID(),'cedar-chatterbox','voice',120)).reason,'voice_upgrade_required');
  await db.exec("update coach_plans set enabled=true where id='advanced'");
  await db.query("insert into coach_entitlements(user_id,plan_id,starts_at,expires_at) values($1,'advanced',now(),now()+interval '1 day'),($2,'advanced',now(),now()+interval '1 day')",[a,b]);
+ await db.exec("insert into coach_provider_rates values('cedar-kokoro','gcp','ResembleAI/chatterbox-turbo',0,0,48,'https://fixture.invalid','TEST',now()+interval '1 day',true)");
+ assert.equal((await begin(a,randomUUID(),'cedar-kokoro','voice',120)).reason,'voice_upgrade_required');
+ await db.exec("update coach_provider_rates set model_id='hexgrad/Kokoro-82M' where model_key='cedar-kokoro'");
  const voice=await begin(a,randomUUID(),'cedar-chatterbox','voice',120);assert.equal(voice.allowed,true);
  assert.equal((await begin(b,randomUUID(),'cedar-chatterbox','voice',120)).reason,'concurrency_limit','cross-user GPU concurrency1');
  await finish(voice.operation_id,'success',0,0,20,5.2);
  assert.equal(Number((await db.query('select voice_seconds from coach_usage_daily where user_id=$1',[a])).rows[0].voice_seconds),6,'actual audio seconds, not GPU wall time');
  const cancelled=await begin(a,randomUUID(),'cedar-chatterbox','voice',120);await finish(cancelled.operation_id,'uncertain',null,null,null,0);
+ const natural=await begin(b,randomUUID(),'cedar-kokoro','voice',120);
+ assert.equal(natural.allowed,true);await finish(natural.operation_id,'success',0,0,4,1);
  assert.equal(Number((await db.query('select voice_seconds from coach_usage_daily where user_id=$1',[a])).rows[0].voice_seconds),6,'failed/cancelled synthesis does not charge the user voice allowance');
  await db.query("insert into coach_bonus_credits(user_id,granted_by,credits_granted,credits_remaining,expires_at,reason,gift_key) values($1,$2,2,2,now()+interval '1 hour','Synthetic gift refund fixture',$3)",[a,b,randomUUID()]);
  const giftTurn=await begin(a);await db.query("update coach_bonus_credits set expires_at=now()-interval '1 second' where user_id=$1",[a]);await finish(giftTurn.operation_id,'uncertain',null,null,null);

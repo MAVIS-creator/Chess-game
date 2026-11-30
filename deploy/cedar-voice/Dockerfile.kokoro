@@ -1,0 +1,13 @@
+FROM docker.io/library/python:3.12-slim-bookworm@sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng libsndfile1 && rm -rf /var/lib/apt/lists/*
+WORKDIR /service
+COPY requirements.kokoro.lock .
+RUN pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu' && \
+    pip install --no-cache-dir -r requirements.kokoro.lock && pip check
+COPY service.py kokoro_runtime.py kokoro-artifact.json ./
+COPY models/kokoro/ /models/kokoro/
+RUN useradd --uid 10001 --create-home cedar && chmod -R a+rX /models /service
+USER cedar
+ENV NUMBA_CACHE_DIR=/tmp/numba HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 CEDAR_VOICE_BACKEND=kokoro CEDAR_MODEL_DIR=/models/kokoro
+RUN python -c "import en_core_web_sm, kokoro, service; assert service.BACKEND == 'kokoro'"
+CMD ["uvicorn","service:app","--host","0.0.0.0","--port","8080","--workers","1"]

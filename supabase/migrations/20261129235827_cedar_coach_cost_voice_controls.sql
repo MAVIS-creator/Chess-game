@@ -63,7 +63,8 @@ begin
   select * into mdl from public.coach_models where model_key=p_model and enabled;
   if not found or mdl.provider<>rate.provider or mdl.provider_model<>rate.model_id then return jsonb_build_object('allowed',false,'reason','model_rate_mismatch');end if;
  elsif p_kind='voice' then
-  if rate.provider<>'gcp' or p_model<>'cedar-chatterbox' or rate.model_id<>'ResembleAI/chatterbox-turbo' or v_tier='lite' or p_seconds_bound<1 then return jsonb_build_object('allowed',false,'reason','voice_upgrade_required');end if;
+  if rate.provider<>'gcp' or not ((p_model='cedar-chatterbox' and rate.model_id='ResembleAI/chatterbox-turbo')
+       or (p_model='cedar-kokoro' and rate.model_id='hexgrad/Kokoro-82M')) or v_tier='lite' or p_seconds_bound<1 then return jsonb_build_object('allowed',false,'reason','voice_upgrade_required');end if;
   select coalesce(sum(seconds_bound),0) into used from public.coach_cost_operations where user_id=p_user and kind='voice' and status='reserved' and (created_at at time zone 'UTC')::date=v_day;
   if used+p_seconds_bound+coalesce((select voice_seconds from public.coach_usage_daily where user_id=p_user and day_utc=v_day),0)>v_plan.daily_voice_seconds then return jsonb_build_object('allowed',false,'reason','voice_limit');end if;
  elsif p_model<>'cedar-vertex-research' or rate.provider<>'vertex' or rate.model_id<>'gemini-2.5-flash' or p_seconds_bound<>1 or v_tier='lite' then return jsonb_build_object('allowed',false,'reason','research_upgrade_required');

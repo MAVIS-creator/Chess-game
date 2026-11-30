@@ -33,3 +33,14 @@ def test_generation_failure_releases_slot(monkeypatch):
         text='Example';r=TestClient(service.app).post('/synthesize',json={'text':text,'text_sha256':hashlib.sha256(text.encode()).hexdigest(),'request_id':'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'})
         assert json.loads(r.text)['type']=='error';assert not service.lock.locked()
     finally:service.app.dependency_overrides.clear()
+
+
+def test_kokoro_rejects_unpinned_file_before_model_import(tmp_path):
+    import kokoro_runtime
+    (tmp_path / 'config.json').write_text('{}')
+    try:
+        kokoro_runtime.load(tmp_path)
+    except ValueError as error:
+        assert str(error) == 'Kokoro artifact hash mismatch: config.json'
+    else:
+        raise AssertionError('Altered model artifacts must be rejected')

@@ -11,6 +11,14 @@ from pydantic import BaseModel, Field, ConfigDict
 
 MODEL = 'ResembleAI/chatterbox-turbo'
 REVISION = '749d1c1a46eb10492095d68fbcf55691ccf137cd'
+BACKEND = os.getenv('CEDAR_VOICE_BACKEND', 'chatterbox')
+if BACKEND == 'kokoro':
+    import kokoro_runtime
+    MODEL = kokoro_runtime.ARTIFACT['model']
+    REVISION = kokoro_runtime.ARTIFACT['revision']
+elif BACKEND != 'chatterbox':
+    raise ValueError('Unsupported Cedar voice backend')
+
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 lock=asyncio.Lock()
 model=None
@@ -38,7 +46,11 @@ def health():return {'model':MODEL,'revision':REVISION,'ready':model is not None
 def load_model():
     global model
     if model is not None:return model
-    root=Path(os.environ['CEDAR_MODEL_DIR']);manifest=json.loads((root/'artifact.json').read_text())
+    root=Path(os.environ['CEDAR_MODEL_DIR'])
+    if BACKEND == 'kokoro':
+        model=kokoro_runtime.load(root)
+        return model
+    manifest=json.loads((root/'artifact.json').read_text())
     if manifest['revision']!=REVISION or manifest['model']!=MODEL:raise ValueError('Model identity mismatch')
     for name,digest in manifest['sha256'].items():
         path=(root/name).resolve()
@@ -50,13 +62,23 @@ def load_model():
     return model
 
 def synthesize(text):
-    m=load_model();wav=m.generate(text,audio_prompt_path=os.environ['CEDAR_FEMALE_REFERENCE'])
     import numpy as np
-    samples=wav.detach().cpu().numpy().reshape(-1)
-    if not np.isfinite(samples).all() or not 0<len(samples)<=m.sr*45:raise ValueError('Audio duration invalid')
-    pcm=(np.clip(samples,-1,1)*32767).astype('<i2').tobytes();buf=io.BytesIO()
-    with wave.open(buf,'wb') as out:out.setnchannels(1);out.setsampwidth(2);out.setframerate(m.sr);out.writeframes(pcm)
-    return buf.getvalue(),len(samples)/m.sr
+
+    m = load_model()
+    if BACKEND == 'kokoro':
+        samples, sample_rate = kokoro_runtime.samples(m, text)
+    else:
+        wav = m.generate(text, audio_prompt_path=os.environ['CEDAR_FEMALE_REFERENCE'])
+        samples = wav.detach().cpu().numpy().reshape(-1)
+        sample_rate = m.sr
+    if not np.isfinite(samples).all() or not 0 < len(samples) <= sample_rate * 45:
+        raise ValueError('Audio duration invalid')
+    pcm = (np.clip(samples, -1, 1) * 32767).astype('<i2').tobytes()
+    buf = io.BytesIO()
+    with wave.open(buf, 'wb') as out:
+        out.setparams((1, 2, sample_rate, 0, 'NONE', 'not compressed'))
+        out.writeframes(pcm)
+    return buf.getvalue(), len(samples) / sample_rate
 
 @app.post('/synthesize',dependencies=[Depends(authorized)])
 async def speak(turn:Turn,request:Request):
