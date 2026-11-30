@@ -28,10 +28,10 @@ test("atomic complimentary redemption and email queue contract",async()=>{
  returns jsonb language plpgsql as $$
  declare v uuid;
  begin
- if not exists(select 1 from coach_admin_roles where user_id=p_actor and role='owner') or
- (p_action='grant_plan' and not exists(select 1 from coach_plans where id=p_plan and enabled)) then return jsonb_build_object('ok',false);end if;
- insert into fixture_gifts(user_id,gift_key) values(p_target,p_key) returning id into v;
- insert into cedar_notifications(user_id,kind,title,body,dedupe_key) values(p_target,'plan','Gift','Fixture',case when p_action='grant_plan' then 'cedar_plan:' else 'cedar_bonus:' end||v::text);
+ if not exists(select 1 from public.coach_admin_roles where user_id=p_actor and role='owner') or
+ (p_action='grant_plan' and not exists(select 1 from public.coach_plans where id=p_plan and enabled)) then return jsonb_build_object('ok',false);end if;
+ insert into public.fixture_gifts(user_id,gift_key) values(p_target,p_key) returning id into v;
+ insert into public.cedar_notifications(user_id,kind,title,body,dedupe_key) values(p_target,'plan','Gift','Fixture',case when p_action='grant_plan' then 'cedar_plan:' else 'cedar_bonus:' end||v::text);
  return jsonb_build_object('ok',true,'reference',v);
  end $$;
  insert into coach_plans values('advanced',true),('master',false);`);
