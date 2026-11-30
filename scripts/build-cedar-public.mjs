@@ -33,8 +33,8 @@ const navigation = drawer+'<a href="/" class="brand"><span class="brand-mark" ar
 const footer = '<footer><div class="footer-intro"><strong>♞ Cedar Chess</strong><p>Play with purpose.</p><a href="/admin">Staff access</a></div><nav aria-label="All public pages">'+pages.map(link).join('')+'</nav><button type="button" data-cookie-preferences>Cookie preferences</button></footer>';
 const pricing = '<section class="cedar-plan-grid" aria-label="Proposed membership prices">'+[
  ['Lite','Free','Free','Standard chess, basic study and browser speech.'],
- ['Advanced','₦250','₦1,200','Proposed 5 minutes of Kokoro speech per day and bounded AI coaching.'],
- ['Master','₦500','₦2,500','Proposed 10 minutes of Kokoro speech per day and a separate limited premium-model allowance.']
+ ['Advanced','₦250','₦1,200','Proposed 15 minutes of Kokoro speech per day and bounded AI coaching.'],
+ ['Master','₦500','₦2,500','Proposed 30 minutes of Kokoro speech per day and a separate limited premium-model allowance.']
 ].map(([name,daily,weekly,summary])=>'<article class="cedar-plan-card"><h2>Cedar '+name+'</h2><p>'+summary+'</p><dl><div><dt>Daily (24h)</dt><dd>'+daily+'</dd></div><div><dt>Weekly (7 days)</dt><dd>'+weekly+'</dd></div></dl><a class="start" href="'+(name==='Lite'?'/signup':'/?mode=support&amp;membership='+name.toLowerCase()+'_daily')+'">'+(name==='Lite'?'Start free':'Enquire about daily access')+'</a>'+(name==='Lite'?'':'<a class="start" href="/?mode=support&amp;membership='+name.toLowerCase()+'_weekly">Enquire about weekly access</a>')+'</article>').join('')+'</section><p class="cedar-plan-note">Illustrative launch pricing only. Paid passes are not currently offered. Register your interest privately. No payment is collected or access guaranteed. Passes are intended to be non-renewing; final allowances and pricing depend on verified provider costs.</p>';
 const markup = ([slug,, ,title,intro,section,body]) =>
   '<header>'+navigation+'</header><main id="content"><h1>'+escape(title)+'</h1><p class="intro">'+escape(intro)+'</p><h2>'+escape(section)+'</h2><p>'+escape(body)+'</p>'+
