@@ -3,6 +3,7 @@ import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
 import { renderFlatPiece } from "../render/flatPieceArtwork";
+import { boardOrientation, moveNotationLabel } from "../render/boardCoordinates";
 import type { PieceRole } from "../game/types";
 import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
 import { CoachCloudHistory } from "./coachCloudHistory";
@@ -399,23 +400,42 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   const renderBoard = () => {
     const game = gameAt();
-    const ranks = flipped ? [1,2,3,4,5,6,7,8] : [8,7,6,5,4,3,2,1];
-    const files = flipped ? "hgfedcba" : "abcdefgh";
-    const legal = selected ? game.moves({ square: selected, verbose: true }).map(m => m.to) : [];
+    const {ranks,files}=boardOrientation(flipped?"black":"white");
+    const candidates=selected?game.moves({square:selected,verbose:true}):[];
+    const legal=candidates.map(m=>m.to);
+    const captures=new Set(candidates.filter(m=>m.captured).map(m=>m.to));
+    let last:{from:Square;to:Square}|null=null;
+    if(ply>0){
+      try { const previous=new Chess(fens[ply-1]);last=previous.move(moves[ply-1]); } catch { /* Invalid imported history has no highlight. */ }
+    }
+    const checked=game.isCheck()?game.board().flat().find(p=>p?.type==="k"&&p.color===game.turn())?.square:null;
     const grid = byId("coach-board");
     grid.replaceChildren();
     for (const rank of ranks) for (const file of files) {
       const square = (file + rank) as Square;
       const piece = game.get(square);
-      const light = ("abcdefgh".indexOf(file) + rank) % 2 === 0;
+      const light = ("abcdefgh".indexOf(file) + Number(rank)) % 2 === 0;
       const cell = document.createElement("button");
       cell.type = "button";
       cell.className = "coach-square " + (light ? "light" : "dark")
         + (selected === square ? " selected" : "")
         + (legal.includes(square) ? " target" : "")
+        + (captures.has(square) ? " capture-target" : "")
+        + (last && (last.from===square||last.to===square) ? " last-move" : "")
+        + (checked===square ? " in-check" : "")
         + (best?.from === square ? " best-from" : "")
         + (best?.to === square ? " best-to" : "");
-      cell.setAttribute("aria-label", square + (piece ? " " + piece.color + piece.type : ""));
+      cell.dataset.square=square;
+      cell.setAttribute("aria-label",square+(piece?", "+(piece.color==="w"?"white":"black")+" "+PIECE_ROLES[piece.type]:", empty"));
+      if(file===files[0]||rank===ranks[7]){
+        const label=(text:string,axis:string)=>{
+          const node=document.createElement("span");
+          node.className="coach-coordinate coach-"+axis;
+          node.textContent=text;node.setAttribute("aria-hidden","true");cell.append(node);
+        };
+        if(file===files[0])label(rank,"rank");
+        if(rank===ranks[7])label(file,"file");
+      }
       if (piece) {
         const slot = document.createElement("span");
         slot.className = "flat-piece-slot";
@@ -448,7 +468,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (!moves.length) history.textContent = "Make a move or import a completed game.";
     moves.forEach((m, index) => {
       const b = document.createElement("button");
-      b.textContent = String(Math.ceil((index + 1) / 2)) + (index % 2 ? "... " : ". ") + m;
+      b.type="button";
+      b.textContent = moveNotationLabel(fens[0],index,m);
+      b.setAttribute("aria-current",index+1===ply?"step":"false");
       b.className = index + 1 === ply ? "active" : "";
       b.addEventListener("click", () => goto(index + 1));
       history.append(b);

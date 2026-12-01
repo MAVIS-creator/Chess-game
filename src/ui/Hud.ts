@@ -225,7 +225,9 @@ export class Hud {
         </div>
         <p>${details.reviewPly === null ? "Live position" : `Position ${details.reviewPly} of ${details.history.length}`}
         · ${ended ? "Review this finished game." : "Your game clock continues while reviewing."}</p>
-        <!-- Replay controls step through positions without obstructing the board with move notation. -->
+        <div class="cedar-moves-list" aria-label="Move notation">
+          ${details.history.length?details.history.map((move,index)=>`<button type="button" data-action="replay-ply" data-ply="${index+1}" class="${details.reviewPly===index+1?"is-current":""}" aria-current="${details.reviewPly===index+1?"step":"false"}">${Math.floor(index/2)+1}${index%2?"...":"."} ${escapeHtml(move.san)}</button>`).join(""):"<span>No moves yet.</span>"}
+        </div>
         <div class="cedar-replay-controls">
           <button type="button" data-action="review-start" title="Rewind to opening">⏮ Start</button>
           <button type="button" data-action="review-prev" title="Step back one move">← Back</button>

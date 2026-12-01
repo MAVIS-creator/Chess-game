@@ -450,3 +450,15 @@ body.coach-mode .coach-preview-note,body.coach-mode .coach-model-selector small{
 .coach-live-control button, .coach-engine-strip button { min-height:40px; }
 .coach-live-control label:has(input:disabled) { opacity:.8; }
 .coach-video-results a { overflow-wrap:anywhere; }
+
+/* Shared board orientation, visible algebraic coordinates and study highlights. */
+.coach-square .coach-coordinate{position:absolute;pointer-events:none;z-index:5;
+ font:800 clamp(10px,1.4vw,14px)/1 system-ui,sans-serif!important;text-shadow:none}
+.coach-square .coach-rank{top:3px;left:4px}
+.coach-square .coach-file{bottom:3px;right:4px}
+.coach-square.light .coach-coordinate{color:#263d27}
+.coach-square.dark .coach-coordinate{color:#fff}
+.coach-square.last-move:not(.selected){background-image:linear-gradient(#c5a43b45,#c5a43b45)}
+.coach-square.in-check{background-image:radial-gradient(circle,#c92e4680,transparent 75%)}
+.coach-square.capture-target:after{width:80%;height:80%;border:4px solid #13795B;background:transparent;box-sizing:border-box}
+.coach-moves button{font-family:var(--cedar-mono-font,ui-monospace,monospace);min-height:32px}

@@ -95,3 +95,18 @@ for (const san of ["f3","e5","g4","Qh4#"]) fool.move(san);
 assert.equal(fool.isCheckmate(),true);
 
 console.log("Chess control regression tests: castling, en passant, promotions, premoves, replay, checkmate passed.");
+
+// Shared algebraic orientation and PGN numbering across renderers.
+import { boardOrientation,boardEdgeLabels,moveNotationLabel } from "../src/render/boardCoordinates";
+assert.deepEqual(boardOrientation("white").files,["a","b","c","d","e","f","g","h"]);
+assert.deepEqual(boardOrientation("white").ranks,["8","7","6","5","4","3","2","1"]);
+assert.deepEqual(boardOrientation("black").files,["h","g","f","e","d","c","b","a"]);
+assert.deepEqual(boardOrientation("black").ranks,["1","2","3","4","5","6","7","8"]);
+assert.equal(boardEdgeLabels("white").length,16);
+assert.equal(boardEdgeLabels("black").length,16);
+assert.deepEqual(boardEdgeLabels("white").filter(x=>x.axis==="file").map(x=>x.square),["a1","b1","c1","d1","e1","f1","g1","h1"]);
+assert.deepEqual(boardEdgeLabels("black").filter(x=>x.axis==="file").map(x=>x.square),["h8","g8","f8","e8","d8","c8","b8","a8"]);
+assert.deepEqual(boardEdgeLabels("black").filter(x=>x.axis==="rank").map(x=>x.square),["h1","h2","h3","h4","h5","h6","h7","h8"]);
+assert.equal(moveNotationLabel(new Chess().fen(),1,"e5"),"1... e5");
+assert.equal(moveNotationLabel("8/8/8/8/8/8/4k3/6K1 b - - 0 42",0,"Kf3"),"42... Kf3");
+assert.equal(moveNotationLabel("8/8/8/8/8/8/4k3/6K1 b - - 0 42",1,"Kh2"),"43. Kh2");

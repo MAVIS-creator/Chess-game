@@ -32,6 +32,14 @@ try{
    await page.waitForTimeout(180);
    if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32)throw Error('Play initial position is not ready');}
    if(view==='coach'){
+    const labels=async()=>page.locator('#coach-board .coach-coordinate').allTextContents();
+    const first=await labels();
+    if(first.length!==16)throw Error('Coach board requires 16 coordinate labels');
+    if(await page.locator('#coach-board button').first().getAttribute('data-square')!=='a8')throw Error('White board orientation');
+    await page.locator('#coach-flip').click();
+    if(await page.locator('#coach-board button').first().getAttribute('data-square')!=='h1')throw Error('Black board orientation');
+    if((await labels()).length!==16)throw Error('Flipped board lost coordinates');
+    await page.locator('#coach-flip').click();
     await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
     if(!(await page.locator('#coach-neural').isDisabled()))throw Error('Neural voice unexpectedly active');
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();

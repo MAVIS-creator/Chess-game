@@ -293,3 +293,8 @@ body:not(.game-mode):has(.menu-shell) .cedar-side-option input[type="radio"] {
 }
 .cedar-side-option:focus-within {outline:2px solid var(--cedar-sky);outline-offset:2px}
 @media(max-width:350px){.cedar-side-options{grid-template-columns:1fr}}
+
+body.game-mode .cedar-moves-list{background:#F5F8FA;border:1px solid #DCE6ED}
+body.game-mode .cedar-moves-list button{background:#fff;color:#183747;border:1px solid #DCE6ED;border-radius:7px;font-family:var(--cedar-mono-font)}
+body.game-mode .cedar-moves-list button.is-current{background:#13795B;color:#fff;border-color:#13795B}
+body.game-mode .cedar-moves-list span{color:#4A6575}

@@ -1,6 +1,7 @@
 import type { GamePieceState, MoveSummary, PieceColor, SquareId } from "../game/types";
 import { FILES, RANKS } from "../game/types";
 import { renderFlatPiece } from "./flatPieceArtwork";
+import { boardOrientation } from "./boardCoordinates";
 
 export class FlatChessBoard {
   private readonly boardElement: HTMLDivElement;
@@ -50,6 +51,7 @@ export class FlatChessBoard {
     this.renderBoard();
     this.syncBoardState(this.lastPieces);
     this.highlightSquares(this.lastSelected, this.lastLegalTargets, this.lastCaptureTargets, this.lastMove, this.lastCheckedKingSquare);
+    this.setPremoveHighlights(this.premoveFrom, this.premoveTo);
   }
 
   cycleCameraPreset() {
@@ -152,8 +154,7 @@ export class FlatChessBoard {
     this.boardElement.innerHTML = "";
     this.squareElements.clear();
 
-    const ranks = this.flipped ? [...RANKS] : [...RANKS].reverse();
-    const files = this.flipped ? [...FILES].reverse() : [...FILES];
+    const { ranks, files } = boardOrientation(this.flipped ? "black" : "white");
 
     for (const rank of ranks) {
       for (const file of files) {
