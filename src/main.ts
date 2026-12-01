@@ -477,11 +477,11 @@ const renderMenu = () => {
             ).join("")}
           </select>
         </label>
-        <fieldset class="select-block" aria-label="Choose your pieces" style="border:0;padding:0;margin:0 0 1rem">
-          <legend style="margin-bottom:.6rem">Play as</legend>
-          <div style="display:flex;gap:.75rem;flex-wrap:wrap">
-            <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer"><input type="radio" name="player-color" value="white" ${selectedPlayerColor === "white" ? "checked" : ""} /> ♔ White</label>
-            <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer"><input type="radio" name="player-color" value="black" ${selectedPlayerColor === "black" ? "checked" : ""} /> ♚ Black</label>
+        <fieldset class="select-block cedar-side-fieldset" aria-label="Choose your pieces">
+          <legend>Play as</legend>
+          <div class="cedar-side-options">
+            <label class="cedar-side-option"><input type="radio" name="player-color" value="white" ${selectedPlayerColor === "white" ? "checked" : ""} /> ♔ White</label>
+            <label class="cedar-side-option"><input type="radio" name="player-color" value="black" ${selectedPlayerColor === "black" ? "checked" : ""} /> ♚ Black</label>
           </div>
         </fieldset>
         <div class="difficulty-note">

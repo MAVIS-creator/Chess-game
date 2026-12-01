@@ -33,3 +33,12 @@ assert.equal((plansHtml.match(/class="cedar-plan-card"/g)||[]).length,3);
 assert.match(plansHtml,/Paid passes are not currently offered/);
 for(const page of pages.slice(1)){const html=await readFile('dist/'+page[0]+'.html','utf8');assert.match(html,/class="cedar-mobile-menu"/);assert.match(html,/href="\/admin"/);}
 
+
+const changes=await readFile('dist/changelog.html','utf8');
+assert.match(changes,/2026-05-11/);
+assert.match(changes,/2026-11-30/);
+assert.match(changes,/15\+0 rapid/);
+assert.match(changes,/In development · December 2026/);
+assert.match(changes,/github\.com\/MAVIS-creator\/Chess-game\/pull\/17/);
+assert.equal((changes.match(/class="cedar-release-entry"/g)||[]).length,9);
+assert.match(await readFile('dist/roadmap.html','utf8'),/not released features/);

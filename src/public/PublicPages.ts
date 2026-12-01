@@ -49,7 +49,7 @@ function publicNav(page: "home" | "login" | "signup" | "staff") {
       '<span><strong>Cedar Chess</strong><small>PLAY · LEARN · IMPROVE</small></span></a>' +
     '<nav class="cedar-public-links" aria-label="Main navigation">' +
       '<a href="/"'+(page==="home"?' aria-current="page"':'')+'>Home</a>' +
-      '<a href="/#features">Features</a>' +
+      '<a href="/features">Features</a>' +
       '<a href="/learn">Learn chess</a>' +
       '<a href="/plans">Plans</a>' +
     '</nav>' +
@@ -129,7 +129,7 @@ export function renderPublicLanding(root: HTMLElement) {
     '</section>',
     '<footer class="cedar-public-footer"><span>♞ Cedar Chess · Play with purpose.</span>',
       '<span><a href="/login">Log in</a> · <a href="/signup">Sign up</a> · <a href="/admin">Staff access</a></span>',
-      '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a></nav>',
+      '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a> · <a href="/changelog">Changelog</a> · <a href="/roadmap">Roadmap</a></nav>',
       '<button type="button" data-cookie-preferences>Cookie preferences</button>',
     '</footer>',
     '</main>'

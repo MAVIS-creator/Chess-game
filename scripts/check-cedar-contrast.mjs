@@ -5,6 +5,10 @@
  */
 import fs from "node:fs";
 const pairs=[
+  ["Stitch body text", "#183747", "#F5F8FA",4.5],
+  ["Stitch muted match labels", "#4A6575", "#F5F8FA",4.5],
+  ["Stitch selected side", "#0B4A37", "#E6F4EF",4.5],
+  ["Stitch primary action", "#FFFFFF", "#13795B",4.5],
   ["Standard muted label","#435f70","#ffffff",4.5],
   ["Muted on cool card","#435f70","#edf6fb",4.5],
   ["Muted on pale green","#435f70","#e9f8f0",4.5],

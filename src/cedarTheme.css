@@ -1,6 +1,12 @@
 /* Cedar unified public presentation — professional green, navy and white.
    Scoped to landing, sign-in, settings and home. Play board stays untouched. */
-:root { --cedar-spruce:#137955; --cedar-sky:#166fb9; --cedar-navy:#173e59; }
+:root {
+ --cedar-spruce:#13795B; --cedar-sky:#176DA5; --cedar-navy:#183747;
+ --cedar-canvas:#F5F8FA; --cedar-surface:#FFFFFF; --cedar-border:#DCE6ED;
+ --cedar-muted:#4A6575; --cedar-green-soft:#E6F4EF;
+ --cedar-ui-font:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --cedar-mono-font:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
 body:not(.game-mode):has(.menu-shell){background:#f5f9fc!important;color:#173e59!important;color-scheme:light}
 body:not(.game-mode):has(.menu-shell) #app{background:radial-gradient(circle at 15% 2%,#e5f4ee,transparent 43%),linear-gradient(#f1f8fc,#fff)!important;min-height:100dvh}
 body:not(.game-mode):has(.menu-shell) .menu-shell,
@@ -46,8 +52,12 @@ body:not(.game-mode):has(.menu-shell) .difficulty-note>span{color:#34856b!import
 body:not(.game-mode):has(.menu-shell) .menu-chip strong,
 body:not(.game-mode):has(.menu-shell) .hero-status strong,
 body:not(.game-mode):has(.menu-shell) .difficulty-note strong{color:#1b4e5e!important}
-body:not(.game-mode):has(.menu-shell) .select-block,
-body:not(.game-mode):has(.menu-shell) .select-block legend{color:#1c4b61!important}
+body:not(.game-mode):has(.menu-shell) .select-block{
+  color:var(--cedar-navy)!important;background:var(--cedar-canvas)!important;
+  border:1px solid var(--cedar-border)!important;border-radius:12px;
+  box-shadow:none;backdrop-filter:none;min-width:0;
+}
+body:not(.game-mode):has(.menu-shell) .select-block legend{color:var(--cedar-navy)!important}
 body:not(.game-mode):has(.menu-shell) .select-block>span{color:#2a6978!important;font-weight:750}
 body:not(.game-mode):has(.menu-shell) .menu-input,
 body:not(.game-mode):has(.menu-shell) .select-block select,
@@ -252,3 +262,34 @@ body:not(.game-mode):has(.menu-shell) .difficulty-note>span,
 .cedar-signed-in-brand small{font-size:11px;letter-spacing:.08em}
 .cedar-home-preview-head span{font-size:11px}
 body:not(.game-mode):has(.menu-shell) .account-note{font-size:12px;line-height:1.5}
+
+/* Stitch foundation: keep legacy chess materials outside this UI scope. */
+body:not(.game-mode):has(.menu-shell) .menu-shell {
+ font-family:var(--cedar-ui-font);
+}
+body:not(.game-mode):has(.menu-shell) .menu-shell :is(h1,h2,h3,p,strong,button,input,select,legend,label) {
+ font-family:var(--cedar-ui-font);
+}
+body:not(.game-mode):has(.menu-shell) .select-block>span {
+ color:var(--cedar-muted)!important;letter-spacing:.035em;text-transform:none;font-size:.875rem;
+}
+body:not(.game-mode):has(.menu-shell) .select-block :is(input:not([type="radio"]),select) {
+ min-height:44px;font-size:1rem;
+}
+body:not(.game-mode):has(.menu-shell) .select-block select {
+ appearance:auto;padding-right:1rem;
+}
+body:not(.game-mode):has(.menu-shell) .cedar-side-fieldset {
+ margin:0;padding:12px 14px 14px;
+}
+.cedar-side-fieldset legend {font-weight:650;padding:0 5px;font-size:.875rem}
+.cedar-side-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cedar-side-option {display:flex;align-items:center;gap:8px;padding:12px;
+ min-height:44px;border:1px solid var(--cedar-border);border-radius:8px;
+ background:var(--cedar-surface);color:var(--cedar-navy);cursor:pointer;font-weight:600}
+.cedar-side-option:has(input:checked){background:var(--cedar-green-soft);border-color:var(--cedar-spruce);color:#0B4A37}
+body:not(.game-mode):has(.menu-shell) .cedar-side-option input[type="radio"] {
+ appearance:auto;accent-color:var(--cedar-spruce);flex:0 0 auto;width:16px;height:16px;margin:0;padding:0;
+}
+.cedar-side-option:focus-within {outline:2px solid var(--cedar-sky);outline-offset:2px}
+@media(max-width:350px){.cedar-side-options{grid-template-columns:1fr}}

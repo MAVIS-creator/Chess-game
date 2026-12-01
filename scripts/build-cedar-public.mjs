@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pages } from './cedar-public-pages.mjs';
+import { releaseHistory } from './cedar-release-history.mjs';
 
 const origin = 'https://chess.klyvex-studios.tech';
 const production = process.env.VERCEL_ENV === 'production';
@@ -26,8 +27,8 @@ const head = (slug, label, description, indexable) => {
     '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+title+'"><meta name="twitter:description" content="'+desc+'"><meta name="twitter:image" content="'+image+'">'+
     (indexable ? '<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script>' : '');
 };
-const primary = '<a href="/">Home</a><a href="/#features">Features</a><a href="/learn">Learn chess</a><a href="/plans">Plans</a>';
-const drawer = '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/">Home</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/help">Help Center</a></nav></details>';
+const primary = '<a href="/">Home</a><a href="/features">Features</a><a href="/play">Play</a><a href="/coach">AI Coach</a><a href="/learn">Learn</a><a href="/plans">Plans</a>';
+const drawer = '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/">Home</a><a href="/features">Features</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/help">Help Center</a></nav></details>';
 const navigation = drawer+'<a href="/" class="brand"><span class="brand-mark" aria-hidden="true">♞</span><span><strong>Cedar Chess</strong><small>PLAY · LEARN · IMPROVE</small></span></a>'+
   '<nav class="primary-nav" aria-label="Main navigation">'+primary+'</nav><div class="auth-actions"><a href="/login">Log in</a><a class="start" href="/signup">Sign up</a></div>';
 const footer = '<footer><div class="footer-intro"><strong>♞ Cedar Chess</strong><p>Play with purpose.</p><a href="/admin">Staff access</a></div><nav aria-label="All public pages">'+pages.map(link).join('')+'</nav><button type="button" data-cookie-preferences>Cookie preferences</button></footer>';
@@ -36,9 +37,12 @@ const pricing = '<section class="cedar-plan-grid" aria-label="Proposed membershi
  ['Advanced','₦250','₦1,200','Proposed 15 minutes of Kokoro speech per day and bounded AI coaching.'],
  ['Master','₦500','₦2,500','Proposed 30 minutes of Kokoro speech per day and a separate limited premium-model allowance.']
 ].map(([name,daily,weekly,summary])=>'<article class="cedar-plan-card"><h2>Cedar '+name+'</h2><p>'+summary+'</p><dl><div><dt>Daily (24h)</dt><dd>'+daily+'</dd></div><div><dt>Weekly (7 days)</dt><dd>'+weekly+'</dd></div></dl><a class="start" href="'+(name==='Lite'?'/signup':'/?mode=support&amp;membership='+name.toLowerCase()+'_daily')+'">'+(name==='Lite'?'Start free':'Enquire about daily access')+'</a>'+(name==='Lite'?'':'<a class="start" href="/?mode=support&amp;membership='+name.toLowerCase()+'_weekly">Enquire about weekly access</a>')+'</article>').join('')+'</section><p class="cedar-plan-note">Illustrative launch pricing only. Paid passes are not currently offered. Register your interest privately. No payment is collected or access guaranteed. Passes are intended to be non-renewing; final allowances and pricing depend on verified provider costs.</p>';
+const changelog = '<section class="cedar-release-list" aria-label="Recorded development history">'+
+ releaseHistory.slice().reverse().map(entry=>'<article id="'+escape(entry.id)+'" class="cedar-release-entry"><div class="cedar-release-meta"><time datetime="'+escape(entry.date)+'">'+escape(entry.date)+'</time><span>'+escape(entry.category)+'</span></div><h2>'+escape(entry.title)+'</h2><p>'+escape(entry.summary)+'</p><p><a href="'+escape(entry.ref)+'">Development history</a> · <a href="#'+escape(entry.id)+'">Entry link</a></p></article>').join('')+
+ '</section><section class="cedar-release-upcoming"><h2>In development · December 2026</h2><p>Coached AI matches, automatic history, adaptive teaching, dual neural voice and the Stitch interface remain under development.</p><a href="/roadmap">View the roadmap</a></section>';
 const markup = ([slug,, ,title,intro,section,body]) =>
   '<header>'+navigation+'</header><main id="content"><h1>'+escape(title)+'</h1><p class="intro">'+escape(intro)+'</p><h2>'+escape(section)+'</h2><p>'+escape(body)+'</p>'+
-  (slug==='plans'?pricing:'<p><a class="start" href="'+(['contact','help'].includes(slug)?'/?mode=support':'/signup')+'">'+(['contact','help'].includes(slug)?'Open Cedar Support':'Create a free account')+'</a></p>')+'</main>'+footer;
+  (slug==='changelog'?changelog:slug==='plans'?pricing:'<p><a class="start" href="'+(['contact','help'].includes(slug)?'/?mode=support':'/signup')+'">'+(['contact','help'].includes(slug)?'Open Cedar Support':'Create a free account')+'</a></p>')+'</main>'+footer;
 const analytics = '<script type="module" src="/cedar-consent.js"></script>';
 const css = '<link rel="stylesheet" href="/cedar-public-static.css">';
 const favicon = '<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/cedar-email-logo.png">';

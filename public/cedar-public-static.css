@@ -37,3 +37,15 @@
 @media(max-width:760px){.cedar-static header{justify-content:flex-start;gap:8px}.cedar-mobile-menu{display:block}.cedar-static .primary-nav{display:none}.cedar-static .auth-actions{margin-left:auto}.cedar-static .brand small{display:none}.cedar-static .brand-mark{width:36px;height:36px;font-size:22px}.cedar-static footer{grid-template-columns:1fr}.cedar-static footer nav{grid-template-columns:repeat(2,minmax(0,1fr))}.cedar-plan-grid{grid-template-columns:1fr}.cedar-static main{margin-top:18px}.cedar-static .auth-actions a{font-size:12px;padding:8px 10px}}
 @media(max-width:400px){.cedar-static .brand strong{font-size:13px}.cedar-mobile-menu summary span{display:none}}
 
+
+/* Stitch release-history foundation */
+.cedar-static {background:#F5F8FA;color:#183747}
+.cedar-static .cedar-release-list {margin:28px 0;display:grid;gap:16px}
+.cedar-static .cedar-release-entry,.cedar-static .cedar-release-upcoming {
+ background:#FFFFFF;border:1px solid #DCE6ED;border-radius:12px;padding:clamp(16px,3vw,28px);scroll-margin-top:24px;
+}
+.cedar-static .cedar-release-entry h2,.cedar-static .cedar-release-upcoming h2 {margin:10px 0;font-size:1.35rem;color:#183747}
+.cedar-static .cedar-release-meta {display:flex;gap:12px;flex-wrap:wrap;align-items:center;color:#4A6575;font-size:.875rem;font-weight:600}
+.cedar-static .cedar-release-meta span {color:#0B4A37;background:#E6F4EF;border-radius:6px;padding:3px 8px}
+.cedar-static .cedar-release-entry a,.cedar-static .cedar-release-upcoming a {color:#176DA5;font-weight:600}
+.cedar-static .cedar-release-entry:target {border-color:#176DA5;outline:2px solid #176DA5;outline-offset:3px}

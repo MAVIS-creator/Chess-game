@@ -163,14 +163,20 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       "Payment products are available subject to verification; no credits are granted until confirmed." :
       "Daily passes, rewarded ads and credit top-ups are not enabled yet.";
   };
+  let accountRefreshVersion = 0;
   const refreshAccount = async () => {
+    const requestVersion = ++accountRefreshVersion;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    const current = () => !dead && requestVersion === accountRefreshVersion;
+    if (current()) byId("coach-wallet-summary").textContent = "AI credits · checking…";
     try {
       const headers=await getApiAuthHeaders();
       if (!headers.Authorization) throw Error("No active session");
-      const response=await fetch("/api/coach-account",{headers:{Authorization:headers.Authorization}});
+      const response=await fetch("/api/coach-account",{headers:{Authorization:headers.Authorization},signal:controller.signal,cache:"no-store"});
       if (!response.ok) throw Error("Account service unavailable");
       const details=await response.json() as CoachAccountState;
-      if (!dead) {updateAccountDisplay(details);
+      if (current()) {updateAccountDisplay(details);
         const neural=byId<HTMLInputElement>("coach-neural");
         const voice=details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean};
         neural.disabled=!voice.neuralVoiceReady;
@@ -179,8 +185,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         byId("coach-neural-note").textContent=neural.disabled?"Enhanced female voice (not activated)":"Enhanced female voice (private staging)";
       }
     } catch {
-      if (!dead) byId("coach-account-status").textContent=
-        "Online credit status unavailable. Local Stockfish study is still accessible.";
+      if (current()) {
+        byId("coach-wallet-summary").textContent = "AI credits · unavailable";
+        byId("coach-account-status").textContent =
+          "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
+      }
+    } finally {
+      window.clearTimeout(timeout);
     }
   };
   byId<HTMLSelectElement>("coach-model").addEventListener("change",e=>{
