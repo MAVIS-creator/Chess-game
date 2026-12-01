@@ -1,17 +1,19 @@
 // Actual API handlers and supabase-js REST transport; providers/auth are fixtures.
-import {test} from 'node:test';import assert from 'node:assert/strict';import {EventEmitter} from 'node:events';import {randomUUID,createHmac} from 'node:crypto';import {Chess} from 'chess.js';
+import {test} from 'node:test';import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';import {EventEmitter} from 'node:events';import {randomUUID,createHmac} from 'node:crypto';import {Chess} from 'chess.js';
 import engine from '../api/engine.js';import coach from '../api/coach.js';import payments from '../api/coach-payments.js';import webhook from '../api/coach-bachs-webhook.js';import admin from '../api/coach-admin-payments.js';import {testDatabase} from '../scripts/cedar-db-fixture.mjs';
 const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 async function invoke(handler,body,user='a',extra={}){const req={method:'POST',url:'/api/coach',headers:{host:'localhost',origin:'http://localhost',authorization:'Bearer '+user},body,...extra};const res=new EventEmitter();res.headers={};res.setHeader=(k,v)=>res.headers[k]=v;res.end=text=>{res.writableEnded=true;res.data=JSON.parse(text);};await handler(req,res);return res;}
 test('API auth → Supabase quota/cost RPC → provider → settlement; payment ownership and sandbox fixtures',async()=>{
  const native=globalThis.fetch,old={...process.env};const db=await testDatabase();let fail=false,providerCalls=0;
- Object.assign(process.env,{VITE_SUPABASE_URL:'https://cedar-fixture.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',COACH_AI_ENABLED:'1',COACH_GROQ_API_KEY:'fixture-not-credential',MCP_AUTH_TOKEN:'',COACH_PAYMENT_MODE:'direct',COACH_BACHS_CHECKOUT_ENABLED:'1',COACH_BACHS_WEBHOOK_ENABLED:'1',COACH_BACHS_LIVE_ENABLED:'0',BACHS_WEBHOOK_SECRET:'local-fixture-only',BACHS_ACCOUNT_ID:'acct_fixture'});
- await db.query('insert into auth.users values($1),($2)',[a,b]);
- await db.exec("create table coach_payment_products(id text primary key,name text,purpose text,plan_id text,credits integer,duration_hours integer,amount_minor_units bigint,currency text,enabled boolean);insert into coach_payment_products values('fixture-pack','Fixture pack','credit_pack',null,3,0,2100,'NGN',true)");await db.exec("update coach_cost_policy set enabled=true;insert into coach_provider_rates values('cedar-lite','groq','openai/gpt-oss-20b',100000,500000,0,'https://fixture.invalid','TEST',now()+interval '1 day',true)");
+ Object.assign(process.env,{VITE_SUPABASE_URL:'https://cedar-fixture.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',COACH_AI_ENABLED:'1',COACH_GROQ_FREE_ONLY_CONFIRMED:'1',COACH_GROQ_API_KEY:'fixture-not-credential',MCP_AUTH_TOKEN:'',COACH_PAYMENT_MODE:'direct',COACH_BACHS_CHECKOUT_ENABLED:'1',COACH_BACHS_WEBHOOK_ENABLED:'1',COACH_BACHS_LIVE_ENABLED:'0',BACHS_WEBHOOK_SECRET:'local-fixture-only',BACHS_ACCOUNT_ID:'acct_fixture'});
+ await db.exec('alter table auth.users add column email_confirmed_at timestamptz');
+ await db.query('insert into auth.users(id,email_confirmed_at) values($1,now()),($2,now())',[a,b]);
+ for(const name of ['cedar_owner_ultra.sql','cedar_free_chat.sql'])await db.exec(readFileSync(new URL('../supabase/pending/'+name,import.meta.url),'utf8'));
+ await db.exec("create table coach_payment_products(id text primary key,name text,purpose text,plan_id text,credits integer,duration_hours integer,amount_minor_units bigint,currency text,enabled boolean);insert into coach_payment_products values('fixture-pack','Fixture pack','credit_pack',null,3,0,2100,'NGN',true)");await db.exec("update coach_cost_policy set enabled=true;update coach_models set enabled=true where model_key='cedar-lite';update coach_provider_rates set enabled=true,valid_until=now()+interval '1 day' where model_key='cedar-lite'");
  globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));const path=url.pathname;let result;
   if(url.hostname==='sandbox-api.bachs.io'){const payload=JSON.parse(init.body);assert.equal(payload.pricing.amount,'21.00');assert.equal(payload.metadata.cedar_user_id,a);return Response.json({checkout_id:'chk_newfixture',checkout_url:'https://checkout.bachs.io/c/Fixture123',status:'open'});}
-  if(url.hostname==='api.groq.com'){providerCalls++;if(fail)throw Error('Fixture timeout');return Response.json({choices:[{message:{content:'A fork attacks two targets.'}}],usage:{prompt_tokens:800,completion_tokens:20}});}
+  if(url.hostname==='api.groq.com'){const payload=JSON.parse(init.body);assert.equal(payload.model,'openai/gpt-oss-20b');assert.equal(payload.reasoning_effort,'low');providerCalls++;if(fail)throw Error('Fixture timeout');return Response.json({choices:[{message:{content:'A fork attacks two targets.'}}],usage:{prompt_tokens:800,completion_tokens:20}});}
   if(url.hostname!=='cedar-fixture.supabase.co')throw Error('Unexpected network '+url.hostname);
   const headers=new Headers(init.headers);
   if(path==='/auth/v1/user'){const who=headers.get('authorization');return who==='Bearer a'||who==='Bearer b'?Response.json({id:who.endsWith('a')?a:b}):Response.json({}, {status:401});}
@@ -41,6 +43,8 @@ test('API auth → Supabase quota/cost RPC → provider → settlement; payment 
   process.env.COACH_AI_ENABLED='1';
   const turn={question:'Explain a fork',fen:new Chess().fen(),modelKey:'cedar-lite',requestKey:randomUUID()};
   const response=await invoke(coach,turn);assert.equal(response.statusCode,200);assert.equal(response.data.provider,'groq');assert.equal(response.data.engineVerified,false);assert.equal(response.data.creditsUsed,1);
+  const paid=(await db.query('select reserved_microusd,charged_microusd from coach_cost_operations')).rows;assert.equal(paid.length,1);assert.equal(Number(paid[0].reserved_microusd),0);assert.equal(Number(paid[0].charged_microusd),0);
+  process.env.COACH_GROQ_FREE_ONLY_CONFIRMED='0';assert.equal((await invoke(coach,{...turn,requestKey:randomUUID()},'b')).statusCode,503);assert.equal(providerCalls,1);process.env.COACH_GROQ_FREE_ONLY_CONFIRMED='1';
   const duplicate=await invoke(coach,turn);assert.equal(duplicate.statusCode,429);assert.equal(providerCalls,1);
   assert.equal((await invoke(coach,{...turn,requestKey:randomUUID(),modelKey:'cedar-master'})).statusCode,403);
   assert.equal((await invoke(coach,turn,'invalid')).statusCode,401);
