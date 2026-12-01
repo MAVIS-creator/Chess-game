@@ -67,7 +67,12 @@ const escapeHtml = (value: string) =>
 const renderAuth = () => {
   const pathname=window.location.pathname.replace(/\/+$/,"")||"/";
   const staffEntry=pathname==="/admin"||new URLSearchParams(window.location.search).get("mode")==="admin";
-  const membership=new URLSearchParams(window.location.search).get("membership")||"";
+  const authQuery=new URLSearchParams(window.location.search);
+  const requestedMode=authQuery.get("mode")||"";
+  const requestedTab=authQuery.get("tab")||"overview";
+  const hubTabs=["overview","billing","progress","library","privacy","notifications","rewards","help","training","connections","notebook"] as const;
+  const safeTab=hubTabs.find(t=>t===requestedTab)||"overview";
+  const membership=authQuery.get("membership")||"";
   const membershipQuery=["advanced_daily","advanced_weekly","master_daily","master_weekly"].includes(membership)?"?mode=support&membership="+membership:"";
   if(staffEntry || pathname==="/login")authMode="login";
   else if(pathname==="/signup")authMode="signup";
@@ -77,7 +82,8 @@ const renderAuth = () => {
     mode:authMode,staff:staffEntry,playerName,error:authError,notice:authNotice
   });
 
-  if(membershipQuery)for(const a of app.querySelectorAll<HTMLAnchorElement>('a[href="/login"],a[href="/signup"]'))a.href=a.getAttribute("href")+membershipQuery;
+  const returnQuery=membershipQuery||(requestedMode==="hub"?"?mode=hub&tab="+safeTab:requestedMode==="support"?"?mode=support":["coach","coach-arena"].includes(requestedMode)?"?mode=coach-arena":"");
+  if(returnQuery)for(const a of app.querySelectorAll<HTMLAnchorElement>('a[href="/login"],a[href="/signup"]'))a.href=a.getAttribute("href")+returnQuery;
   const nameInput=app.querySelector<HTMLInputElement>("#auth-player-name");
   const passwordInput=app.querySelector<HTMLInputElement>("#auth-password");
   const submitButton=app.querySelector<HTMLButtonElement>("#auth-submit");
@@ -114,14 +120,16 @@ const renderAuth = () => {
         authMode="login";
         authError="";
         authNotice="Account created. Check your email for a confirmation link before signing in.";
-        window.history.replaceState(null,"","/login"+membershipQuery);
+        window.history.replaceState(null,"","/login"+returnQuery);
         renderAuth();return;
       }
       activePlayer=signedIn;
       authError="";authNotice="";
       playerName=signedIn.displayName;
       if(staffEntry)renderCedarAdmin();
-      else if(membershipQuery){window.history.replaceState(null,"","/"+membershipQuery);renderCedarSupport();}
+      else if(membershipQuery||requestedMode==="support"){window.history.replaceState(null,"","/"+returnQuery);renderCedarSupport();}
+      else if(requestedMode==="hub"){void renderCedarHub(safeTab);}
+      else if(["coach","coach-arena"].includes(requestedMode)){void renderCoach();}
       else{
         window.history.replaceState(null,"","/");
         await loadCedarHome();
@@ -134,6 +142,7 @@ const renderAuth = () => {
 };
 
 const renderForgotPassword = () => {
+  document.title="Forgot password | Cedar Chess";
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   document.body.classList.remove("game-mode");
@@ -165,7 +174,7 @@ const renderForgotPassword = () => {
   `;
 
   document.querySelector<HTMLButtonElement>("#recovery-back")?.addEventListener("click", () => {
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", "/login");
     renderAuth();
   });
   document.querySelector<HTMLFormElement>("#forgot-password-form")?.addEventListener("submit", async (event) => {
@@ -199,6 +208,7 @@ const renderPasswordRecovery = () => {
     renderForgotPassword();
     return;
   }
+  document.title="Reset password | Cedar Chess";
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   document.body.classList.remove("game-mode");
@@ -251,7 +261,7 @@ const renderPasswordRecovery = () => {
       authMode = "login";
       authError = "";
       authNotice = "Password changed successfully. Sign in using your new password.";
-      window.history.replaceState(null, "", window.location.pathname);
+      window.history.replaceState(null, "", "/login");
       renderAuth();
     } catch (error) {
       if (status) status.textContent = error instanceof Error ? error.message : "Password reset failed.";
@@ -1303,7 +1313,7 @@ const initApp = async () => {
     return;
   }
 
-  if(window.location.pathname==="/forgot-password"){
+  if(window.location.pathname==="/forgot-password"||window.location.pathname==="/reset-password"){
     renderForgotPassword();return;
   }
 
@@ -1339,7 +1349,7 @@ const initApp = async () => {
   const publicPath=window.location.pathname.replace(/\/+$/,"")||"/";
   if(publicPath==="/login"||publicPath==="/signup"||publicPath==="/admin"||
      searchParams.get("mode")==="admin"||searchParams.get("mode")==="hub"||
-     searchParams.get("mode")==="coach-arena"||searchParams.get("mode")==="support"){
+     ["coach","coach-arena"].includes(searchParams.get("mode")||"")||searchParams.get("mode")==="support"){
     renderAuth();
   }else{
     renderPublicLanding(app);

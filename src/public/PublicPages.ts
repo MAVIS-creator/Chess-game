@@ -43,15 +43,14 @@ const esc = (input: string) =>
 function publicNav(page: "home" | "login" | "signup" | "staff") {
   const staff=page==="staff";
   return '<header class="cedar-public-header">' +
-    '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/">Home</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/help">Help Center</a></nav></details>' +
+    '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/">Home</a><a href="/features">Features</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/about">About</a><a href="/help">Help Center</a><a href="/status">Service status</a></nav></details>' +
     '<a class="cedar-public-brand" href="/" aria-label="Cedar Chess home">' +
       '<span class="cedar-public-brand-mark" aria-hidden="true">♞</span>' +
       '<span><strong>Cedar Chess</strong><small>PLAY · LEARN · IMPROVE</small></span></a>' +
     '<nav class="cedar-public-links" aria-label="Main navigation">' +
       '<a href="/"'+(page==="home"?' aria-current="page"':'')+'>Home</a>' +
-      '<a href="/features">Features</a>' +
-      '<a href="/learn">Learn chess</a>' +
-      '<a href="/plans">Plans</a>' +
+      '<a href="/features">Features</a><a href="/play">Play</a><a href="/coach">AI Coach</a>' +
+      '<a href="/learn">Learn</a><a href="/plans">Plans</a><a href="/about">About</a>' +
     '</nav>' +
     '<div class="cedar-public-auth-actions">' +
       (staff ? '<span class="cedar-public-staff-label">Secure staff sign-in</span>' :
@@ -69,8 +68,8 @@ function publicNav(page: "home" | "login" | "signup" | "staff") {
 export function renderPublicLanding(root: HTMLElement) {
   document.title="Cedar Chess | Play, learn and improve";
   root.innerHTML=[
-    '<main class="cedar-public-site cedar-public-landing">',
-    publicNav("home"),
+    '<main id="content" class="cedar-public-site cedar-public-landing">',
+    '<a class="cedar-skip" href="#features">Skip to features</a>',publicNav("home"),
     '<section class="cedar-public-hero" id="home">',
       '<div class="cedar-public-hero-copy">',
         '<span class="cedar-public-eyebrow"><span class="cedar-live-dot"></span> YOUR BOARD. YOUR NEXT MOVE.</span>',
@@ -101,10 +100,10 @@ export function renderPublicLanding(root: HTMLElement) {
         '<h2>Everything you need to keep improving.</h2>',
         '<p>Play first. Understand your games next. Use the coach only when you need it.</p></div>',
       '<div class="cedar-public-feature-grid">',
-        '<article class="cedar-public-feature"><div class="cedar-feature-icon">♜</div><h3>Challenge Cedar AI</h3><p>Choose your difficulty and piece color. Play on the normal Cedar chessboard with an engine-backed opponent.</p></article>',
-        '<article class="cedar-public-feature"><div class="cedar-feature-icon blue">♘</div><h3>Optional Coach Arena</h3><p>Explore moves, import completed games and get guided chess explanations. Enhanced AI and voice features launch separately.</p></article>',
-        '<article class="cedar-public-feature"><div class="cedar-feature-icon">▤</div><h3>Your own game library</h3><p>Keep your completed matches and imported PGNs together, then open a saved game for deeper review.</p></article>',
-        '<article class="cedar-public-feature"><div class="cedar-feature-icon blue">◈</div><h3>Track real progress</h3><p>See your saved game results, train with personal goals and keep account, credits and privacy settings in one place.</p></article>',
+        '<article class="cedar-public-feature"><div class="cedar-feature-icon">♜</div><h3>Challenge Cedar AI</h3><p>Choose your difficulty and piece color. Play on the normal Cedar chessboard with a Stockfish 19-backed opponent.</p><a class="cedar-feature-link" href="/play">Explore play</a></article>',
+        '<article class="cedar-public-feature"><div class="cedar-feature-icon blue">♘</div><h3>Optional Coach Arena</h3><p>Explore moves, import completed games and get guided chess explanations. Enhanced AI and voice features launch separately.</p><a class="cedar-feature-link" href="/coach">Explore Coach Arena</a></article>',
+        '<article class="cedar-public-feature"><div class="cedar-feature-icon">▤</div><h3>Your own game library</h3><p>Keep your completed matches and imported PGNs together, then open a saved game for deeper review.</p><a class="cedar-feature-link" href="/analysis">Learn about analysis</a></article>',
+        '<article class="cedar-public-feature"><div class="cedar-feature-icon blue">◈</div><h3>Track real progress</h3><p>See your saved game results, train with personal goals and keep account, credits and privacy settings in one place.</p><a class="cedar-feature-link" href="/learn">Browse learning guides</a></article>',
       '</div>',
     '</section>',
     '<section id="how-it-works" class="cedar-public-section cedar-public-steps-section">',
@@ -122,14 +121,16 @@ export function renderPublicLanding(root: HTMLElement) {
       '<div class="cedar-public-plan-preview"><strong>Start with Cedar Play</strong><span>Free chess and your own game history</span>',
         '<a href="/signup" class="cedar-public-primary">Join Cedar free</a></div>',
     '</section>',
+    '<section class="cedar-public-section cedar-public-learning"><div class="cedar-public-section-intro"><span class="cedar-public-eyebrow">LEARN AT YOUR PACE</span><h2>Build stronger chess habits.</h2><p>Read a guide, practise a position, and review the choices you made.</p></div><div class="cedar-public-learning-links"><a href="/rules">Chess rules</a><a href="/openings">Openings</a><a href="/tactics">Tactics</a><a href="/strategy">Strategy</a><a href="/endgames">Endgames</a><a href="/calculation">Calculation</a></div></section>',
+    '<section class="cedar-public-section cedar-public-updates"><h2>From the first move to Coach Arena</h2><p>Follow Cedar’s development history from May 2026. Upcoming neural voice and enhanced coaching features are listed separately from recorded milestones.</p><a class="cedar-public-secondary" href="/changelog">Changelog &amp; release notes</a> <a class="cedar-public-secondary" href="/roadmap">Roadmap</a></section>',
     '<section id="contact" class="cedar-public-contact">',
       '<div><span class="cedar-public-eyebrow">LET’S KEEP IMPROVING</span><h2>Questions about Cedar?</h2>',
       '<p>Explore the project or report an issue. Do not share passwords, account details or bank references in public issues.</p></div>',
-      '<a href="https://github.com/MAVIS-creator/Chess-game/issues/new" target="_blank" rel="noopener noreferrer" class="cedar-public-secondary">Contact &amp; feedback</a>',
+      '<a href="/feedback" class="cedar-public-secondary">Contact &amp; feedback</a>',
     '</section>',
     '<footer class="cedar-public-footer"><span>♞ Cedar Chess · Play with purpose.</span>',
       '<span><a href="/login">Log in</a> · <a href="/signup">Sign up</a> · <a href="/admin">Staff access</a></span>',
-      '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a> · <a href="/changelog">Changelog</a> · <a href="/roadmap">Roadmap</a></nav>',
+      '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a> · <a href="/changelog">Changelog</a> · <a href="/roadmap">Roadmap</a> · <a href="/status">Service status</a> · <a href="/contact">Contact</a> · <a href="/faq">FAQ</a></nav>',
       '<button type="button" data-cookie-preferences>Cookie preferences</button>',
     '</footer>',
     '</main>'
@@ -149,7 +150,7 @@ export function renderPublicAuth(root: HTMLElement,options:{
   const signup=mode==="signup"&&!staff;
   document.title=(staff?"Staff sign in":signup?"Create account":"Log in")+" | Cedar Chess";
   root.innerHTML=[
-    '<main class="cedar-public-site cedar-auth-page" data-auth-page="'+(staff?"staff":mode)+'">',
+    '<main id="content" class="cedar-public-site cedar-auth-page" data-auth-page="'+(staff?"staff":mode)+'">',
     publicNav(staff?"staff":mode),
     '<div class="cedar-public-auth-layout">',
       '<section class="cedar-public-auth-intro">',

@@ -1,0 +1,15 @@
+# Cedar redesign release gate — December 2026
+
+Draft PR #19 is an implementation branch, not a production release. Preserve current main and avoid unverified availability claims.
+
+## Required before merge/deploy
+- Exact-head GitHub build (TypeScript, chess rules, provider fixtures, public metadata, contrast, offline browser widths) and security review; investigate actionable reviewer findings.
+- Verify Vercel preview Ready, route HTTP responses, public links, actual 2D/3D labels, gameplay both sides, coached opponent/reset/undo, mobile layout, auth redirect, support navigation, chat persistence and credit error handling. CI fixture success is not signed-in production proof.
+- Apply pending SQL only after backup/restore rehearsal, isolated regression and review: private owner Ultra, external username associations. Verify role and consent boundaries, account export/delete, correct ownership and transaction accounting. Preserve disabled paid plans.
+- Verify actual provider pricing records, cost policy and model entitlement. Owner Ultra reuses Master accounting limits, does not override global limits. Verify active wallet and signed-in retrieval. Do not expose credentials.
+- Audit existing GCP resources and costs before any paid call. Preserve Stockfish; verify pinned Kokoro and Chatterbox T4 endpoints, private identity, female reference rights, GPU shutdown lifecycle, actual audio and no duplicate charges. Respect existing cumulative $50 setup and $30/month target. Do not enable neural voice until canaries pass.
+- Confirm all changed pages and auth states, accessibility and responsive rendered comparisons against approved Stitch export. Initial training is limited; OAuth, auto sync, advanced diagnostic grading, durable cross-device chat conflict handling and complete design parity remain follow-ups.
+- Production smoke tests and rollback plan; no formal version tag or announcement until verified. Keep upcoming work on Roadmap, not historical releases.
+
+## Deployment note
+The /status route is an informational page, not a live uptime monitor. /503 is a noindex fallback template; actual HTTP 503 must be sent by the failing service or hosting maintenance mechanism. No change to the 10-function architecture. No paid calls or SQL application in Phase 8.

@@ -42,3 +42,11 @@ assert.match(changes,/In development · December 2026/);
 assert.match(changes,/github\.com\/MAVIS-creator\/Chess-game\/pull\/17/);
 assert.equal((changes.match(/class="cedar-release-entry"/g)||[]).length,9);
 assert.match(await readFile('dist/roadmap.html','utf8'),/not released features/);
+
+for(const slug of ['status','feedback','calculation'])assert.ok(pages.some(p=>p[0]===slug));
+assert.match(changes,/data-release-filters/);assert.match(changes,/data-category=/);
+assert.match(await readFile('dist/503.html','utf8'),/noindex,nofollow/);assert.ok(!siteMap.includes('/503<'));
+assert.match(await readFile('dist/learn.html','utf8'),/href="\/calculation"/);
+assert.match(await readFile('dist/coach.html','utf8'),/mode=coach-arena/);
+assert.ok(!siteMap.includes('/reset-password'));
+const config=JSON.parse(await readFile('vercel.json','utf8'));assert.ok(config.rewrites.some(r=>r.source==='/reset-password'&&r.destination==='/app-shell'));
