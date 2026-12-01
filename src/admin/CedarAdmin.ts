@@ -3,13 +3,14 @@ import "./cedarAdmin.css";
 
 type Role = "owner" | "moderator" | "support";
 type Section = "overview" | "players" | "matches" | "ai" | "plans" |
- "finance" | "support" | "knowledge" | "security" | "staff" | "audit";
+ "finance" | "support" | "knowledge" | "security" | "staff" | "audit" | "infrastructure";
 type Data = Record<string, any>;
 const sections: Array<{key:Section;label:string;roles:Role[]}> = [
  {key:"overview",label:"Overview",roles:["owner","moderator","support"]},
  {key:"players",label:"Players",roles:["owner","moderator"]},
  {key:"matches",label:"Matches",roles:["owner","moderator"]},
  {key:"ai",label:"AI & usage",roles:["owner"]},
+ {key:"infrastructure",label:"Infrastructure",roles:["owner"]},
  {key:"plans",label:"Plans & limits",roles:["owner"]},
  {key:"finance",label:"Payments & credits",roles:["owner"]},
  {key:"support",label:"Support inbox",roles:["owner","moderator","support"]},
@@ -51,15 +52,16 @@ const add=(parent:HTMLElement,title:string,desc:string,chip="")=>{
 };
 export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  document.body.classList.add("cedar-admin-mode");
- let dead=false,role:Role|null=null,current:Section="overview",page=1,serial=0;
+ let dead=false,role:Role|null=null,current:Section="overview",page=1,serial=0,changing=false;
+ document.title="Administration | Cedar Chess";
  root.innerHTML=[
   '<main class="ca-shell">',
   '<header class="ca-header"><div class="ca-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>OPERATIONS CENTRE</small></div></div>',
   '<div class="ca-header-actions"><span id="ca-role">SECURE ACCESS</span><button id="ca-refresh">Refresh</button><button id="ca-back">← Back to Cedar</button></div></header>',
   '<section class="ca-hero"><small>SITE-WIDE ADMINISTRATION</small><h1>Control centre.</h1>',
   '<p>Manage the chess platform, Coach Arena, credits, support, payments and access with verified roles and audit history.</p></section>',
-  '<nav class="ca-nav" id="ca-nav" aria-label="Administration sections"></nav>',
-  '<p id="ca-message" role="status" aria-live="polite"></p><div id="ca-content"></div>',
+  '<div class="ca-workspace"><nav class="ca-nav" id="ca-nav" aria-label="Administration sections"></nav>',
+  '<div class="ca-main"><h2 id="ca-section-title">Overview</h2><p id="ca-message" role="status" aria-live="polite"></p><div id="ca-content"></div></div></div>',
   '<footer class="ca-footer">Server-authorized • User privacy protected • Changes are audited</footer></main>'
  ].join("");
  const content=root.querySelector<HTMLElement>("#ca-content")!;
@@ -68,10 +70,11 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  async function fetchJson(path:string,opts:RequestInit={}):Promise<Data>{
   const auth=await getApiAuthHeaders();
   if(!auth.Authorization)throw Error("Your Cedar session has expired.");
-  const response=await fetch(path,{...opts,cache:"no-store",headers:{...auth,...(opts.headers||{})}});
+  const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),15000);
+  try{const response=await fetch(path,{...opts,cache:"no-store",headers:{...auth,...(opts.headers||{})},signal:controller.signal});
   const data=await response.json().catch(()=>({error:"Invalid server response"}));
-  if(!response.ok)throw Error(data.error||"Request denied");
-  return data;
+  if(!response.ok)throw Error(data.error||"Request denied");return data;
+  }catch(error){if(controller.signal.aborted)throw Error(opts.method==="POST"?"Request timed out. Check the record before retrying.":"Service timed out. Retry this page.");throw error;}finally{window.clearTimeout(timer);}
  }
  const get=(section:string,extra="")=>fetchJson("/api/cedar-admin?section="+encodeURIComponent(section)+extra);
  const post=(input:Data)=>fetchJson("/api/cedar-admin",{method:"POST",body:JSON.stringify(input)});
@@ -83,10 +86,10 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  const reason=()=>label("Reason for change (10+ characters)");
  const intField=(name:string,value=0)=>{const f=label(name,String(value),"number");f.input.min="0";f.input.step="1";return f;};
  async function change(promise:()=>Promise<unknown>,confirmText=""){
-  if(confirmText&&!window.confirm(confirmText))return;
-  notice("Validating permissions and saving…");
-  try{await promise();notice("Update recorded.");await load(current);}
-  catch(error){notice(error instanceof Error?error.message:"Update could not be completed");}
+  if(changing||(confirmText&&!window.confirm(confirmText)))return;
+  changing=true;notice("Validating permissions and saving…");
+  try{await promise();if(!dead){await load(current);notice("Update recorded.");}}
+  catch(error){notice(error instanceof Error?error.message:"Update could not be completed");}finally{changing=false;}
  }
  const action=(c:HTMLElement,title:string,fn:()=>void,kind="")=>c.append(button(title,fn,kind));
  function renderOverview(d:Data){
@@ -99,13 +102,15 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    ["Payments",d.stats?.pendingPayments,"Pending confirmation"],
    ["AI calls",d.stats?.aiRequests,"Tracked requests"]
   ]){
-   const c=el("div","","ca-stat");c.append(el("small",n),el("strong",val(v)),el("small",x));grid.append(c);
+   if(role==="support"&&n!=="Open tickets")continue;
+   if(role!=="owner"&&["Payments","AI calls"].includes(n))continue;
+   const c=el("div","","ca-stat");c.append(el("small",n),el("strong",val(v)),el("small",v==null?"Unavailable":x));grid.append(c);
   }
   content.append(grid);
   const c=card("Administrative actions",
    "Payments and AI statistics are restricted to the owner; support staff only see their authorized areas.");
   action(c,"Open support inbox",()=>{void load("support");});
-  if(role==="owner")action(c,"Inspect payments",()=>{void load("finance");});
+  if(role==="owner"){action(c,"Inspect payments",()=>{void load("finance");});action(c,"Infrastructure readiness",()=>{void load("infrastructure");});}
   card("Security principle",
    "Users cannot gain privileges by changing the URL or local browser data. Every administrative API call checks its database role.");
  }
@@ -113,11 +118,16 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   const c=card("Player accounts","Browse recent users or search by the exact account UUID.");
   const id=label("Search account UUID");
   c.append(id.field,button("Inspect account",()=>{void showPlayer(id.input.value.trim());}));
-  for(const u of d.users||[]){
-   const row=add(c,val(u.displayName),val(u.email)+" · "+val(u.id),
+  const search=label("Filter this page by name, email or UUID");const listing=el("div");c.append(search.field,listing);
+  const render=()=>{listing.replaceChildren();const query=search.input.value.toLowerCase().trim();
+  const users=(d.users||[]).filter((u:Data)=>[u.displayName,u.email,u.id].join(" ").toLowerCase().includes(query));
+  if(!users.length)listing.append(el("p","No matching accounts on this page.","ca-muted"));
+  for(const u of users){
+   const row=add(listing,val(u.displayName),val(u.email)+" · "+val(u.id),
     u.staffRole|| (u.restrictions?.length?"Restricted":"Active"));
    row.append(button("Manage",()=>{void showPlayer(val(u.id));}));
   }
+  };search.input.addEventListener("input",render);render();
   const foot=el("div","","ca-actions");
   foot.append(button("Previous",()=>{page=Math.max(1,page-1);void load("players");}),
    button("Next",()=>{page=Math.min(10,page+1);void load("players");}));
@@ -125,12 +135,13 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  }
  async function showPlayer(id:string){
   if(!uuid.test(id)){notice("Enter a valid UUID.");return;}
-  content.replaceChildren();notice("Retrieving player record…");
+  const request=++serial;content.replaceChildren();notice("Retrieving player record…");
   try{
    const d=await get("player","&userId="+encodeURIComponent(id));
-   if(dead)return;notice("");
+   if(dead||request!==serial)return;notice("");
    const c=card(val(d.user?.displayName),val(d.user?.email)+" · "+id);
    add(c,"Credit balance",val(d.wallet?.available_credits||0)+" standard credits");
+   if(role==="owner")add(c,"Private Ultra",d.ownerUltra===true?"Verified owner entitlement · Master accounting limits":d.ownerUltra===false?"Not assigned":"Entitlement verification unavailable");
    for(const e of d.entitlements||[])add(c,"Plan: "+val(e.plan_id),"Expiry: "+when(e.expires_at),val(e.status));
    for(const b of d.bonusCredits||[])add(c,"Bonus credits",val(b.credits_remaining)+" left","Expires "+when(b.expires_at));
    for(const r of d.restrictions||[])add(c,"Restriction: "+val(r.scope),val(r.reason),
@@ -210,6 +221,20 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   const calls=card("Recent metered requests","Token counts and status, not private conversations.");
   for(const x of d.requests||[])add(calls,val(x.model_key)+" · "+val(x.tier_id),
    val(x.output_tokens)+" output tokens · "+when(x.created_at),val(x.status));
+ }
+ function renderInfrastructure(d:Data){
+  const r=d.readiness||{};
+  const c=card("Deployment readiness","Configuration and accounting only. This screen does not start instances, call providers or claim live health.");
+  add(c,"Accounting",r.accountingReady?"Enabled":d.accountingUnavailable?"Unavailable":"Disabled");
+  add(c,"Verified provider rates",val(r.verifiedRateCount));add(c,"Conversational AI",r.aiEnabled?"Flag enabled":"Disabled");
+  add(c,"Neural voice",r.voiceEnabled?"Flag enabled":"Disabled",val(r.voicePolicy));
+  add(c,"Published rights-reviewed knowledge",val(d.publishedKnowledge));add(c,"Configuration checked",when(d.checkedAt));
+  const providers=card("AI providers","Credentials are never displayed. A configured key is not proof that a model responds.");
+  for(const x of r.providers||[])add(providers,val(x.provider),x.credentialConfigured?"Credential configured":"Credential missing");
+  const voices=card("CPU and GPU voice services","No automatic paid health probes. Runtime, latency and instance counts are not measured here.");
+  for(const x of r.voices||[])add(voices,x.key==="cedar-kokoro"?"Kokoro · CPU":"Chatterbox · GPU",(x.enabled?"Flag enabled":"Flag disabled")+" · "+(x.endpointConfigured?"Endpoint configured":"Endpoint missing")+" · "+(x.rateVerified?"Rate verified":"Rate missing"),x.routingReady?"Routing eligible":"Not ready");
+  const sf=card("Stockfish service","External engine configuration; actual live health requires a separate authorized test.");
+  add(sf,"Endpoint",r.stockfish?.endpointConfigured?"Configured":"Missing");add(sf,"Authentication",r.stockfish?.credentialConfigured?"Configured":"Missing");
  }
  function renderPlans(d:Data){
   const c=card("Coaching plans & usage limits",
@@ -433,22 +458,25 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  function renderSupport(d:Data){
   const c=card("Support inbox","Handle requests and account appeals without accessing private coaching chats.");
   const tickets=d.tickets||[];
+  const search=label("Search ticket subjects");const filter=select("Status",[["all","All"],["open","Open"],["awaiting_student","Awaiting player"],["resolved","Resolved"]]);
+  const list=el("div");c.append(search.field,filter.field,list);
+  const render=()=>{list.replaceChildren();const matching=tickets.filter((t:Data)=>!String(t.subject||"").toLowerCase().startsWith("[membership request]")&&(filter.menu.value==="all"||t.status===filter.menu.value)&&String(t.subject||"").toLowerCase().includes(search.input.value.toLowerCase().trim()));
+  if(!matching.length)list.append(el("p","No matching support tickets.","ca-muted"));
+  for(const ticket of matching){const row=add(list,val(ticket.subject),val(ticket.user_id)+" · "+when(ticket.updated_at),val(ticket.status));row.append(button("Open chat",()=>{void openTicket(ticket.id);}));}};
+  search.input.addEventListener("input",render);filter.menu.addEventListener("change",render);render();
   const membership=(t:Data)=>String(t.subject||"").toLowerCase().startsWith("[membership request]");
   if(role==="owner"){
    const requests=card("Membership requests","Private enquiries, not payment confirmations. Reply here. Do not grant paid access until availability and lawful payment are verified.");
    for(const t of tickets.filter(membership))add(requests,val(t.subject),val(t.user_id)+" · "+when(t.updated_at),val(t.status)).append(button("Open private chat",()=>{void openTicket(t.id);}));
    if(!tickets.some(membership))requests.append(el("p","No membership requests yet.","ca-muted"));
   }
-  for(const ticket of tickets.filter((t:Data)=>!membership(t))){
-   const row=add(c,val(ticket.subject),val(ticket.user_id)+" · "+when(ticket.updated_at),val(ticket.status));
-   row.append(button("Open chat",()=>{void openTicket(ticket.id);}));
-  }
+
  }
  async function openTicket(id:string){
-  notice("Loading support conversation…");content.replaceChildren();
+  const request=++serial;notice("Loading support conversation…");content.replaceChildren();
   try{
    const d=await fetchJson("/api/cedar-support?ticketId="+encodeURIComponent(id));
-   if(dead)return;notice("");
+   if(dead||request!==serial)return;notice("");
    const c=card(val(d.ticket?.subject),val(d.ticket?.status)+" · "+val(d.ticket?.user_id));
    const thread=el("div","","ca-thread");
    for(const m of d.messages||[]){
@@ -476,9 +504,10 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
  async function load(section:Section){
   if(!role || !sections.some(x=>x.key===section&&x.roles.includes(role!)))return;
   current=section;const request=++serial;
+  const title=sections.find(s=>s.key===section)!.label;root.querySelector<HTMLElement>("#ca-section-title")!.textContent=title;document.title=title+" | Cedar Administration";
   content.replaceChildren(el("p","Loading "+section+"…","ca-muted"));notice("");
   for(const b of root.querySelectorAll<HTMLButtonElement>("[data-ca-section]")){
-   b.classList.toggle("active",b.dataset.caSection===section);
+   b.classList.toggle("active",b.dataset.caSection===section);b.setAttribute("aria-current",b.dataset.caSection===section?"page":"false");
   }
   try{
    const d=await get(section,section==="players"?"&page="+page:"");
@@ -489,6 +518,7 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
     case "players":renderPlayers(d);break;
     case "matches":renderMatches(d);break;
     case "ai":renderAi(d);break;
+    case "infrastructure":renderInfrastructure(d);break;
     case "plans":renderPlans(d);break;
     case "finance":renderFinance(d);break;
     case "support":renderSupport(d);break;
@@ -514,9 +544,9 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
    role=d.role as Role;
    root.querySelector<HTMLElement>("#ca-role")!.textContent=role!.toUpperCase();
    const nav=root.querySelector<HTMLElement>("#ca-nav")!;
-   for(const s of sections.filter(x=>x.roles.includes(role!))){
-    const b=button(s.label,()=>{void load(s.key);});b.dataset.caSection=s.key;nav.append(b);
-   }
+   nav.replaceChildren();
+   const groups:Array<[string,Section[]]>=[["Workspace",["overview","players","matches","support"]],["Coaching & commerce",["ai","infrastructure","plans","finance","knowledge"]],["Access & security",["security","staff","audit"]]];
+   for(const [label,keys] of groups){const allowed=sections.filter(s=>keys.includes(s.key)&&s.roles.includes(role!));if(!allowed.length)continue;nav.append(el("div",label,"ca-nav-group"));for(const key of keys){const s=allowed.find(x=>x.key===key);if(!s)continue;const b=button(s.label,()=>{void load(s.key);});b.dataset.caSection=s.key;nav.append(b);}}
    await load("overview");
   }catch(error){
    content.replaceChildren();

@@ -1,11 +1,12 @@
+import {adminReadiness} from "../server/cedar/_adminReadiness.js";
 import {pattern as membershipPattern} from "../server/cedar/_membershipRequests.js";
 import { sendJson } from "../server/cedar/_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
 import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail} from "../server/cedar/_membership.js";
 
 const sections=new Set(["overview","players","player","matches","ai","finance","plans","support",
-  "knowledge","security","staff","audit"]);
-const ownerOnly=new Set(["ai","finance","plans","knowledge","staff","audit"]);
+  "knowledge","security","staff","audit","infrastructure"]);
+const ownerOnly=new Set(["ai","finance","plans","knowledge","staff","audit","infrastructure"]);
 const norm=(s,max=500)=>typeof s==="string"?s.trim().slice(0,max):"";
 const jsonBody=req=>{
   if(typeof req.body==="string") {
@@ -54,12 +55,12 @@ export default async function handler(req,res) {
         return sendJson(res,403,{error:"Staff role cannot access this section"});
       if(section==="overview"){
         const [users,matches,archives,tickets,payments,requests]=await Promise.all([
-          db.auth.admin.listUsers({page:1,perPage:1}).then(x=>x.data?.total||0),
-          count(db,"cedar_match_history"),count(db,"cedar_coach_game_archive"),
-          db.from("coach_support_tickets").select("*",{head:true,count:"exact"}).eq("status","open")
-            .then(x=>x.count||0),
-          role==="owner" ? db.from("coach_payments").select("*",{head:true,count:"exact"}).eq("status","pending").then(x=>x.count||0) : Promise.resolve(null),
-          role==="owner"?count(db,"coach_ai_requests"):Promise.resolve(null)
+          role==="support"?Promise.resolve(null):db.auth.admin.listUsers({page:1,perPage:1}).then(x=>x.error?null:x.data?.total??null),
+          role==="support"?Promise.resolve(null):count(db,"cedar_match_history").catch(()=>null),
+          role==="support"?Promise.resolve(null):count(db,"cedar_coach_game_archive").catch(()=>null),
+          (async()=>{let query=db.from("coach_support_tickets").select("*",{head:true,count:"exact"}).eq("status","open");if(role!=="owner")query=query.not("subject","ilike",membershipPattern);const r=await query;return r.error?null:r.count??null;})(),
+          role==="owner" ? db.from("coach_payments").select("*",{head:true,count:"exact"}).eq("status","pending").then(x=>x.error?null:x.count??null) : Promise.resolve(null),
+          role==="owner"?count(db,"coach_ai_requests").catch(()=>null):Promise.resolve(null)
         ]);
         return sendJson(res,200,{section,role,stats:{
           users,matches,archivedGames:archives,openTickets:tickets,
@@ -70,12 +71,13 @@ export default async function handler(req,res) {
         const page=Math.min(10,Math.max(1,Number(req.query?.page)||1));
         const users=await listUsers(db,page);
         const ids=users.map(x=>x.id);
-        const [{data:restrictions},{data:staff}]=await Promise.all([
+        const [{data:restrictions,error:restrictionError},{data:staff,error:staffError}]=await Promise.all([
           db.from("cedar_account_restrictions").select("user_id,scope,expires_at,lifted_at")
             .in("user_id",ids.length?ids:["00000000-0000-0000-0000-000000000000"]),
           db.from("coach_admin_roles").select("user_id,role")
             .in("user_id",ids.length?ids:["00000000-0000-0000-0000-000000000000"])
         ]);
+        if(restrictionError||staffError)throw Error("Unable to verify player restrictions or staff roles");
         return sendJson(res,200,{section,page,users:users.map(u=>({
           ...u,staffRole:staff?.find(x=>x.user_id===u.id)?.role||null,
           restrictions:(restrictions||[]).filter(x=>x.user_id===u.id && !x.lifted_at
@@ -101,7 +103,9 @@ export default async function handler(req,res) {
             .eq("user_id",id).gt("expires_at",new Date().toISOString()).limit(15)
         ]);
         if(authResult.error || !authResult.data?.user)return sendJson(res,404,{error:"User not found"});
-        return sendJson(res,200,{section,user:{
+        if([wallet,usage,entitlements,restrictions,matches,gifts].some(x=>x.error))throw Error("Unable to verify player account details");
+        const ultra=role==="owner"?await db.rpc("coach_owner_ultra",{p_user:id}):null;
+        return sendJson(res,200,{section,ownerUltra:ultra&&!ultra.error?ultra.data===true:null,user:{
           id,email:authResult.data.user.email||"",createdAt:authResult.data.user.created_at,
           displayName:authResult.data.user.user_metadata?.display_name||"Player"
         },wallet:wallet.data||null,usage:usage.data||[],entitlements:entitlements.data||[],
@@ -114,6 +118,11 @@ export default async function handler(req,res) {
             "id,player_id,player_name,difficulty,result,move_count,status_text,created_at",35),
           archives:await records(db,"cedar_coach_game_archive",
             "id,user_id,player_color,human_result,difficulty,move_count,created_at",25)});
+      }
+      if(section==="infrastructure"){
+        const cost=await db.rpc("coach_cost_overview");
+        const knowledge=await db.from("coach_knowledge").select("id",{head:true,count:"exact"}).eq("published",true).eq("rights_reviewed",true);
+        return sendJson(res,200,{section,readiness:adminReadiness(process.env,cost.error?null:cost.data),accountingUnavailable:Boolean(cost.error),publishedKnowledge:knowledge.error?null:knowledge.count??null,checkedAt:new Date().toISOString()});
       }
       if(section==="ai"){
         const cost=await db.rpc("coach_cost_overview");
