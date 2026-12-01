@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { permittedModel, beginOperation, settleOperation, inputBound } from "../server/cedar/_coachCost.js";
 import { engineEvidence,legalPv } from "../server/cedar/_coachEngine.js";
 import { voiceRoute } from "../server/cedar/_voiceRoute.js";
+import {coachProviderConfig,coachProviderConfigured,vertexRequest} from "../server/cedar/_coachProviders.js";
 
 const MAX_QUESTION = 500;
 const MODES = new Set(["teach", "analyze"]);
@@ -99,19 +100,8 @@ export default async function handler(req, res) {
     return sendJson(res,403,{error:"This AI model is not active.",fallback:true});
   }
   const provider = registeredModel.provider;
-  const secrets = {
-    groq: {
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      key: process.env.COACH_GROQ_API_KEY
-    },
-    openrouter: {
-      url: "https://openrouter.ai/api/v1/chat/completions",
-      key: process.env.COACH_OPENROUTER_API_KEY
-    },
-    gemini: { key: process.env.COACH_GEMINI_API_KEY }
-  };
-  const config = secrets[provider];
-  if (!config?.key) {
+  const config=coachProviderConfig(provider);
+  if(!coachProviderConfigured(provider)){
     return sendJson(res,503,{error:"The selected model is not configured.",fallback:true});
   }
   // The browser never supplies a trusted plan, price, model provider or balance.
@@ -232,13 +222,13 @@ export default async function handler(req, res) {
   let errorMessage = "Coach temporarily unavailable.";
   try {
     let response;
-    providerSent=true;
     if (provider === "gemini") {
-      response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" +
-          encodeURIComponent(configuredModel) + ":generateContent", {
+      const vertex=await vertexRequest(config.project,configuredModel);
+      if(controller.signal.aborted)throw Error("Vertex authentication timed out");
+      providerSent=true;
+      response = await fetch(vertex.url, {
           method:"POST",
-          headers: { "Content-Type":"application/json","x-goog-api-key":config.key },
+          headers:vertex.headers,
           body:JSON.stringify({
             systemInstruction:{parts:[{text:system}]},
             contents:[{role:"user",parts:[{text:JSON.stringify(context)}]}],
@@ -248,6 +238,7 @@ export default async function handler(req, res) {
         }
       );
     } else {
+      providerSent=true;
       response = await fetch(config.url,{
         method:"POST",
         headers:{

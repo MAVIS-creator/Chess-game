@@ -1,0 +1,26 @@
+import {GoogleAuth} from "google-auth-library";
+// Server only. Keep legacy Vercel variable names compatible without copying
+// secrets to the browser, logs, HTTP response, or a second environment variable.
+// Registry-selected Coach models remain fixed by the SQL/rate allowlist.
+const credential=(env,primary,legacy)=>[env[primary],env[legacy]].find(v=>typeof v==="string"&&v.trim())?.trim()||"";
+export function coachProviderConfig(provider,env=process.env){
+ if(provider==="groq")return {url:"https://api.groq.com/openai/v1/chat/completions",key:credential(env,"COACH_GROQ_API_KEY","VITE_GROQ_API_KEY")};
+ if(provider==="openrouter")return {url:"https://openrouter.ai/api/v1/chat/completions",key:credential(env,"COACH_OPENROUTER_API_KEY","VITE_OPENROUTER_API_KEY")};
+ // Gemini Coach runs on Vertex, not the legacy Gemini Developer API.
+ // A project ID is configuration, not proof of ADC credentials or IAM access.
+ if(provider==="gemini"){const project=env.CEDAR_VERTEX_PROJECT_ID||"";return /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)?{project,transport:"vertex"}:null;}
+ return null;
+}
+export function coachProviderConfigured(provider,env=process.env){
+ const config=coachProviderConfig(provider,env);
+ return Boolean(config&&(config.key||config.project));
+}
+export async function vertexRequest(project,model,{auth=new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]})}={}){
+ if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project||"")||!/^gemini-[a-z0-9.-]{1,80}$/.test(model||""))throw Error("Invalid Vertex configuration");
+ const url="https://aiplatform.googleapis.com/v1/projects/"+encodeURIComponent(project)+"/locations/global/publishers/google/models/"+encodeURIComponent(model)+":generateContent";
+ const client=await auth.getClient();
+ const headers=new Headers(await client.getRequestHeaders(url));
+ if(!/^Bearer\s+\S+$/i.test(headers.get("Authorization")||""))throw Error("Vertex identity unavailable");
+ headers.set("Content-Type","application/json");
+ return {url,headers};
+}

@@ -1,6 +1,7 @@
 import {directCheckoutEnabled} from "./_membershipRequests.js";
 import { voiceRoutes } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
+import {coachProviderConfigured} from "./_coachProviders.js";
 import { createClient } from "@supabase/supabase-js";
 
 /**
@@ -40,12 +41,7 @@ export async function getManualBankDetails(db) {
   };
 }
 
-export const isProviderReady = provider => {
-  if (provider === "groq") return Boolean(process.env.COACH_GROQ_API_KEY);
-  if (provider === "gemini") return Boolean(process.env.COACH_GEMINI_API_KEY);
-  if (provider === "openrouter") return Boolean(process.env.COACH_OPENROUTER_API_KEY);
-  return false;
-};
+export const isProviderReady = provider => coachProviderConfigured(provider);
 export async function getCoachAccount(db, userId) {
   const now = new Date();
   const today = now.toISOString().slice(0,10);
