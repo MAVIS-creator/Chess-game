@@ -34,6 +34,11 @@ test('pending owner migration preserves role, daily grants, uncertain voice and 
  assert.equal((await db.query("select enabled from coach_plans where id='master'")).rows[0].enabled,false);
  await db.exec('update coach_cost_policy set enabled=false');assert.equal((await begin(owner)).reason,'cost_policy_disabled');
  await db.exec('set role authenticated');await assert.rejects(call(db,'coach_owner_ultra',[owner]),/permission denied/);await db.exec('reset role');
+ // Rehearse function-level rollback using the captured production definitions.
+ await db.exec(readFileSync(new URL('../supabase/rollback/cedar_owner_ultra_pre_activation.sql',import.meta.url),'utf8'));
+ assert.equal((await db.query("select to_regprocedure('public.coach_owner_ultra(uuid)') is null as removed")).rows[0].removed,true);
+ assert.equal((await begin(owner)).reason,'cost_policy_disabled');
+ assert.equal(Number((await db.query("select count(*) n from coach_credit_ledger where user_id=$1 and event_type='daily_grant'",[owner])).rows[0].n),1);
  }finally{await db.close();}
 });
 test('pending external accounts migration is service-only and cascades on account deletion',async()=>{

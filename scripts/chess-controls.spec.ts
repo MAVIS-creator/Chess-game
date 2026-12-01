@@ -142,5 +142,5 @@ assert.equal(offline.delete("offline-chat"),true);assert.equal(await offline.flu
 let removed="";
 const reopened=new CoachSaveQueue(async()=>{},async id=>{removed=id;},durableStorage);
 assert.equal(reopened.isDeleted("offline-chat"),true);assert.equal(await reopened.flush(),true);assert.equal(removed,"offline-chat");assert.equal(tombstones,"[]");
-const blocked=new CoachSaveQueue(async()=>{},async()=>{}, {read:()=>null,write:()=>{throw Error("storage blocked");}});
-assert.equal(blocked.delete("blocked"),false);assert.equal(blocked.isDeleted("blocked"),false);
+const blockedStorageQueue=new CoachSaveQueue(async()=>{},async()=>{}, {read:()=>null,write:()=>{throw Error("storage blocked");}});
+assert.equal(blockedStorageQueue.delete("blocked"),false);assert.equal(blockedStorageQueue.isDeleted("blocked"),false);
