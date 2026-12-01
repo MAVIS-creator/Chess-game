@@ -82,7 +82,11 @@ export async function getCoachAccount(db, userId) {
   const activePlans = (plans || []).filter(x => x.enabled);
   const activeEntitlements = (entitlements || []).filter(x => activePlans.some(p=>p.id===x.plan_id))
     .sort((a,b)=>tierRank(b.plan_id)-tierRank(a.plan_id));
-  const tier = activeEntitlements[0]?.plan_id || "lite";
+  // Optional, service-only entitlement helper. Until the approved SQL is
+  // deployed, keep legacy plans and never display a fictitious owner benefit.
+  const ultra = await db.rpc("coach_owner_ultra",{p_user:userId});
+  const ownerUltra = !ultra.error && ultra.data === true && (plans || []).some(p=>p.id==="master");
+  const tier = ownerUltra ? "master" : activeEntitlements[0]?.plan_id || "lite";
   const config = (plans || []).find(x=>x.id===tier);
   const paidConfigured=process.env.COACH_AI_ENABLED==='1'||process.env.COACH_NEURAL_VOICE_ENABLED==='1';
   const control=paidConfigured?await db.rpc('coach_cost_overview'):{data:null,error:null};
@@ -95,7 +99,13 @@ export async function getCoachAccount(db, userId) {
   return {
     neuralVoiceReady:Boolean(voice && costReady && rates.has(voice.key)) && tier!=='lite' && config?.daily_voice_seconds>0,
     neuralVoicePreparation:voice?.key==='cedar-kokoro' && process.env.COACH_VOICE_PREPARE_ENABLED==='1',
-    tier, validUntil: activeEntitlements[0]?.expires_at || null,
+    tier, displayTier:ownerUltra?"ultra":tier, ownerUltra,
+    validUntil: ownerUltra?null:activeEntitlements[0]?.expires_at || null,
+    serviceStatus:{
+      accounting:!paidConfigured?"not_activated":control.error?"unavailable":!costReady?"disabled":rates.size===0?"rates_missing":"ready",
+      ai:process.env.COACH_AI_ENABLED!=="1"?"disabled":!costReady?"accounting_blocked":rates.size===0?"rates_missing":"configured",
+      ownerEntitlement:ultra.error?"unavailable":ownerUltra?"active":"not_assigned"
+    },
     plans: (plans || []).map(p=>({
       id:p.id,name:p.display_name,enabled:p.enabled,priceMinor:p.price_minor_units,
       currency:p.currency

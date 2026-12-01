@@ -119,3 +119,13 @@ body.cedar-hub-mode #app{min-height:100dvh;background:linear-gradient(180deg,#f0
 #ch-menu-toggle{display:none}.ch-staff-link{text-decoration:none;color:#145c87;font-weight:750}
 @media(max-width:790px){#ch-menu-toggle{display:inline-flex}.ch-nav{display:none;overflow:visible;max-width:min(100%,300px);width:100%;flex-direction:column;gap:5px}.ch-nav.ch-nav-open{display:flex}.ch-nav-item{width:100%;text-align:left}.ch-nav-copy small{display:block}}
 
+
+/* Stitch workspace navigation: compact shared account destinations. */
+.ch-nav-group{font-size:.7rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#4A6575;padding:12px 10px 4px}
+.ch-nav-shortcut{font-size:.82rem;font-weight:650;padding:11px 12px;text-decoration:none}
+.ch-nav{border-color:#DCE6ED;background:#FFFFFF;box-shadow:none}
+.ch-nav-item.active{color:#0B4A37;background:#E6F4EF;border-color:#C9E5D8}
+.ch-nav-item:focus-visible{outline:2px solid #176DA5;outline-offset:2px}
+.ch-hero{min-height:0;padding:18px 22px;margin:16px 0;background:#F5F8FA;border-color:#DCE6ED}
+.ch-hero h1{font-size:clamp(1.4rem,2.3vw,2rem)}
+.ch-hero-piece{display:none}

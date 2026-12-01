@@ -47,11 +47,18 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
   const request=async(path:string,body?:Row):Promise<Row>=>{
     const headers=await getApiAuthHeaders();
     if(!headers.Authorization)throw Error("Sign in to manage your Cedar account.");
-    const response=await fetch(path,{method:body?"POST":"GET",headers,
-      body:body?JSON.stringify(body):undefined,cache:"no-store"});
-    const result=await response.json().catch(()=>({error:"Unexpected server response."}));
-    if(!response.ok)throw Error(result.error||"Cedar could not finish this action.");
-    return result as Row;
+    const controller=new AbortController();
+    const timer=window.setTimeout(()=>controller.abort(),15000);
+    try {
+      const response=await fetch(path,{method:body?"POST":"GET",headers,
+        body:body?JSON.stringify(body):undefined,cache:"no-store",signal:controller.signal});
+      const result=await response.json().catch(()=>({error:"Unexpected server response."}));
+      if(!response.ok)throw Error(result.error||"Cedar could not finish this action.");
+      return result as Row;
+    }catch(error){
+      if(controller.signal.aborted)throw Error(body?"The action timed out. Refresh to check its result before retrying.":"The account service timed out. Please retry.");
+      throw error;
+    }finally{window.clearTimeout(timer);}
   };
   const get=(view:View|"export")=>request("/api/cedar-hub?section="+view);
   const post=(payload:Row)=>request("/api/cedar-hub",payload);
@@ -78,13 +85,28 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
   const setMenu=(open:boolean)=>{nav.classList.toggle("ch-nav-open",open);toggle.setAttribute("aria-expanded",String(open));};
   toggle.addEventListener("click",()=>setMenu(toggle.getAttribute("aria-expanded")!=="true"));
   root.addEventListener("keydown",event=>{if(event.key==="Escape"&&nav.classList.contains("ch-nav-open")){setMenu(false);toggle.focus();}});
-  for(const [view,title,sub,icon] of pages){
+  const group=(label:string)=>nav.append(h("div",label,"ch-nav-group"));
+  const shortcut=(label:string,action:()=>void)=>{
+    const b=h("button",label,"ch-nav-item ch-nav-shortcut");b.type="button";
+    b.addEventListener("click",()=>{setMenu(false);action();});nav.append(b);
+  };
+  group("Workspace");
+  shortcut("Play chess",controls.onBack);
+  shortcut("Coach Arena",controls.onCoach);
+  const ordered:View[]=["overview","progress","library","billing","notifications","rewards","privacy","help"];
+  for(const key of ordered){
+    const [view,title,sub,icon]=pages.find(p=>p[0]===key)!;
+    if(view==="progress")group("Learning & library");
+    if(view==="billing")group("Account");
     const b=h("button","","ch-nav-item");b.type="button";b.dataset.view=view;
     b.append(h("span",icon,"ch-nav-icon"));
     const copy=h("span","","ch-nav-copy");
     copy.append(h("strong",title),h("small",sub));b.append(copy);
     b.addEventListener("click",()=>{setMenu(false);void load(view);});nav.append(b);
   }
+  shortcut("Account settings",controls.onAccount);
+  shortcut("Contact support",controls.onSupport);
+  const news=h("a","Changelog & releases","ch-nav-item ch-nav-shortcut");news.href="/changelog";nav.append(news);
   // The link is a convenience only: the admin API independently enforces RBAC.
   void request("/api/cedar-admin-access").then(data=>{
     if(dead||data.allowed!==true)return;
@@ -95,6 +117,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     current=view;const seq=++serial;
     const p=pages.find(x=>x[0]===view)!;
     heading.textContent=p[1];subtitle.textContent=p[2].toUpperCase();
+    document.title=p[1]+" | Cedar Chess";
     announce("");
     window.history.replaceState(null,"","/?mode=hub&tab="+view);
     for(const b of root.querySelectorAll<HTMLButtonElement>("[data-view]")){

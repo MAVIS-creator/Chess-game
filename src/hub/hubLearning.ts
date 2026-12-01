@@ -16,19 +16,23 @@ export function billing(hub:Hub,data:Row){
   const a=data.account||{},wallet=a.wallet||{},usage=a.usage||{};
   const tier=String(a.tier||"lite");
   metrics(hub.pane,[
-    ["Plan",tier.charAt(0).toUpperCase()+tier.slice(1),
-      a.validUntil?"Expires "+date(a.validUntil):"Free or no paid pass"],
+    ["Plan",a.ownerUltra?"Cedar Ultra":tier.charAt(0).toUpperCase()+tier.slice(1),
+      a.ownerUltra?"Private owner access · existing budget limits apply":a.validUntil?"Expires "+date(a.validUntil):"Free or no paid pass"],
     ["Credits",val(wallet.available||0),"Standard + unexpired bonuses"],
     ["AI messages",val(usage.messages||0)+" / "+val(usage.messageLimit||0),"Resets 00:00 UTC"],
     ["Enhanced voice",((usage.voiceSeconds||0)/60).toFixed(1)+" / "+
       ((usage.voiceSecondsLimit||0)/60).toFixed(1)+" min","Separate from browser speech"]
   ]);
+  if(a.serviceStatus && a.serviceStatus.accounting!=="ready"){
+    card(hub.pane,"Coaching service status",
+      "Online AI and neural voice require enabled spending controls and verified provider rates. Free chess and local analysis remain available.");
+  }
   const p=card(hub.pane,"Available memberships",
     "Plan limits and model selection are controlled on the server. Premium tiers remain unavailable until the operator launches them.");
   for(const plan of a.plans||[]){
     const item=line(p,val(plan.name),
-      plan.id===tier?"Your active plan":plan.enabled?"Enabled tier":"Coming later",
-      plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
+      a.ownerUltra&&plan.id==="master"?"Owner accounting allowances":plan.id===tier?"Your active plan":plan.enabled?"Enabled tier":"Coming later",
+      a.ownerUltra&&plan.id==="master"?"Private access":plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
     if(plan.priceMinor!=null)item.append(h("span",money(plan.priceMinor,plan.currency||"NGN"),"ch-price"));
   }
   const interest=card(hub.pane,"Private membership enquiries","Ask the owner about daily or weekly access. No payment is collected.");

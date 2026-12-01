@@ -94,7 +94,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
 
   type CoachAccountState = {
-    tier:string; aiEnabled:boolean;
+    tier:string; displayTier?:string; ownerUltra?:boolean; aiEnabled:boolean;
+    serviceStatus?:{accounting:string;ai:string;ownerEntitlement:string};
     wallet:{available:number;regular:number;bonus:number;bonusExpiresAt:string|null;
       reserved:number;dailyGrantPending:boolean;dailyGrant:number};
     usage:{messages:number;messageLimit:number;deepReviews:number;deepReviewLimit:number;
@@ -108,7 +109,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let paymentControls:ReturnType<typeof mountCoachPaymentControls>|null=null;
   const updateAccountDisplay = (data: CoachAccountState) => {
     if (dead) return;
-    byId("coach-tier-title").textContent = "✦ " + data.tier.charAt(0).toUpperCase() + data.tier.slice(1);
+    const displayTier=data.displayTier||data.tier;
+    const tierLabel=displayTier.charAt(0).toUpperCase()+displayTier.slice(1);
+    byId("coach-tier-title").textContent="✦ Cedar "+tierLabel;
+    const headerTier=root.querySelector<HTMLElement>(".coach-tier");
+    if(headerTier)headerTier.textContent="✦ Cedar "+tierLabel;
     byId("coach-wallet-summary").textContent = data.wallet.available + " credits • " +
       Math.max(0,data.usage.messageLimit-data.usage.messages) + " AI turns left";
     byId("coach-credit-balance").textContent = data.wallet.available + " credits";
@@ -155,6 +160,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     model.disabled=usable.length===0;
     byId("coach-model-note").textContent=usable.length ?
       "Only models included in your active plan are selectable." :
+      data.serviceStatus?.accounting==="rates_missing" ? "Verified provider rates are not configured. Local study still works." :
+      data.serviceStatus?.accounting==="disabled" ? "AI spending controls are not active. Local study still works." :
       "Cloud AI is disabled or your model provider is not configured. Local study still works.";
     paymentControls?.render({products:data.products,manualEnabled:data.manualEnabled,
       bachsEnabled:data.bachsEnabled,manualInstructions:data.manualInstructions,
@@ -169,7 +176,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     const current = () => !dead && requestVersion === accountRefreshVersion;
-    if (current()) byId("coach-wallet-summary").textContent = "AI credits · checking…";
+    if (current()) {
+      byId("coach-wallet-summary").textContent = "AI credits · checking…";
+      byId<HTMLButtonElement>("coach-account-refresh").disabled=true;
+      byId<HTMLSelectElement>("coach-model").disabled=true;
+      byId<HTMLInputElement>("coach-neural").disabled=true;
+    }
     try {
       const headers=await getApiAuthHeaders();
       if (!headers.Authorization) throw Error("No active session");
@@ -187,11 +199,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     } catch {
       if (current()) {
         byId("coach-wallet-summary").textContent = "AI credits · unavailable";
+        byId<HTMLSelectElement>("coach-model").disabled=true;
+        const neural=byId<HTMLInputElement>("coach-neural");
+        neural.disabled=true;neural.checked=false;neural.dataset.prepare="0";
+        byId("coach-neural-note").textContent="Enhanced voice unavailable";
         byId("coach-account-status").textContent =
           "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
       }
     } finally {
       window.clearTimeout(timeout);
+      if(current())byId<HTMLButtonElement>("coach-account-refresh").disabled=false;
     }
   };
   byId<HTMLSelectElement>("coach-model").addEventListener("change",e=>{
