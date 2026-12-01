@@ -4,7 +4,9 @@
 -- No public plan activation, prices, credit balance changes or cost policy changes.
 begin;
 create or replace function public.coach_owner_ultra(p_user uuid)
-returns boolean language sql stable security invoker set search_path = '' as $$
+-- Narrow verified-owner lookup: service_role cannot read auth.users directly.
+-- Return only a boolean; keep execute restricted to service_role.
+returns boolean language sql stable security definer set search_path = '' as $
  select exists(
    select 1 from public.coach_admin_roles r join auth.users u on u.id=r.user_id
    where r.user_id=p_user and r.role='owner' and u.email_confirmed_at is not null

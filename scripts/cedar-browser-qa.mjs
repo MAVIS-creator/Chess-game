@@ -20,14 +20,14 @@ try{
    await page.goto('http://127.0.0.1:5181/__qa');await page.waitForFunction(()=>window.ready);
    await page.evaluate(async view=>{
     const root=document.getElementById('app');const {supabase}=await import('/src/auth/supabase.ts');supabase.auth.getSession=async()=>({data:{session:{access_token:'fixture-session',user:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',user_metadata:{username:'qa-player',display_name:'QA Player'}}}},error:null});
-    const back=()=>{};
+    const back=()=>{};const logout=()=>{window.__qaLogoutCalled=true;};
     if(view==='home')(await import('/src/public/PublicPages.ts')).renderPublicLanding(root);
     else if(['login','signup'].includes(view))(await import('/src/public/PublicPages.ts')).renderPublicAuth(root,{mode:view,staff:false,playerName:'',error:'',notice:''});
     else if(view==='play'){supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});history.replaceState(null,'','/?autostart=1');await import('/src/main.ts');}
-    else if(view==='coach'){window.SpeechRecognition=class{start(){queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back);}
-    else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back);
-    else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back);
-    else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back},view);
+    else if(view==='coach'){window.SpeechRecognition=class{start(){queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back,logout);}
+    else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back,logout);
+    else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back,"",logout);
+    else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back,onLogout:logout},view);
    },view);
    await page.waitForTimeout(180);
    if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32)throw Error('Play initial position is not ready');}
@@ -45,6 +45,7 @@ try{
     if(!(await page.locator('#coach-neural').isDisabled()))throw Error('Neural voice unexpectedly active');
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
    }
+   if(!["home","login","signup","play"].includes(view)){const signout=page.locator("button[data-cedar-logout]");if(await signout.count()!==1)throw Error("Missing sign out: "+view);await signout.click();if(!await page.evaluate(()=>window.__qaLogoutCalled===true))throw Error("Sign out callback not wired: "+view);}
    await page.keyboard.press('Tab');
    const state=await page.evaluate(()=>({keyboardFocus:document.activeElement?.tagName,width:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.innerText.includes('This page is temporarily unavailable')}));
    if(state.scroll>width+1||state.body){failures++;}

@@ -16,3 +16,6 @@ The /status route is an informational page, not a live uptime monitor. /503 is a
 
 ### Integration audit checkpoint
 Six prior Copilot findings addressed in source: active account abort, durable same-device deletion retry, shared difficulty selector, pending SQL daily grant idempotency including legacy keys, uncertain voice bound, and isolated pending migration regression coverage. Exact-head CI must demonstrate these tests pass. No hosted writes. Cross-device deletion race and actual backup restore still outstanding. Copilot quota exhausted; independent review required.
+
+### Owner decision, December 1
+Owner waived full backup/restore for targeted migrations; external account storage applied and verified. Ultra helper corrected for hosted permissions, pending exact-head test. Added sign-out to home, account settings, Coach Arena, admin, support, hub and game options. Fixture tests verify callbacks; live session revocation remains to test.

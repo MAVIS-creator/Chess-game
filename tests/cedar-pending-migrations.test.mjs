@@ -19,6 +19,12 @@ test('pending owner migration preserves role, daily grants, uncertain voice and 
  assert.equal(await call(db,'coach_owner_ultra',[owner]),true);
  assert.equal(await call(db,'coach_owner_ultra',[ordinary]),false);
  assert.equal(await call(db,'coach_owner_ultra',[unconfirmed]),false);
+ await db.exec('set role service_role');
+ assert.equal(await call(db,'coach_owner_ultra',[owner]),true);
+ assert.equal(await call(db,'coach_owner_ultra',[ordinary]),false);
+ assert.equal(await call(db,'coach_owner_ultra',[unconfirmed]),false);
+ await assert.rejects(db.query('select email_confirmed_at from auth.users'),/permission denied/);
+ await db.exec('reset role');
  assert.equal((await begin(ordinary,'cedar-chatterbox','voice',120)).reason,'voice_upgrade_required');
  assert.equal((await begin(unconfirmed,'cedar-chatterbox','voice',120)).reason,'voice_upgrade_required');
  const promoted=await begin(owner);assert.equal(promoted.tier,'master');await finish(promoted,'success');

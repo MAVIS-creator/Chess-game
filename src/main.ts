@@ -60,6 +60,16 @@ let authMode: "login" | "signup" = "login";
 let authError = "";
 let authNotice = "";
 let passwordRecoveryAuthorized = false;
+let signingOut=false;
+const logoutCedar=async()=>{
+ if(signingOut)return;
+ signingOut=true;
+ const buttons=Array.from(app.querySelectorAll<HTMLButtonElement>('button[data-cedar-logout]'));
+ buttons.forEach(b=>b.disabled=true);
+ try{await signOutPlayer();}catch{signingOut=false;buttons.forEach(b=>b.disabled=false);window.alert('Could not sign out. Please check your connection and try again.');return;}
+ activePlayer=null;playerName="";passwordRecoveryAuthorized=false;
+ try{activeSessionCleanup?.();}finally{activeSessionCleanup=null;window.location.replace('/login');}
+};
 
 const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -308,7 +318,7 @@ const renderCedarRestriction=(reason:string,expiry:string|null)=>{
     "No automatic end time is currently shown.";
   app.querySelector<HTMLElement>("#cedar-block-support")!.addEventListener("click",renderCedarSupport);
   app.querySelector<HTMLElement>("#cedar-block-logout")!.addEventListener("click",()=>{
-    void signOutPlayer().finally(()=>{activePlayer=null;renderAuth();});
+    void logoutCedar();
   });
 };
 const ensureCedarAccess=async (scope:"site"|"coach_arena")=>{
@@ -335,7 +345,7 @@ const ensureCedarAccess=async (scope:"site"|"coach_arena")=>{
       '<a href="/help" class="cedar-public-secondary">Help Center</a><a href="/plans" class="cedar-public-secondary">Public plans</a></div></section></main>';
     app.querySelector<HTMLElement>("#cedar-check-retry")!.addEventListener("click",()=>window.location.reload());
     app.querySelector<HTMLElement>("#cedar-check-logout")!.addEventListener("click",()=>{
-      void signOutPlayer().then(()=>window.location.assign("/login")).catch(()=>window.location.reload());
+      void logoutCedar();
     });
     return false;
   }
@@ -351,7 +361,7 @@ const renderCedarSupport=()=>{
     activeSessionCleanup=null;
     window.history.replaceState(null,"","/");
     void loadCedarHome();
-  },selected);
+  },selected,()=>void logoutCedar());
 };
 const renderCedarAdmin=async()=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
@@ -366,7 +376,7 @@ const renderCedarAdmin=async()=>{
     activeSessionCleanup=null;
     window.history.replaceState(null,"","/");
     void loadCedarHome();
-  });
+  },()=>void logoutCedar());
 };
 const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help"|"training"|"connections"|"notebook"="overview")=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
@@ -384,7 +394,8 @@ const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privac
     onBack:()=>{leaveHub();void loadCedarHome();},
     onCoach:()=>{leaveHub();void renderCoach();},
     onSupport:()=>{leaveHub();renderCedarSupport();},
-    onAccount:()=>{leaveHub();void renderAccountSettings();}
+    onAccount:()=>{leaveHub();void renderAccountSettings();},
+    onLogout:()=>void logoutCedar()
   },tab);
 };
 const loadCedarHome=async()=>{
@@ -407,7 +418,7 @@ const renderCoach = async () => {
     activeSessionCleanup = null;
     window.history.replaceState(null, "", "/");
     void loadCedarHome();
-  });
+  },()=>void logoutCedar());
 };
 
 const renderMenu = () => {
@@ -435,6 +446,7 @@ const renderMenu = () => {
         <div class="cedar-signed-in-player" aria-label="Signed in as ${escapeHtml(activePlayer.displayName)}">
           <span aria-hidden="true">${escapeHtml(activePlayer.displayName.charAt(0).toUpperCase())}</span>
           <strong>${escapeHtml(activePlayer.displayName)}</strong>
+          <button id="cedar-top-logout" type="button" data-cedar-logout>Sign out</button>
         </div>
       </header>
       <section class="menu-hero">
@@ -527,6 +539,7 @@ const renderMenu = () => {
     void renderCedarHub("overview");
   });
   document.querySelector<HTMLButtonElement>("#cedar-top-help")?.addEventListener("click",renderCedarSupport);
+  app.querySelector<HTMLButtonElement>("#cedar-top-logout")?.addEventListener("click",()=>void logoutCedar());
 
   const difficultySelect = document.querySelector<HTMLSelectElement>("#menu-difficulty");
   const playerNameInput = document.querySelector<HTMLInputElement>("#menu-player-name");
@@ -623,6 +636,7 @@ const renderAccountSettings = async () => {
           <p>${details.hasPersonalEmail ? "Email updates may require confirmation at your old and new addresses." : "This is a legacy player-name account. Linking a personal email may require verification at the original placeholder address, depending on your Supabase settings."}</p>
         </div>
         <button class="account-link-button account-back" id="account-back" type="button">← Back to match menu</button>
+        <button class="account-link-button" id="account-logout" type="button" data-cedar-logout>Sign out</button>
       </section>
       <aside class="menu-panel account-panel">
         <div class="hero-status compact">
@@ -657,6 +671,7 @@ const renderAccountSettings = async () => {
     emailDisplay.textContent = details.hasPersonalEmail ? details.email : "No personal email linked";
   }
   document.querySelector<HTMLButtonElement>("#account-back")?.addEventListener("click", renderMenu);
+  app.querySelector<HTMLButtonElement>("#account-logout")?.addEventListener("click",()=>void logoutCedar());
   const report = (id: string, message: string, success: boolean) => {
     const status = document.getElementById(id);
     if (status) {
@@ -1209,6 +1224,7 @@ const startGame = async () => {
   hud.bindBackToMenu(() => {
     renderMenu();
   });
+  hud.bindLogout(()=>{if(window.confirm("Sign out? Your current match will end."))void logoutCedar();});
 
   chessScene.setSquareSelectHandler((square) => {
     const snapshot = controller.getSnapshot();
@@ -1300,6 +1316,7 @@ const initApp = async () => {
         }
       : null;
 
+    if(event==="SIGNED_OUT"&&!signingOut){queueMicrotask(()=>{try{activeSessionCleanup?.();}finally{activeSessionCleanup=null;window.location.replace("/login");}});return;}
     if (event === "PASSWORD_RECOVERY" && activePlayer) {
       passwordRecoveryAuthorized = true;
       renderPasswordRecovery();

@@ -7,7 +7,7 @@ import { privacy,notifications,rewards } from "./hubPersonal";
 import "./cedarHub.css";
 
 type Controls={
-  userId:string;onBack:()=>void;onCoach:()=>void;onSupport:()=>void;onAccount:()=>void;
+  userId:string;onBack:()=>void;onCoach:()=>void;onSupport:()=>void;onAccount:()=>void;onLogout:()=>void;
 };
 const pages:Array<[View,string,string,string]>=[
   ["overview","Overview","Your dashboard","♞"],
@@ -30,7 +30,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     '<header class="ch-top"><div class="ch-brand"><span class="ch-brand-piece">♞</span>',
     '<div><strong>CEDAR CHESS</strong><small>PLAYER ACCOUNT</small></div></div>',
     '<div class="ch-header-actions"><button type="button" id="ch-menu-toggle" aria-controls="ch-nav" aria-expanded="false">☰ Menu</button><button type="button" id="ch-coach">Coach Arena</button>',
-    '<button type="button" id="ch-play">← Back to Play</button></div></header>',
+    '<button type="button" id="ch-play">← Back to Play</button><button id="ch-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
     '<section class="ch-hero"><div><small class="ch-eyebrow">YOUR CHESS SPACE</small>',
     '<h1>Every move counts.</h1>',
     '<p>Your chess journey, learning, memberships and personal data in one place.</p></div>',
@@ -149,6 +149,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     }
   }
   root.querySelector<HTMLElement>("#ch-play")!.addEventListener("click",controls.onBack);
+  root.querySelector<HTMLElement>("#ch-logout")!.addEventListener("click",controls.onLogout);
   root.querySelector<HTMLElement>("#ch-coach")!.addEventListener("click",()=>study());
   root.querySelector<HTMLElement>("#ch-refresh")!.addEventListener("click",()=>{void load(current);});
   void load(initial);

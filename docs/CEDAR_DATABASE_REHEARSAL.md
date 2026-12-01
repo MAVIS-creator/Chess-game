@@ -6,3 +6,6 @@ Free plan has no automatic daily backups; available connector has no dump/downlo
 
 ## Rehearsal
 Corrected duplicate test identifier that blocked the last build before migration tests. Existing PGlite suite applies pending migrations against synthetic data. Added a schema-only rollback fixture using exact two hosted accounting function definitions. This is NOT a database backup or actual restore. Rollback restores prior function definitions and drops new owner helper; not a ledger reversal, and previous code lacks newer protections. Keep spending disabled before rollback; retain external-account data rather than dropping it. Pending migration deployment blocked by exact-head CI and verified full backup/restore. Do not enable cost policy, rates or premium providers yet.
+
+## Owner-approved backup waiver and partial activation
+Owner waived full backup/restore on 2026-12-01. Exact-head d7afd877 CI passed 41 tests. Applied cedar_external_accounts on hosted Supabase and verified RLS, client denial, service CRUD and zero records. Hosted service_role lacks auth.users column SELECT; updated Ultra helper to narrow service-only security definer and added service-role invocation/direct auth denial test. New CI required before Ultra activation. Cost policy remains disabled.

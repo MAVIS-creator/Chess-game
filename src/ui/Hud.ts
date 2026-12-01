@@ -50,6 +50,7 @@ export class Hud {
   private onZoomIn: (() => void) | null = null;
   private onZoomOut: (() => void) | null = null;
   private onBackToMenu: (() => void) | null = null;
+  private onLogout:(()=>void)|null=null;
   private onResign: (() => void) | null = null;
   private onReplay: ((ply: number | null) => void) | null = null;
   private onUndo: (() => void) | null = null;
@@ -83,6 +84,7 @@ export class Hud {
   bindZoomIn(fn: () => void) { this.onZoomIn = fn; }
   bindZoomOut(fn: () => void) { this.onZoomOut = fn; }
   bindBackToMenu(fn: () => void) { this.onBackToMenu = fn; }
+  bindLogout(fn:()=>void){this.onLogout=fn;}
   bindResign(fn: () => void) { this.onResign = fn; }
   bindReplay(fn: (ply: number | null) => void) { this.onReplay = fn; }
   bindUndo(fn: () => void) { this.onUndo = fn; }
@@ -214,6 +216,7 @@ export class Hud {
           ${ended ? '<button type="button" data-action="reset">Play again</button>' :
             '<button type="button" data-action="ask-resign" class="is-danger">Resign game</button>'}
           <button type="button" data-action="${ended ? "back-to-menu" : "ask-leave"}">Match menu</button>
+          <button type="button" data-action="logout" data-cedar-logout>Sign out</button>
         </div>
       </section>`;
 
@@ -307,6 +310,7 @@ export class Hud {
     if (action === "undo-move") { this.onUndo?.(); return; }
     if (action === "reset") { this.resetForNewMatch(); this.onReset?.(); return; }
     if (action === "back-to-menu") { this.onBackToMenu?.(); return; }
+    if(action==="logout"){this.onLogout?.();return;}
     if (action === "cycle-camera") { this.onCycleCamera?.(); return; }
     if (action === "view-perspective" || action === "view-top-down") {
       this.cameraView = action === "view-top-down" ? "top-down" : "perspective";

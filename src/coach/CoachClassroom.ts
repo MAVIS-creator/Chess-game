@@ -34,7 +34,7 @@ type RecognitionFactory = new () => Recognition;
 const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-export function mountCoachClassroom(root: HTMLElement, playerName: string, playerId: string, onBack: () => void): () => void {
+export function mountCoachClassroom(root: HTMLElement, playerName: string, playerId: string, onBack: () => void, onLogout:()=>void): () => void {
   document.body.classList.add("coach-mode");
   const engine = new StockfishEngine();
   let opponentEngine:StockfishEngine|null=null;
@@ -71,7 +71,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   root.innerHTML = [
     '<main class="cedar-coach-shell">',
-    '<header class="coach-top"><div class="coach-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>PLAY • TRAIN • REVIEW</small></div></div><nav><button id="coach-back" type="button">← Back to Cedar</button><span class="coach-tier">✦ Cedar Lite · Preview</span></nav></header>',
+    '<header class="coach-top"><div class="coach-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>PLAY • TRAIN • REVIEW</small></div></div><nav><button id="coach-back" type="button">← Back to Cedar</button><button id="coach-logout" type="button" data-cedar-logout>Sign out</button><span class="coach-tier">✦ Cedar Lite · Preview</span></nav></header>',
     '<section class="coach-hero"><div><span class="coach-eyebrow">COACH ARENA • TRAINING SPACE</span><h1>Coach Arena</h1><p>Play an assisted practice game or study a position with Cedar.</p></div><span class="coach-hero-mark">✦ COACH ARENA</span></section>',
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
@@ -1120,6 +1120,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     engine.dispose(); document.body.classList.remove("coach-mode");
   };
   byId("coach-back").addEventListener("click", () => { dispose(); onBack(); });
+  byId("coach-logout").addEventListener("click",onLogout);
   renderChat(); renderBoard();
   return dispose;
 }

@@ -6,13 +6,13 @@ type Message={id:string;author_role:"student"|"staff";message:string;created_at:
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,content="",cls=""):HTMLElementTagNameMap[K]{
  const n=document.createElement(tag);n.textContent=content;n.className=cls;return n;
 }
-export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMembership=""):()=>void {
+export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMembership:string,onLogout:()=>void):()=>void {
  let dead=false,current:string|null=null,loading=false,threadSerial=0;
  let tickets:Ticket[]=[];document.title="Support | Cedar Chess";
  document.body.classList.add("cedar-support-mode");
  root.innerHTML=[
   '<main class="cs-shell"><header class="cs-header"><strong>♞ CEDAR CHESS</strong>',
-  '<button type="button" id="cs-back">← Back to Cedar</button></header>',
+  '<div class="cs-header-actions"><button type="button" id="cs-back">← Back to Cedar</button><button id="cs-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
   '<section class="cs-hero"><small>PLAYER HELP</small><h1>Support &amp; appeals.</h1>',
   '<p>Questions about payments, missing credits, gameplay or account restrictions? Contact Cedar support privately.</p></section>',
   '<div class="cs-grid"><aside class="cs-sidebar"><div class="cs-side-title"><h2>My conversations</h2>',
@@ -128,6 +128,7 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
  });
  get("cs-reload").addEventListener("click",()=>{void load();});
  get("cs-back").addEventListener("click",onBack);
+ get("cs-logout").addEventListener("click",onLogout);
  void load();
  return()=>{dead=true;document.body.classList.remove("cedar-support-mode");};
 }

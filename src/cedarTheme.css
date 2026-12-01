@@ -298,3 +298,5 @@ body.game-mode .cedar-moves-list{background:#F5F8FA;border:1px solid #DCE6ED}
 body.game-mode .cedar-moves-list button{background:#fff;color:#183747;border:1px solid #DCE6ED;border-radius:7px;font-family:var(--cedar-mono-font)}
 body.game-mode .cedar-moves-list button.is-current{background:#13795B;color:#fff;border-color:#13795B}
 body.game-mode .cedar-moves-list span{color:#4A6575}
+
+#app button[data-cedar-logout]{font:650 .8rem/1.2 var(--cedar-ui-font,system-ui,sans-serif);min-height:36px;padding:8px 12px;border:1px solid #DCE6ED;border-radius:7px;background:#fff;color:#183747;white-space:nowrap;cursor:pointer}#app button[data-cedar-logout]:hover{border-color:#176DA5;color:#176DA5}#app button[data-cedar-logout]:focus-visible{outline:2px solid #176DA5;outline-offset:2px}#app button[data-cedar-logout]:disabled{opacity:.5;cursor:wait}.cs-header-actions{display:flex;gap:8px;flex-wrap:wrap}.coach-top nav,.ch-header-actions,.ca-header-actions{flex-wrap:wrap}.cedar-signed-in-player{flex-wrap:wrap;justify-content:flex-end}@media(max-width:480px){#app button[data-cedar-logout]{padding:7px 9px;font-size:.75rem}}

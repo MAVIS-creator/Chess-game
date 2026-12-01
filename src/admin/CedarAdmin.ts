@@ -50,14 +50,14 @@ const add=(parent:HTMLElement,title:string,desc:string,chip="")=>{
  main.append(el("strong",title),el("small",desc));row.append(main);
  if(chip)row.append(el("span",chip,"ca-chip"));parent.append(row);return row;
 };
-export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
+export function mountCedarAdmin(root:HTMLElement,onBack:()=>void,onLogout:()=>void):()=>void {
  document.body.classList.add("cedar-admin-mode");
  let dead=false,role:Role|null=null,current:Section="overview",page=1,serial=0,changing=false;
  document.title="Administration | Cedar Chess";
  root.innerHTML=[
   '<main class="ca-shell">',
   '<header class="ca-header"><div class="ca-brand"><span>♞</span><div><strong>CEDAR CHESS</strong><small>OPERATIONS CENTRE</small></div></div>',
-  '<div class="ca-header-actions"><span id="ca-role">SECURE ACCESS</span><button id="ca-refresh">Refresh</button><button id="ca-back">← Back to Cedar</button></div></header>',
+  '<div class="ca-header-actions"><span id="ca-role">SECURE ACCESS</span><button id="ca-refresh">Refresh</button><button id="ca-back">← Back to Cedar</button><button id="ca-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
   '<section class="ca-hero"><small>SITE-WIDE ADMINISTRATION</small><h1>Control centre.</h1>',
   '<p>Manage the chess platform, Coach Arena, credits, support, payments and access with verified roles and audit history.</p></section>',
   '<div class="ca-workspace"><nav class="ca-nav" id="ca-nav" aria-label="Administration sections"></nav>',
@@ -555,6 +555,7 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void):()=>void {
   }
  }
  root.querySelector<HTMLElement>("#ca-back")!.addEventListener("click",onBack);
+ root.querySelector<HTMLElement>("#ca-logout")!.addEventListener("click",onLogout);
  root.querySelector<HTMLElement>("#ca-refresh")!.addEventListener("click",()=>{void load(current);});
  void begin();
  return()=>{dead=true;serial++;document.body.classList.remove("cedar-admin-mode");};
