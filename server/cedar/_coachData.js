@@ -70,7 +70,7 @@ export async function getCoachAccount(db, userId) {
       .eq("user_id",userId).eq("day_utc",today).maybeSingle(),
     db.from("coach_credit_ledger").select("id")
       .eq("user_id",userId).eq("event_type","daily_grant")
-      .like("idempotency_key","daily:"+userId+":"+today+":%").limit(1),
+      .or("idempotency_key.eq.daily:"+userId+":"+today+",idempotency_key.like.daily:"+userId+":"+today+":%").limit(1),
     db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,duration_hours,amount_minor_units,currency,enabled").eq("enabled",true),
     db.from("coach_bonus_credits").select("credits_remaining,expires_at").eq("user_id",userId)
       .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100),

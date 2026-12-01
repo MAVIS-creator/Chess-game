@@ -6,12 +6,12 @@ begin;
 create or replace function public.coach_owner_ultra(p_user uuid)
 -- Narrow verified-owner lookup: service_role cannot read auth.users directly.
 -- Return only a boolean; keep execute restricted to service_role.
-returns boolean language sql stable security definer set search_path = '' as $
+returns boolean language sql stable security definer set search_path = '' as $owner_check$
  select exists(
    select 1 from public.coach_admin_roles r join auth.users u on u.id=r.user_id
    where r.user_id=p_user and r.role='owner' and u.email_confirmed_at is not null
  );
-$$;
+$owner_check$;
 revoke all on function public.coach_owner_ultra(uuid) from public, anon, authenticated;
 grant execute on function public.coach_owner_ultra(uuid) to service_role;
 
