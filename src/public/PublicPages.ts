@@ -2,6 +2,7 @@ import { Chess, type Square } from "chess.js";
 import { renderFlatPiece } from "../render/flatPieceArtwork";
 import type { PieceRole, PieceColor } from "../game/types";
 import "./public.css";
+import siteFooter from "./footer.html?raw";
 
 export type PublicAuthMode = "login" | "signup";
 const roleMap: Record<"p"|"n"|"b"|"r"|"q"|"k",PieceRole> = {
@@ -128,11 +129,7 @@ export function renderPublicLanding(root: HTMLElement) {
       '<p>Explore the project or report an issue. Do not share passwords, account details or bank references in public issues.</p></div>',
       '<a href="/feedback" class="cedar-public-secondary">Contact &amp; feedback</a>',
     '</section>',
-    '<footer class="cedar-public-footer"><span>♞ Cedar Chess · Play with purpose.</span>',
-      '<span><a href="/login">Log in</a> · <a href="/signup">Sign up</a> · <a href="/admin">Staff access</a></span>',
-      '<nav aria-label="Cedar information"><a href="/learn">Learning guides</a> · <a href="/help">Help Center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a> · <a href="/changelog">Changelog</a> · <a href="/roadmap">Roadmap</a> · <a href="/status">Service status</a> · <a href="/contact">Contact</a> · <a href="/faq">FAQ</a></nav>',
-      '<button type="button" data-cookie-preferences>Cookie preferences</button>',
-    '</footer>',
+    siteFooter,
     '</main>'
   ].join("");
   renderBoardPreview(root);
@@ -204,8 +201,7 @@ export function renderPublicAuth(root: HTMLElement,options:{
           'Your Cedar Chess account is protected by Supabase Authentication.')+'</p>',
       '</section>',
     '</div>',
-    '<footer class="cedar-public-footer"><span>♞ Cedar Chess · Play with purpose.</span>',
-      '<a href="/">Return to homepage</a></footer>',
+    siteFooter,
     '</main>'
   ].join("");
 }
