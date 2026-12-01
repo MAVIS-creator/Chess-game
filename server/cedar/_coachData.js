@@ -1,7 +1,7 @@
 import {directCheckoutEnabled} from "./_membershipRequests.js";
 import { voiceRoutes } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
-import {coachProviderConfigured} from "./_coachProviders.js";
+import {freeCoachProviderReady} from "./_coachProviders.js";
 import { createClient } from "@supabase/supabase-js";
 
 /**
@@ -41,7 +41,7 @@ export async function getManualBankDetails(db) {
   };
 }
 
-export const isProviderReady = provider => coachProviderConfigured(provider);
+export const isProviderReady = provider => freeCoachProviderReady(provider);
 export async function getCoachAccount(db, userId) {
   const now = new Date();
   const today = now.toISOString().slice(0,10);

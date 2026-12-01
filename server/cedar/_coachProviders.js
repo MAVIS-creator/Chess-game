@@ -24,3 +24,18 @@ export async function vertexRequest(project,model,{auth=new GoogleAuth({scopes:[
  headers.set("Content-Type","application/json");
  return {url,headers};
 }
+
+// Account-level free Groq plan is not encoded in the API key or model name.
+// Fail closed until the owner verifies the key's organization is on Free.
+export function freeCoachProviderReady(provider,env=process.env){
+ if(provider==="groq")return env.COACH_GROQ_FREE_ONLY_CONFIRMED==="1"&&coachProviderConfigured(provider,env);
+ if(provider==="openrouter")return coachProviderConfigured(provider,env);
+ return false;
+}
+export function freeCoachBody(provider,model,system,context,maxTokens){
+ const allowed=provider==="groq"&&["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(model)||provider==="openrouter"&&model==="openrouter/free";
+ if(!allowed)throw Error("Non-free chat route rejected");
+ return {model,temperature:0.45,max_tokens:maxTokens,
+  ...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}},usage:{include:true}}:{reasoning_effort:"low"}),
+  messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(context)}]};
+}

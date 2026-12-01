@@ -1,9 +1,10 @@
 // Service-role RPCs are the authority. No process-local monetary counters.
 export const MODEL_ALLOWLIST = Object.freeze({
   'cedar-lite': ['groq','openai/gpt-oss-20b'],
-  'cedar-flash': ['gemini','gemini-2.5-flash'],
-  'cedar-deep': ['openrouter','openai/gpt-4.1-mini'],
-  'cedar-master': ['openrouter','openai/gpt-4.1']
+  // Flash/Vertex remains off until credit eligibility and a supported model
+  // are separately verified. No billable conversational route is permitted.
+  'cedar-deep': ['groq','openai/gpt-oss-120b'],
+  'cedar-master': ['openrouter','openrouter/free']
 });
 export function permittedModel(row) {
   const expected=MODEL_ALLOWLIST[row?.model_key];

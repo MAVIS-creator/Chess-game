@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {testDatabase} from '../scripts/cedar-db-fixture.mjs';
+const load=n=>readFileSync(new URL('../supabase/pending/'+n,import.meta.url),'utf8');
+const call=async(db,fn,args)=>(await db.query('select '+fn+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as result',args)).rows[0].result;
+test('free-only migration preserves Ultra, ledger, quotas, and positive voice cost guard',async()=>{
+ const db=await testDatabase();try{
+ const owner=randomUUID(),other=randomUUID();
+ await db.exec('alter table auth.users add column email_confirmed_at timestamptz');
+ await db.query('insert into auth.users(id,email_confirmed_at) values($1,now()),($2,now())',[owner,other]);
+ await db.exec(load('cedar_owner_ultra.sql'));
+ await db.query("insert into coach_admin_roles(user_id,role) values($1,'owner')",[owner]);
+ await db.exec(load('cedar_free_chat.sql'));
+ const staged=(await db.query('select * from coach_provider_rates')).rows;
+ assert.equal(staged.length,3);assert.ok(staged.every(r=>!r.enabled&&Number(r.input_per_million)===0&&Number(r.output_per_million)===0));
+ const begin=(u,model='cedar-lite',kind='chat',seconds=0,key=randomUUID())=>call(db,'coach_begin_operation',[u,key,model,kind,1000,240,seconds]);
+ const finish=(op,outcome='success')=>call(db,'coach_finish_operation',[op.operation_id,outcome,200,50,0,0]);
+ assert.equal((await begin(owner)).reason,'cost_policy_disabled');
+ await db.exec("update coach_cost_policy set enabled=true; update coach_models set enabled=true where model_key in ('cedar-lite','cedar-deep','cedar-master'); update coach_provider_rates set enabled=true,valid_until=now()+interval '1 day'");
+ const key=randomUUID(),turn=await begin(owner,'cedar-master','chat',0,key);
+ assert.equal(turn.allowed,true);assert.equal(turn.tier,'master');assert.equal(turn.reserved_microusd,0);assert.ok(turn.credit_cost>0);
+ assert.equal((await begin(owner)).reason,'concurrency_limit');
+ assert.equal((await finish(turn)).charged_microusd,0);
+ assert.equal((await finish(turn)).duplicate,true);
+ assert.equal((await begin(owner,'cedar-master','chat',0,key)).reason,'request_already_used');
+ assert.equal((await begin(other,'cedar-master')).reason,'upgrade_required');
+ const lite=await begin(other);assert.equal(lite.allowed,true);assert.equal(lite.reserved_microusd,0);await finish(lite);
+ assert.equal(Number((await db.query('select available_credits from coach_wallets where user_id=$1',[other])).rows[0].available_credits),9);
+ const failed=await begin(other);await finish(failed,'uncertain');
+ assert.equal(Number((await db.query('select available_credits from coach_wallets where user_id=$1',[other])).rows[0].available_credits),9);
+ await db.exec("update coach_provider_rates set input_per_million=1 where model_key='cedar-lite'");
+ assert.equal((await begin(other)).reason,'free_chat_required');
+ await db.exec("update coach_provider_rates set input_per_million=0 where model_key='cedar-lite'; update coach_models set provider_model='openai/gpt-4.1' where model_key='cedar-master'; update coach_provider_rates set model_id='openai/gpt-4.1' where model_key='cedar-master'");
+ assert.equal((await begin(owner,'cedar-master')).reason,'free_chat_required');
+ await db.exec("insert into coach_provider_rates values('cedar-chatterbox','gcp','ResembleAI/chatterbox-turbo',0,0,0,'https://fixture.invalid','TEST',now()+interval '1 day',true)");
+ assert.equal((await begin(owner,'cedar-chatterbox','voice',120)).reason,'positive_cost_required');
+ await db.exec("update coach_provider_rates set per_second=300 where model_key='cedar-chatterbox'");
+ const voice=await begin(owner,'cedar-chatterbox','voice',120);assert.equal(voice.allowed,true);assert.equal(voice.reserved_microusd,36000);
+ await call(db,'coach_finish_operation',[voice.operation_id,'success',0,0,3,1]);
+ await db.exec("update coach_provider_rates set valid_until=now()-interval '1 second' where model_key='cedar-lite'");
+ assert.equal((await begin(other)).reason,'verified_rate_required');
+ await db.exec('set role authenticated');await assert.rejects(begin(owner),/permission denied/);await db.exec('reset role');
+ }finally{await db.close();}
+});

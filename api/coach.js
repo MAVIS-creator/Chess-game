@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { permittedModel, beginOperation, settleOperation, inputBound } from "../server/cedar/_coachCost.js";
 import { engineEvidence,legalPv } from "../server/cedar/_coachEngine.js";
 import { voiceRoute } from "../server/cedar/_voiceRoute.js";
-import {coachProviderConfig,coachProviderConfigured,vertexRequest} from "../server/cedar/_coachProviders.js";
+import {coachProviderConfig,freeCoachProviderReady,freeCoachBody} from "../server/cedar/_coachProviders.js";
 
 const MAX_QUESTION = 500;
 const MODES = new Set(["teach", "analyze"]);
@@ -101,7 +101,7 @@ export default async function handler(req, res) {
   }
   const provider = registeredModel.provider;
   const config=coachProviderConfig(provider);
-  if(!coachProviderConfigured(provider)){
+  if(!freeCoachProviderReady(provider)){
     return sendJson(res,503,{error:"The selected model is not configured.",fallback:true});
   }
   // The browser never supplies a trusted plan, price, model provider or balance.
@@ -117,6 +117,13 @@ export default async function handler(req, res) {
   let reservation;
   try{reservation=await beginOperation(db,player.id,requestKey,modelKey,kind,{inputTokens:16000,outputTokens:maxOutputTokens});}
   catch{return sendJson(res,429,{error:'Coach spending or concurrency controls did not authorize this turn.',fallback:true});}
+
+  // Refuse dispatch if a stale or misconfigured DB returned a paid reservation.
+  if(reservation.reserved_microusd!==0){
+    try{await settleOperation(db,reservation.operation_id,{outcome:"not_sent",inputTokens:0,outputTokens:0,seconds:0});}
+    catch{return sendJson(res,503,{error:"Accounting settlement pending.",fallback:true});}
+    return sendJson(res,503,{error:"Free-only accounting verification failed.",fallback:true});
+  }
 
   // Passage retrieval is server-owned. No paid embeddings or PDF processing
   // runs during a student interaction; the curated source collection can grow.
@@ -221,41 +228,14 @@ export default async function handler(req, res) {
   let errorCode = 503;
   let errorMessage = "Coach temporarily unavailable.";
   try {
-    let response;
-    if (provider === "gemini") {
-      const vertex=await vertexRequest(config.project,configuredModel);
-      if(controller.signal.aborted)throw Error("Vertex authentication timed out");
-      providerSent=true;
-      response = await fetch(vertex.url, {
-          method:"POST",
-          headers:vertex.headers,
-          body:JSON.stringify({
-            systemInstruction:{parts:[{text:system}]},
-            contents:[{role:"user",parts:[{text:JSON.stringify(context)}]}],
-            generationConfig:{temperature:0.45,maxOutputTokens,thinkingConfig:{thinkingBudget:0}}
-          }),
-          signal:controller.signal
-        }
-      );
-    } else {
-      providerSent=true;
-      response = await fetch(config.url,{
-        method:"POST",
-        headers:{
-          "Content-Type":"application/json",
-          Authorization:"Bearer "+config.key,
-          ...(provider==="openrouter"?{"X-Title":"Cedar Chess Coach Arena"}:{})
-        },
-        body:JSON.stringify({
-          model:configuredModel,temperature:0.45,max_tokens:maxOutputTokens,
-          messages:[
-            {role:"system",content:system},
-            {role:"user",content:JSON.stringify(context)}
-          ]
-        }),
-        signal:controller.signal
-      });
-    }
+    const body=freeCoachBody(provider,configuredModel,system,context,maxOutputTokens);
+    providerSent=true;
+    const response=await fetch(config.url,{
+      method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+config.key,
+        ...(provider==="openrouter"?{"X-Title":"Cedar Chess Coach Arena"}:{})},
+      body:JSON.stringify(body),signal:controller.signal
+    });
     if (!response.ok) {
       errorCode = response.status===429 ? 429 : 502;
       errorMessage = response.status===429 ?
@@ -263,15 +243,16 @@ export default async function handler(req, res) {
         "The AI model could not complete the response. Credits will be refunded.";
     } else {
       const result=await response.json();
-      const text=provider==="gemini"
-        ? result?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||""
-        : result?.choices?.[0]?.message?.content||"";
+      // A reported nonzero cost is an anomaly, never a reason to retry paid.
+      if(provider==="openrouter"&&result?.usage?.cost!=null&&Number(result.usage.cost)!==0){
+        console.error("Cedar free-only provider reported a nonzero cost; investigate before enabling further usage.");
+        throw Error("Unexpected provider cost");
+      }
+      const text=result?.choices?.[0]?.message?.content||"";
       if (typeof text==="string" && text.trim()) {
         answer=text.trim().slice(0,1800);
-        inputTokens=provider==="gemini" ? result?.usageMetadata?.promptTokenCount : result?.usage?.prompt_tokens;
-        outputTokens=Number(provider==="gemini"
-          ? (result?.usageMetadata?.candidatesTokenCount??0)+(result?.usageMetadata?.thoughtsTokenCount??0)
-          : result?.usage?.completion_tokens);
+        inputTokens=result?.usage?.prompt_tokens;
+        outputTokens=Number(result?.usage?.completion_tokens);
         succeeded=true;
       } else {
         errorCode=502;
