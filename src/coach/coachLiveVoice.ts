@@ -121,7 +121,7 @@ export class CoachLiveVoice {
 
   private speakBrowser(text:string,epoch:number):void {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear throat|shush)\]/gi,"").trim());
     utterance.lang = "en-US";
     utterance.rate = 1.02;
     const voices = window.speechSynthesis.getVoices();

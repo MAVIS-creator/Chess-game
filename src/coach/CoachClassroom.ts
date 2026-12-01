@@ -48,7 +48,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let level: "beginner" | "intermediate" | "advanced" = "beginner";
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
   let automaticLevel=true,automaticStyle=true;
-  let estimatedLevel:typeof level="beginner";
+  let estimatedLevel:"beginner"|"intermediate"|"advanced"="beginner";
   let selectedModelKey = "cedar-lite";
   let title = "Exploration board";
   let studentColour: "white" | "black" | "unknown" = "unknown";
@@ -94,7 +94,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
-    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><label><input type="checkbox" id="coach-neural" disabled> <span id="coach-neural-note">Enhanced female voice (not activated)</span></label><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
+    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><label><input type="checkbox" id="coach-neural" disabled> <span id="coach-neural-note">Enhanced voice unavailable</span></label><label>Voice <select id="coach-voice-preference"><option value="auto">Automatic</option><option value="natural" disabled>Natural · Kokoro</option><option value="expressive" disabled>Expressive · Chatterbox</option><option value="browser">Browser voice</option></select></label><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="auto">Automatic</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="auto">Adaptive</option><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
@@ -102,7 +102,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
     `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
     '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
-    '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Neural expressive laughter, cloud memory and paid subscriptions are not enabled. Do not use engine help during competitive games.</p>',
+    '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Enhanced voice requires verified plan, provider and spending controls. Expressive cues are best-effort; browser speech may differ. Do not use engine help during competitive games.</p>',
     '</aside></section></main>'
   ].join("");
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
@@ -217,18 +217,27 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const details=await response.json() as CoachAccountState;
       if (current()) {updateAccountDisplay(details);
         const neural=byId<HTMLInputElement>("coach-neural");
-        const voice=details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean};
+        const voice=details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean;neuralVoiceMode?:string;neuralVoiceModes?:string[]};
         neural.disabled=!voice.neuralVoiceReady;
         neural.dataset.prepare=voice.neuralVoicePreparation?'1':'0';
+        neural.dataset.mode=voice.neuralVoiceMode||'';
+        const selector=byId<HTMLSelectElement>("coach-voice-preference");
+        for(const option of Array.from(selector.options)){
+          if(option.value==="natural"||option.value==="expressive")option.disabled=!(voice.neuralVoiceModes||[]).includes(option.value);
+        }
+        if(selector.selectedOptions[0]?.disabled)selector.value="auto";
         if(neural.disabled)neural.checked=false;
-        byId("coach-neural-note").textContent=neural.disabled?"Enhanced female voice (not activated)":"Enhanced female voice (private staging)";
+        byId("coach-neural-note").textContent=neural.disabled?"Enhanced voice unavailable":voice.neuralVoiceMode==="expressive"?"Expressive voice available":"Natural voice available";
       }
     } catch {
       if (current()) {
         byId("coach-wallet-summary").textContent = "AI credits · unavailable";
         byId<HTMLSelectElement>("coach-model").disabled=true;
         const neural=byId<HTMLInputElement>("coach-neural");
-        neural.disabled=true;neural.checked=false;neural.dataset.prepare="0";
+        neural.disabled=true;neural.checked=false;neural.dataset.prepare="0";neural.dataset.mode="";
+        const selector=byId<HTMLSelectElement>("coach-voice-preference");
+        for(const option of Array.from(selector.options))if(option.value==="natural"||option.value==="expressive")option.disabled=true;
+        selector.value="auto";
         byId("coach-neural-note").textContent="Enhanced voice unavailable";
         byId("coach-account-status").textContent =
           "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
@@ -396,11 +405,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     container.scrollTop = container.scrollHeight;
     persistSaved();
   };
+  const cleanSpeech=(text:string)=>text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear throat|shush)\]/gi,"").replace(/ {2,}/g," ").trim();
   const say = (text: string) => {
     if (liveVoice?.active) { liveVoice.speakReply(text); return; }
     if (!byId<HTMLInputElement>("coach-read-aloud").checked || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(cleanSpeech(text));
     utterance.lang = "en-US";
     const available = window.speechSynthesis.getVoices();
     const voice = available.find(v => /Samantha|Jenny|Aria|Zira|Victoria|female/i.test(v.name) && v.lang.startsWith("en"))
@@ -409,7 +419,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     utterance.rate = 1.02;
     window.speechSynthesis.speak(utterance);
   };
-  const reply = (text: string) => { if(dead)return; messages.push({ role: "coach", text }); renderChat(); say(text); };
+  const reply = (text: string) => { if(dead)return; messages.push({ role: "coach", text:cleanSpeech(text) }); renderChat(); say(text); };
   const addEvidencePlayback = (pane: HTMLElement, label: string, text: string) => {
     if (!text.trim()) return;
     const play = document.createElement("button");
@@ -682,6 +692,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
             assistedPractice:coachedMatch,
             autoCoaching:automaticLevel||automaticStyle,
+            expressiveVoice:Boolean(liveVoice?.active&&byId<HTMLInputElement>("coach-neural").checked&&
+              ["auto","expressive"].includes(byId<HTMLSelectElement>("coach-voice-preference").value)&&
+              byId<HTMLInputElement>("coach-neural").dataset.mode==="expressive"),
             studentColour,
             modelKey: selectedModelKey,
             requestKey: crypto.randomUUID(),
@@ -721,7 +734,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
 
   let neuralPreparation: AbortController | null=null;
-  let neuralReadyForSession=false;
+ 
   liveVoice = new CoachLiveVoice(
     async (spokenText,signal) => {
       const repliesBefore = messages.filter(m => m.role === "coach").length;
@@ -740,24 +753,32 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     },
     ()=>{
       const toggle=byId<HTMLInputElement>("coach-neural");
-      return toggle.checked&&(toggle.dataset.prepare!=='1'||neuralReadyForSession)?speakNeural:null;
+      const preference=byId<HTMLSelectElement>("coach-voice-preference").value;
+      if(toggle.disabled||!toggle.checked||preference==="browser")return null;
+      // Preparation is optional and only for a natural session. Never block
+      // expressive synthesis behind a Kokoro warm-up.
+      return (text:string,signal:AbortSignal)=>speakNeural(text,signal,preference);
+
     }
   );
   byId<HTMLInputElement>("coach-neural").addEventListener("change",event=>{
     if(!(event.currentTarget as HTMLInputElement).checked)neuralPreparation?.abort();
   });
+  byId<HTMLSelectElement>("coach-voice-preference").addEventListener("change",()=>{neuralPreparation?.abort();liveVoice?.interrupt();});
   byId("coach-live-interrupt").addEventListener("click",()=>liveVoice?.interrupt());
   byId("coach-live-toggle").addEventListener("click", () => {
     if (liveVoice?.active) liveVoice.stop();
     else {
       window.speechSynthesis?.cancel();
-      neuralReadyForSession=false;
+ 
       const toggle=byId<HTMLInputElement>("coach-neural");
-      if(liveVoice?.start()&&toggle.checked&&toggle.dataset.prepare==='1'){
+      const preference=byId<HTMLSelectElement>("coach-voice-preference").value;
+      if(liveVoice?.start()&&!toggle.disabled&&toggle.checked&&toggle.dataset.prepare==='1'&&
+        (preference==="natural"||(preference==="auto"&&toggle.dataset.mode==="natural"))){
         const preparation=new AbortController();
         neuralPreparation=preparation;
         void prepareNeural(preparation.signal).then(()=>{
-          if(!preparation.signal.aborted&&neuralPreparation===preparation)neuralReadyForSession=true;
+          // Warm-up is optional; readiness is checked again at synthesis.
         }).catch(()=>{}).finally(()=>{
           if(neuralPreparation===preparation)neuralPreparation=null;
         });

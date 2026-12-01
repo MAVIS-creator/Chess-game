@@ -1,5 +1,5 @@
 import {directCheckoutEnabled} from "./_membershipRequests.js";
-import { voiceRoute } from './_voiceRoute.js';
+import { voiceRoutes } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
 import { createClient } from "@supabase/supabase-js";
 
@@ -92,13 +92,16 @@ export async function getCoachAccount(db, userId) {
   const control=paidConfigured?await db.rpc('coach_cost_overview'):{data:null,error:null};
   const costReady=!control.error&&control.data?.policy?.enabled===true;
   const rates=new Set((control.data?.rates||[]).filter(r=>r.enabled&&Date.parse(r.validUntil)>Date.now()).map(r=>r.model));
-  const voice = voiceRoute();
+  const voiceOptions=costReady&&config?.daily_voice_seconds>0?voiceRoutes(process.env,{tier,rates}):[];
+  const voice=voiceOptions[0]||null;
   const aiEnabled = process.env.COACH_AI_ENABLED === "1" && costReady;
   const bonusCredits=(bonuses||[]).reduce((sum,item)=>sum+Number(item.credits_remaining||0),0);
   const firstBonusExpiry=(bonuses||[]).map(item=>item.expires_at).sort()[0]||null;
   return {
-    neuralVoiceReady:Boolean(voice && costReady && rates.has(voice.key)) && tier!=='lite' && config?.daily_voice_seconds>0,
-    neuralVoicePreparation:voice?.key==='cedar-kokoro' && process.env.COACH_VOICE_PREPARE_ENABLED==='1',
+    neuralVoiceReady:Boolean(voice),
+    neuralVoiceMode:voice?.mode||null,
+    neuralVoiceModes:voiceOptions.map(v=>v.mode),
+    neuralVoicePreparation:voiceOptions.some(v=>v.mode==='natural')&&process.env.COACH_VOICE_PREPARE_ENABLED==='1',
     tier, displayTier:ownerUltra?"ultra":tier, ownerUltra,
     validUntil: ownerUltra?null:activeEntitlements[0]?.expires_at || null,
     serviceStatus:{
