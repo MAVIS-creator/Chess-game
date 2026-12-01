@@ -358,7 +358,7 @@ const renderCedarAdmin=async()=>{
     void loadCedarHome();
   });
 };
-const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help"="overview")=>{
+const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help"|"training"|"connections"|"notebook"="overview")=>{
   activeSessionCleanup?.();activeSessionCleanup=null;
   if(!activePlayer){renderAuth();return;}
   if(!(await ensureCedarAccess("site")))return;
@@ -1327,7 +1327,7 @@ const initApp = async () => {
     if(mode==="support")renderCedarSupport();
     else if(mode==="hub"){
       const tab=searchParams.get("tab")||"overview";
-      const supported=["overview","billing","progress","library","privacy","notifications","rewards","help"];
+      const supported=["overview","billing","progress","library","privacy","notifications","rewards","help","training","connections","notebook"];
       void renderCedarHub((supported.includes(tab)?tab:"overview") as "overview");
     }
     else if(mode==="admin")renderCedarAdmin();

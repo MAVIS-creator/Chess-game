@@ -1,4 +1,4 @@
-export type View = "overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help";
+export type View = "overview"|"billing"|"progress"|"library"|"privacy"|"notifications"|"rewards"|"help"|"training"|"connections"|"notebook";
 export type Row = Record<string,any>;
 export interface Hub {
   root: HTMLElement;
@@ -13,7 +13,8 @@ export interface Hub {
   get: (view:View|"export")=>Promise<Row>;
   post: (body:Row)=>Promise<Row>;
   mutate: (fn:()=>Promise<unknown>,success?:string)=>Promise<void>;
-  study: (pgn?:string)=>void;
+  study: (pgn?:string,colour?:"white"|"black"|"unknown")=>void;
+  studyPosition: (fen:string)=>void;
 }
 export function h<K extends keyof HTMLElementTagNameMap>(tag:K,value="",cls=""):HTMLElementTagNameMap[K] {
   const e=document.createElement(tag);

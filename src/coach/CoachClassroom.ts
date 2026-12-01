@@ -618,7 +618,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   try {
     const queued = sessionStorage.getItem("cedar:pending-study-pgn");
     sessionStorage.removeItem("cedar:pending-study-pgn");
-    if(queued && queued.length<=100000)loadPgn(queued);
+    const colour=sessionStorage.getItem("cedar:pending-study-colour");
+    sessionStorage.removeItem("cedar:pending-study-colour");
+    if(queued && queued.length<=100000)loadPgn(queued,colour==="white"||colour==="black"?colour:"unknown");
+    else {
+      const key="cedar:pending-study-fen:"+playerId;
+      const fen=sessionStorage.getItem(key);sessionStorage.removeItem(key);
+      if(fen&&fen.length<=130){const chess=new Chess(fen);fens=[chess.fen()];moves=[];title="Training position";goto(0);}
+    }
   } catch { /* Continue with the normal study board when session storage is blocked. */ }
 
   const analyze = async (signal?:AbortSignal) => {

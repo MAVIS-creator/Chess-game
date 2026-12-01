@@ -221,29 +221,23 @@ export function progress(hub:Hub,data:Row){
   }
 }
 export function library(hub:Hub,data:Row){
-  const own=Array.isArray(data.cedarGames)?data.cedarGames:[];
-  const external=Array.isArray(data.externalGames)?data.externalGames:[];
-  metrics(hub.pane,[
-    ["Cedar AI games",val(own.length),"Latest 25 shown"],
-    ["Imported PGNs",val(external.length),"Latest 25 shown"],
-    ["Ready to download",val(own.length+external.length),"Standard PGN format"]
-  ]);
-  const cedar=card(hub.pane,"Played against Cedar",
-    "Completed games are automatically saved for signed-in users. Older games without full PGNs cannot be reconstructed.");
-  if(!own.length)cedar.append(h("p","Your completed Cedar-vs-AI games will appear here.","ch-muted"));
-  for(const [i,g] of own.entries()){
-    const row=line(cedar,val(g.human_result)+" · "+val(g.difficulty),
-      val(g.move_count)+" plies · "+date(g.created_at),val(g.player_color));
-    row.append(button("Review",()=>hub.study(g.pgn),"small"),
-      button("PGN",()=>download("cedar-"+(i+1)+".pgn",g.pgn,"application/x-chess-pgn"),"small outline"));
-  }
-  const imported=card(hub.pane,"Imported games","Personal imports from Chess.com, Lichess or uploaded PGNs.");
-  if(!external.length)imported.append(h("p","No saved imports yet.","ch-muted"));
-  for(const [i,g] of external.entries()){
-    const row=line(imported,val(g.white||"White")+" vs "+val(g.black||"Black"),
-      val(g.source)+" · "+date(g.playedAt),val(g.result));
-    row.append(button("Review",()=>hub.study(g.pgn),"small"),
-      button("PGN",()=>download("chess-import-"+(i+1)+".pgn",g.pgn,"application/x-chess-pgn"),"small outline"));
-  }
-  imported.append(button("Import Chess.com or Lichess games",()=>hub.study(),"gold"));
+ const own=Array.isArray(data.cedarGames)?data.cedarGames:[];
+ const external=Array.isArray(data.externalGames)?data.externalGames:[];
+ metrics(hub.pane,[["Cedar AI games",val(own.length),"Latest 25 shown"],["Imported PGNs",val(external.length),"Latest 25 shown"],["Available PGNs",val(own.length+external.length),"Current library sample"]]);
+ const panel=card(hub.pane,"Unified game library","Search saved completed games by player, source, result or difficulty.");
+ const search=field("Search games","search","","Search library");const source=choice("Source",[["all","All sources"],["cedar","Cedar"],["chesscom","Chess.com"],["lichess","Lichess"],["pgn","PGN"]]);
+ const results=h("div");panel.append(search.label,source.label,results);
+ const entries=[...own.map((g:Row)=>({source:"cedar",title:val(g.human_result)+" · "+val(g.difficulty),description:val(g.move_count)+" plies",date:g.created_at,colour:g.player_color,pgn:g.pgn})),...external.map((g:Row)=>({source:g.source,title:val(g.white||"White")+" vs "+val(g.black||"Black"),description:val(g.result),date:g.playedAt,colour:g.userColor,pgn:g.pgn}))].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+ const render=()=>{
+ results.replaceChildren();const query=search.input.value.toLowerCase().trim();
+ const matches=entries.filter(g=>(source.select.value==="all"||source.select.value===g.source)&&[g.source,g.title,g.description,g.colour].join(" ").toLowerCase().includes(query));
+ if(!matches.length)results.append(h("p","No matching saved games.","ch-muted"));
+ for(const [index,g] of matches.entries()){
+  const row=line(results,g.title,g.description+" · "+g.source+" · "+date(g.date));
+  const colour=g.colour==="white"||g.colour==="black"?g.colour:"unknown";
+  row.append(button("Review",()=>hub.study(g.pgn,colour),"small"),button("PGN",()=>download("cedar-game-"+(index+1)+".pgn",g.pgn,"application/x-chess-pgn"),"small outline"));
+ }
+ };
+ search.input.addEventListener("input",render);source.select.addEventListener("change",render);render();
+ panel.append(button("Connected accounts & import",()=>hub.show("connections"),"gold"),button("Upload PGN in Coach Arena",()=>hub.study(),"outline"));
 }

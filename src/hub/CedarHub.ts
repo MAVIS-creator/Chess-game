@@ -2,6 +2,7 @@ import { getApiAuthHeaders } from "../auth/apiSession";
 import { h,button,card,type Hub,type View,type Row } from "./hubCore";
 import { overview,help } from "./hubHome";
 import { billing,progress,library } from "./hubLearning";
+import { training,connections,notebook } from "./hubTraining";
 import { privacy,notifications,rewards } from "./hubPersonal";
 import "./cedarHub.css";
 
@@ -13,6 +14,9 @@ const pages:Array<[View,string,string,string]>=[
   ["billing","Billing & credits","Plans and passes","◈"],
   ["progress","Progress & training","Chess improvement","♜"],
   ["library","Game library","PGNs and imports","▤"],
+  ["training","Training","Lessons and practice","♟"],
+  ["connections","Connected accounts","Public chess usernames","↔"],
+  ["notebook","Mistake notebook","Personal learning notes","✎"],
   ["notifications","Notifications","Account updates","◌"],
   ["rewards","Rewards","Valid credit gifts","✦"],
   ["privacy","Privacy & data","Consent and control","◇"],
@@ -62,9 +66,9 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
   };
   const get=(view:View|"export")=>request("/api/cedar-hub?section="+view);
   const post=(payload:Row)=>request("/api/cedar-hub",payload);
-  const study=(pgn?:string)=>{
+  const study=(pgn?:string,colour:"white"|"black"|"unknown"="unknown")=>{
     if(pgn){
-      try{sessionStorage.setItem("cedar:pending-study-pgn",pgn);}
+      try{sessionStorage.setItem("cedar:pending-study-pgn",pgn);sessionStorage.setItem("cedar:pending-study-colour",colour);}
       catch{announce("Could not open cross-page review. Download the game PGN instead.");return;}
     }
     controls.onCoach();
@@ -73,6 +77,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     root,pane,userId:controls.userId,onBack:controls.onBack,
     onCoach:controls.onCoach,onAccount:controls.onAccount,onSupport:controls.onSupport,
     announce,get,post,study,
+    studyPosition(fen){try{sessionStorage.setItem("cedar:pending-study-fen:"+controls.userId,fen);controls.onCoach();}catch{announce("Unable to open position. Copy its FEN into Coach Arena.");}},
     show(view){void load(view);},
     async mutate(fn,success="Saved successfully"){
       announce("Saving account changes…");
@@ -93,7 +98,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
   group("Workspace");
   shortcut("Play chess",controls.onBack);
   shortcut("Coach Arena",controls.onCoach);
-  const ordered:View[]=["overview","progress","library","billing","notifications","rewards","privacy","help"];
+  const ordered:View[]=["overview","progress","training","notebook","library","connections","billing","notifications","rewards","privacy","help"];
   for(const key of ordered){
     const [view,title,sub,icon]=pages.find(p=>p[0]===key)!;
     if(view==="progress")group("Learning & library");
@@ -127,11 +132,11 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     }
     pane.replaceChildren(h("p","Loading "+p[1].toLowerCase()+"…","ch-loading"));
     try{
-      const data=view==="help"?{}:await get(view);
+      const data=view==="help"?{}:await get(view==="training"||view==="notebook"?"progress":view);
       if(dead||seq!==serial)return;
       pane.replaceChildren();
       const views={
-        overview,help,billing,progress,library,privacy,notifications,rewards
+        overview,help,billing,progress,library,privacy,notifications,rewards,training,connections,notebook
       };
       views[view](hub,data);
     }catch(error){

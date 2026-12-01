@@ -125,3 +125,5 @@ queue.put(snap);const pending=queue.flush();queue.put({...snap,label:"latest"});
 assert.deepEqual(writes,["first","latest"]);
 queue.delete("test");queue.put({...snap,label:"must not resurrect"});await queue.flush();
 assert.deepEqual(writes,["first","latest","delete:test"]);
+
+import "../tests/cedar-training.spec";

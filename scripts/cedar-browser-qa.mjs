@@ -16,7 +16,7 @@ try{
    if(path==='/api/coach-account')return route.fulfill({json:{tier:'lite',aiEnabled:false,neuralVoiceReady:false,wallet:{available:0,regular:0,bonus:0,reserved:0,dailyGrantPending:true,dailyGrant:10},usage:{messages:0,messageLimit:8,deepReviews:0,deepReviewLimit:2,voiceSeconds:0,voiceSecondsLimit:0,resetsAt:'UTC'},plans:[],models:[],products:[],paymentsEnabled:false,manualEnabled:false,bachsEnabled:false,manualBank:null}});
    return route.fulfill({json:{preferences:{rememberCoaching:false},memories:[],payments:[],conversations:[],tickets:[],notifications:[],gifts:[],goals:[],games:[],account:{},stats:{},recentGames:[]}});
   });
-  for(const view of ['home','login','signup','play','coach','admin','support','overview','billing','progress','library','notifications','rewards','privacy','help']){
+  for(const view of ['home','login','signup','play','coach','admin','support','overview','billing','progress','training','notebook','library','connections','notifications','rewards','privacy','help']){
    await page.goto('http://127.0.0.1:5181/__qa');await page.waitForFunction(()=>window.ready);
    await page.evaluate(async view=>{
     const root=document.getElementById('app');const {supabase}=await import('/src/auth/supabase.ts');supabase.auth.getSession=async()=>({data:{session:{access_token:'fixture-session',user:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',user_metadata:{username:'qa-player',display_name:'QA Player'}}}},error:null});

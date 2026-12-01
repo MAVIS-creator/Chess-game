@@ -129,3 +129,5 @@ body.cedar-hub-mode #app{min-height:100dvh;background:linear-gradient(180deg,#f0
 .ch-hero{min-height:0;padding:18px 22px;margin:16px 0;background:#F5F8FA;border-color:#DCE6ED}
 .ch-hero h1{font-size:clamp(1.4rem,2.3vw,2rem)}
 .ch-hero-piece{display:none}
+
+.ch-card textarea{width:100%;min-height:90px;border:1px solid #DCE6ED;border-radius:8px;padding:10px;color:#183747;background:#fff;font:inherit;resize:vertical}.ch-card>.ch-button{margin:4px 5px 4px 0}.ch-card .ch-button:disabled{opacity:.55;cursor:not-allowed}

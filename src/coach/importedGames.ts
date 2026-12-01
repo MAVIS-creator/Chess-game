@@ -28,7 +28,8 @@ export async function saveImportedCoachGame(args:{
   try {game=new Chess();game.loadPgn(args.pgn);}
   catch {return false;}
   const headers=game.getHeaders();
-  if (!game.history().length || headers.Result==="*") return false;
+  if (!game.history().length || !["1-0","0-1","1/2-1/2"].includes(headers.Result)) return false;
+  if(args.source!=="pgn"&&playerColour(String(headers.White||""),String(headers.Black||""),args.username)==="unknown")return false;
   const id=await stableId(args.pgn);
   const white=String(headers.White||"").slice(0,100);
   const black=String(headers.Black||"").slice(0,100);

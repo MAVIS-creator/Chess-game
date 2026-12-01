@@ -66,7 +66,7 @@ export function privacy(hub:Hub,data:Row){
     ["memories","Saved coaching memories"],
     ["imports","Imported games (PGNs)"],
     ["cedar_archives","Completed Cedar AI PGNs"],
-    ["training_goals","Personal practice goals"]
+    ["training_goals","Personal practice goals"],["connections","Saved public chess usernames"]
   ]);
   deletion.append(selected.label);
   deletion.append(button("Permanently delete selected data",()=>{
