@@ -46,7 +46,7 @@ begin
   if p_kind='voice_prepare' and (p_model<>'cedar-kokoro' or p_seconds_bound>45 or p_input_bound<>0 or p_output_bound<>0) then
    return jsonb_build_object('allowed',false,'reason','invalid_preparation_bounds');
   end if;
-  select coalesce(sum(seconds_bound),0) into used from public.coach_cost_operations where user_id=p_user and kind in ('voice','voice_prepare') and status='reserved' and (created_at at time zone 'UTC')::date=v_day;
+  select coalesce(sum(seconds_bound),0) into used from public.coach_cost_operations where user_id=p_user and kind in ('voice','voice_prepare') and status in ('reserved','uncertain') and (created_at at time zone 'UTC')::date=v_day;
   if used+p_seconds_bound+coalesce((select voice_seconds from public.coach_usage_daily where user_id=p_user and day_utc=v_day),0)>v_plan.daily_voice_seconds then return jsonb_build_object('allowed',false,'reason','voice_limit');end if;
  elsif p_model<>'cedar-vertex-research' or rate.provider<>'vertex' or rate.model_id<>'gemini-2.5-flash' or p_seconds_bound<>1 or v_tier='lite' then return jsonb_build_object('allowed',false,'reason','research_upgrade_required');
  end if;
@@ -121,10 +121,15 @@ begin
    return jsonb_build_object('allowed',false,'reason','request_already_used');
  end if;
  -- Free/paid plan's daily grant happens at most once, protected by locked wallet.
- insert into public.coach_credit_ledger(user_id,delta,event_type,idempotency_key)
- values (p_user,v_plan.daily_credit_grant,'daily_grant',
-   'daily:' || p_user::text || ':' || v_day::text || ':' || v_tier)
- on conflict(idempotency_key) do nothing returning id into v_granted;
+ -- Recognize historical tier-specific keys as well as the new stable key.
+ -- The locked wallet serializes this check and grant for each user.
+ if not exists(select 1 from public.coach_credit_ledger where user_id=p_user and event_type='daily_grant'
+   and (idempotency_key='daily:' || p_user::text || ':' || v_day::text
+   or idempotency_key like 'daily:' || p_user::text || ':' || v_day::text || ':%')) then
+   insert into public.coach_credit_ledger(user_id,delta,event_type,idempotency_key)
+   values(p_user,v_plan.daily_credit_grant,'daily_grant','daily:' || p_user::text || ':' || v_day::text)
+   on conflict(idempotency_key) do nothing returning id into v_granted;
+ end if;
  if v_granted is not null then
    update public.coach_wallets set available_credits=available_credits+v_plan.daily_credit_grant,
       updated_at=now() where user_id=p_user;

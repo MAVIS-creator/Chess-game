@@ -37,3 +37,6 @@ Grouped responsive admin sidebar, route titles, real read-only owner infrastruct
 ## Phase 8 — public navigation and release preparation
 
 Expanded static inventory from 21 to 24 public pages (status information, feedback, calculation), related learning links, consistent public navigation, categorized date-based changelog filters, separate noindex service-unavailable template, auth destination preservation and reset route/title, tighter responsive light palette. Existing proposed pricing remains labelled non-purchasable, private Ultra not advertised. Existing social metadata, canonical, consent and preview noindex retained. Added release-gate checklist and static assertions. No production activation; pending tests, full visual parity and cloud readiness are explicitly tracked.
+
+## Integration audit — reviewer findings
+Fixed six documented findings in draft source, added isolated PGlite tests for both pending migrations, same-device tombstone restart tests and deterministic candidate policy tests. Hosted database not changed. Verify exact-head CI before activation. Same-day upgrades retain the first daily grant; no retroactive top-up. Uncertain voice bounds remain conservatively counted for their UTC day. No actual provider calls.

@@ -115,7 +115,7 @@ import { practiceMove } from "../src/coach/coachedPlay";
 import { CoachSaveQueue } from "../src/coach/coachSaveQueue";
 const candidateResult={bestMove:"e2e4",candidates:[{move:"e2e4",score:25,depth:8,label:"best",pv:["e2e4"],mateIn:null},{move:"d2d4",score:15,depth:8,label:"solid",pv:["d2d4"],mateIn:null}]};
 assert.equal(practiceMove(new Chess().fen(),candidateResult,"Impossible")?.san,"e4");
-assert.equal(practiceMove(new Chess().fen(),candidateResult,"Easy")?.san,"d4");
+assert.equal(practiceMove(new Chess().fen(),candidateResult,"Easy",()=>.99)?.san,"d4");
 assert.equal(practiceMove(new Chess().fen(),{bestMove:"e2e5",candidates:[]},"Normal"),null);
 const writes:string[]=[];let release!:()=>void;
 const gate=new Promise<void>(resolve=>{release=resolve;});
@@ -127,3 +127,20 @@ queue.delete("test");queue.put({...snap,label:"must not resurrect"});await queue
 assert.deepEqual(writes,["first","latest","delete:test"]);
 
 import "../tests/cedar-training.spec";
+
+import {selectCandidateByDifficulty} from "../src/ai/selectCandidateByDifficulty";
+const four=[...candidateResult.candidates,{...candidateResult.candidates[1],move:"g1f3"},{...candidateResult.candidates[1],move:"c2c4"}];
+for(const difficulty of ["Easy","Normal","Hard","Boss Mode","Nightmare Mode","Impossible"] as const)assert.equal(selectCandidateByDifficulty(difficulty,four,()=>0)?.move,"e2e4");
+assert.equal(selectCandidateByDifficulty("Easy",four,()=>.99)?.move,"c2c4");
+assert.equal(selectCandidateByDifficulty("Normal",four,()=>.99)?.move,"g1f3");
+for(const difficulty of ["Hard","Boss Mode"] as const)assert.equal(selectCandidateByDifficulty(difficulty,four,()=>.99)?.move,"d2d4");
+for(const difficulty of ["Nightmare Mode","Impossible"] as const)assert.equal(selectCandidateByDifficulty(difficulty,four,()=>.99)?.move,"e2e4");
+let tombstones="[]";
+const durableStorage={read:()=>tombstones,write:(ids:string[])=>{tombstones=JSON.stringify(ids);}};
+const offline=new CoachSaveQueue(async()=>{},async()=>{throw Error("offline");},durableStorage);
+assert.equal(offline.delete("offline-chat"),true);assert.equal(await offline.flush(),false);
+let removed="";
+const reopened=new CoachSaveQueue(async()=>{},async id=>{removed=id;},durableStorage);
+assert.equal(reopened.isDeleted("offline-chat"),true);assert.equal(await reopened.flush(),true);assert.equal(removed,"offline-chat");assert.equal(tombstones,"[]");
+const blocked=new CoachSaveQueue(async()=>{},async()=>{}, {read:()=>null,write:()=>{throw Error("storage blocked");}});
+assert.equal(blocked.delete("blocked"),false);assert.equal(blocked.isDeleted("blocked"),false);

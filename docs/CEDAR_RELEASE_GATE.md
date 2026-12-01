@@ -13,3 +13,6 @@ Draft PR #19 is an implementation branch, not a production release. Preserve cur
 
 ## Deployment note
 The /status route is an informational page, not a live uptime monitor. /503 is a noindex fallback template; actual HTTP 503 must be sent by the failing service or hosting maintenance mechanism. No change to the 10-function architecture. No paid calls or SQL application in Phase 8.
+
+### Integration audit checkpoint
+Six prior Copilot findings addressed in source: active account abort, durable same-device deletion retry, shared difficulty selector, pending SQL daily grant idempotency including legacy keys, uncertain voice bound, and isolated pending migration regression coverage. Exact-head CI must demonstrate these tests pass. No hosted writes. Cross-device deletion race and actual backup restore still outstanding. Copilot quota exhausted; independent review required.

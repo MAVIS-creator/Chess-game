@@ -198,9 +198,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       "Daily passes, rewarded ads and credit top-ups are not enabled yet.";
   };
   let accountRefreshVersion = 0;
+  let accountRefreshController:AbortController|null=null;
   const refreshAccount = async () => {
     const requestVersion = ++accountRefreshVersion;
-    const controller = new AbortController();
+    accountRefreshController?.abort();
+    const controller = new AbortController();accountRefreshController=controller;
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     const current = () => !dead && requestVersion === accountRefreshVersion;
     if (current()) {
@@ -212,6 +214,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     try {
       const headers=await getApiAuthHeaders();
       if (!headers.Authorization) throw Error("No active session");
+      if(controller.signal.aborted||!current())return;
       const response=await fetch("/api/coach-account",{headers:{Authorization:headers.Authorization},signal:controller.signal,cache:"no-store"});
       if (!response.ok) throw Error("Account service unavailable");
       const details=await response.json() as CoachAccountState;
@@ -244,6 +247,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }
     } finally {
       window.clearTimeout(timeout);
+      if(accountRefreshController===controller)accountRefreshController=null;
       if(current())byId<HTMLButtonElement>("coach-account-refresh").disabled=false;
     }
   };
@@ -257,7 +261,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let recentCedarGames: CedarArchivedGame[] = [];
   let cloudChats: SavedCoachChat[] = [];
   let syncTimer: number | null = null;
-  const queue=new CoachSaveQueue(chat=>cloudHistory.save(chat),id=>cloudHistory.remove(id));
+  const queue=new CoachSaveQueue(chat=>cloudHistory.save(chat),id=>cloudHistory.remove(id),{
+    read:()=>localStorage.getItem("cedar-coach-deletions:v1:"+playerId),
+    write:ids=>localStorage.setItem("cedar-coach-deletions:v1:"+playerId,JSON.stringify(ids))
+  });
   const flushCloud=async()=>{
     if(!cloudHistory.available)return;
     const ok=await queue.flush();
@@ -340,6 +347,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       remove.textContent = "Delete";
       remove.setAttribute("aria-label", "Delete saved chat " + chat.label);
       remove.addEventListener("click", () => {
+        if(cloudHistory.available&&!queue.delete(chat.id)){notify("Deletion could not be recorded on this device. Allow local storage and retry.");return;}
         if (savedChatId === chat.id) {
           endPractice();
           conversationGeneration++;
@@ -351,7 +359,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         historyStore.delete(chat.id);
         cloudChats = cloudChats.filter(item => item.id !== chat.id);
         renderSavedChats();
-        if(cloudHistory.available){queue.delete(chat.id);void flushCloud();}
+        if(cloudHistory.available)void flushCloud();
       });
       row.append(open,remove);
       list.append(row);
@@ -364,6 +372,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       return;
     }
     byId("coach-cloud-status").textContent = "Loading your cloud chats…";
+    // Retry durable tombstones even if the following history read fails.
+    void flushCloud();
     try {
       cloudChats = await cloudHistory.list();
       if (dead) return;
@@ -1104,7 +1114,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     window.removeEventListener("online",onOnline);
     endPractice();conversationGeneration++;
     if(cloudHistory.available)void flushCloud();
-    batchAbort?.abort();
+    batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
     dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
