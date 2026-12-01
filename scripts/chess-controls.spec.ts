@@ -110,3 +110,18 @@ assert.deepEqual(boardEdgeLabels("black").filter(x=>x.axis==="rank").map(x=>x.sq
 assert.equal(moveNotationLabel(new Chess().fen(),1,"e5"),"1... e5");
 assert.equal(moveNotationLabel("8/8/8/8/8/8/4k3/6K1 b - - 0 42",0,"Kf3"),"42... Kf3");
 assert.equal(moveNotationLabel("8/8/8/8/8/8/4k3/6K1 b - - 0 42",1,"Kh2"),"43. Kh2");
+
+import { practiceMove } from "../src/coach/coachedPlay";
+import { CoachSaveQueue } from "../src/coach/coachSaveQueue";
+const candidateResult={bestMove:"e2e4",candidates:[{move:"e2e4",score:25,depth:8,label:"best",pv:["e2e4"],mateIn:null},{move:"d2d4",score:15,depth:8,label:"solid",pv:["d2d4"],mateIn:null}]};
+assert.equal(practiceMove(new Chess().fen(),candidateResult,"Impossible")?.san,"e4");
+assert.equal(practiceMove(new Chess().fen(),candidateResult,"Easy")?.san,"d4");
+assert.equal(practiceMove(new Chess().fen(),{bestMove:"e2e5",candidates:[]},"Normal"),null);
+const writes:string[]=[];let release!:()=>void;
+const gate=new Promise<void>(resolve=>{release=resolve;});
+const queue=new CoachSaveQueue(async chat=>{writes.push(chat.label);if(chat.label==="first")await gate;},async id=>{writes.push("delete:"+id);});
+const snap={id:"test",label:"first",updatedAt:1,messages:[],moves:[],initialFen:new Chess().fen(),ply:0,gameTitle:"Test"};
+queue.put(snap);const pending=queue.flush();queue.put({...snap,label:"latest"});release();await pending;
+assert.deepEqual(writes,["first","latest"]);
+queue.delete("test");queue.put({...snap,label:"must not resurrect"});await queue.flush();
+assert.deepEqual(writes,["first","latest","delete:test"]);

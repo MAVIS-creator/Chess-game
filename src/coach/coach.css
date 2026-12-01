@@ -462,3 +462,16 @@ body.coach-mode .coach-preview-note,body.coach-mode .coach-model-selector small{
 .coach-square.in-check{background-image:radial-gradient(circle,#c92e4680,transparent 75%)}
 .coach-square.capture-target:after{width:80%;height:80%;border:4px solid #13795B;background:transparent;box-sizing:border-box}
 .coach-moves button{font-family:var(--cedar-mono-font,ui-monospace,monospace);min-height:32px}
+
+/* Coach Arena practice workspace */
+.coach-hero{padding:12px 0!important;min-height:0!important}
+.coach-hero h1{font:800 clamp(1.5rem,2.4vw,2.2rem)/1.2 var(--cedar-ui-font,system-ui,sans-serif)!important}
+.coach-hero-mark{display:none}
+.coach-match-setup{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-bottom:12px;background:#F5F8FA;border:1px solid #DCE6ED;padding:12px;border-radius:10px}
+.coach-match-setup label{display:grid;gap:4px;font:600 .8rem/1.4 system-ui,sans-serif;color:#183747;min-width:0}
+.coach-match-setup select{min-height:36px;background:#fff;color:#183747;border:1px solid #C8DCE6;border-radius:6px;padding:6px;max-width:100%}
+.coach-match-setup button{min-height:36px;padding:7px 10px;background:#fff;color:#176DA5;border:1px solid #C8DCE6;border-radius:7px}
+#coach-start-match{background:#13795B;color:#fff;border-color:#13795B}
+#coach-match-status{flex:1 1 100%;margin:2px 0;font-size:.8rem;color:#435f70}
+#coach-save-status{font-size:.75rem;color:#435f70;align-self:center}
+.coach-match-setup [hidden]{display:none!important}

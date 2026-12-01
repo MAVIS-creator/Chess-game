@@ -87,7 +87,7 @@ export class CoachHistoryStore {
         label: chat.label.slice(0, MAX_LABEL),
         messages: chat.messages.slice(-MAX_MESSAGES_PER_CHAT),
         moves: chat.moves.slice(0, MAX_MOVES),
-        updatedAt: Date.now()
+        updatedAt: chat.updatedAt
       };
       const rest = this.list().filter(item => item.id !== chat.id);
       localStorage.setItem(this.key, JSON.stringify([copy, ...rest].slice(0, MAX_CHATS)));

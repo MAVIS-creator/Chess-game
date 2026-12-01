@@ -73,11 +73,13 @@ export class CoachCloudHistory {
     if (!supabase) throw new Error("Supabase is not configured");
     if (chat.messages.length > 100 || chat.moves.length > 400) throw new Error("Chat archive too large");
     const chess = new Chess(chat.initialFen);
-    for (const san of chat.moves) chess.move(san);
+    for (const san of chat.moves.slice(0,chat.ply)) chess.move(san);
+    const currentFen=chess.fen();
+    for (const san of chat.moves.slice(chat.ply)) chess.move(san);
     const { error } = await supabase.from("coach_conversations").upsert({
       id: chat.id, user_id: this.userId, title: chat.label.slice(0, 55),
       mode: "teach", source: "coach_arena",
-      initial_fen: chat.initialFen, current_fen: chess.fen(),
+      initial_fen: chat.initialFen, current_fen: currentFen,
       pgn: chess.pgn(), replay_moves: chat.moves, replay_ply: chat.ply,
       game_title: chat.gameTitle.slice(0, 100),
       updated_at: new Date(chat.updatedAt).toISOString()
