@@ -32,7 +32,7 @@ assert.match(plansHtml,/Proposed membership prices/);
 assert.equal((plansHtml.match(/class="cedar-plan-card"/g)||[]).length,3);
 assert.doesNotMatch(plansHtml,/Illustrative launch pricing only/);
 assert.match(plansHtml,/checkout is not yet open/);
-for(const page of pages.slice(1)){const html=await readFile('dist/'+page[0]+'.html','utf8');assert.match(html,/class="cedar-mobile-menu"/);assert.match(html,/href="\/admin"/);}
+for(const page of pages.slice(1)){const html=await readFile('dist/'+page[0]+'.html','utf8');assert.match(html,/class="cedar-mobile-menu"/);assert.doesNotMatch(html,/href="\/admin"/);}
 
 
 const changes=await readFile('dist/changelog.html','utf8');
