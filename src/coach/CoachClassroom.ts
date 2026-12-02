@@ -1,5 +1,5 @@
 import { supabase } from "../auth/supabase";
-import { prepareNeural, speakNeural } from "./neuralVoice";
+import { NeuralVoiceError, prepareNeural, speakNeural } from "./neuralVoice";
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
@@ -92,7 +92,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
-    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
+    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Checking plan…</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
     '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
@@ -128,6 +128,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   }).catch(()=>{});
 
   let voiceReady = false, voicePreparation = false, expressiveReady = false;
+  let readAloudTurn: AbortController | null = null;
   let liveVoice: CoachLiveVoice | null = null;
   let batchAbort:AbortController|null=null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
@@ -327,6 +328,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         } catch { return; }
         persistSaved();
         endPractice();
+        stopReadAloud();
         conversationGeneration++;
         savedChatId = chat.id;
         studentColour="unknown";
@@ -349,6 +351,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         if(cloudHistory.available&&!queue.delete(chat.id)){notify("Deletion could not be recorded on this device. Allow local storage and retry.");return;}
         if (savedChatId === chat.id) {
           endPractice();
+          stopReadAloud();
           conversationGeneration++;
           savedChatId=null;
           messages.splice(0,messages.length,{role:"coach",text:"Start a new question or practice game."});
@@ -393,6 +396,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     liveVoice?.stop();
     persistSaved();
     endPractice();
+    stopReadAloud();
     conversationGeneration++;
     savedChatId = null;
     studentColour="unknown";
@@ -415,9 +419,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     persistSaved();
   };
   const cleanSpeech=(text:string)=>text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear throat|shush)\]/gi,"").replace(/ {2,}/g," ").trim();
-  const say = (text: string) => {
-    if (liveVoice?.active) { liveVoice.speakReply(text); return; }
-    if (!byId<HTMLInputElement>("coach-read-aloud").checked || !("speechSynthesis" in window)) return;
+  const sayOnDevice = (text: string) => {
+    if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(cleanSpeech(text));
     utterance.lang = "en-US";
@@ -427,6 +430,24 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (voice) utterance.voice = voice;
     utterance.rate = 1.02;
     window.speechSynthesis.speak(utterance);
+  };
+  const stopReadAloud = () => {
+    readAloudTurn?.abort();
+    readAloudTurn = null;
+    window.speechSynthesis?.cancel();
+  };
+  const readAloud = byId<HTMLInputElement>("coach-read-aloud");
+  readAloud.addEventListener("change", () => { if (!readAloud.checked) stopReadAloud(); });
+  const say = (text: string) => {
+    if (liveVoice?.active) { liveVoice.speakReply(text); return; }
+    if (!readAloud.checked) return;
+    stopReadAloud();
+    if (!voiceReady || text.length > 600) { sayOnDevice(text); return; }
+    const turn = new AbortController();
+    readAloudTurn = turn;
+    void speakNeural(text, turn.signal).catch(error => {
+      if (!turn.signal.aborted && !(error instanceof NeuralVoiceError && error.played)) sayOnDevice(text);
+    }).finally(() => { if (readAloudTurn === turn) readAloudTurn = null; });
   };
   const reply = (text: string) => { if(dead)return; messages.push({ role: "coach", text:cleanSpeech(text) }); renderChat(); say(text); };
   const addEvidencePlayback = (pane: HTMLElement, label: string, text: string) => {
@@ -609,7 +630,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         nextFens.push(replay.fen());
       }
       if (!nextMoves.length) throw Error("No moves");
-      persistSaved();endPractice();conversationGeneration++;savedChatId=null;
+      persistSaved();endPractice();stopReadAloud();conversationGeneration++;savedChatId=null;
       messages.splice(0,messages.length,{role:"coach",text:"Let's review this completed game."});
       moves = nextMoves; fens = nextFens;
       studentColour = colour;
@@ -675,6 +696,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const ask = async (question: string, signal?:AbortSignal) => {
     const q = question.trim().slice(0, 500);
     if (!q || chatBusy || dead) return;
+    if (!liveVoice?.active) stopReadAloud();
     const generation=conversationGeneration;
     const context = messages.slice(-8).map(item => ({ role: item.role, text: item.text.slice(0, 400) }));
     messages.push({ role: "student", text: q });
@@ -767,7 +789,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     },
     () => voiceReady ? (text, signal) => speakNeural(text, signal, "auto") : null
   );
-  byId("coach-live-interrupt").addEventListener("click",()=>liveVoice?.interrupt());
+  byId("coach-live-interrupt").addEventListener("click",()=>{ stopReadAloud(); liveVoice?.interrupt(); });
   byId("coach-live-toggle").addEventListener("click", () => {
     if (liveVoice?.active) liveVoice.stop();
     else {
@@ -1137,7 +1159,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(cloudHistory.available)queue.put(finalChat);
     }
     window.removeEventListener("online",onOnline);
-    endPractice();conversationGeneration++;
+    endPractice();stopReadAloud();conversationGeneration++;
     if(cloudHistory.available)void flushCloud();
     batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
     setup.close();
