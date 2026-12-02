@@ -38,6 +38,13 @@ try{
    }
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
+    const setup=page.getByRole('dialog',{name:'Set up your coach'});
+    if(!await setup.isVisible())await page.getByRole('button',{name:'Coaching preferences'}).click();
+    await setup.getByRole('radio',{name:/Tactics/}).check();
+    const fits=await setup.evaluate(dialog=>{const rect=dialog.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1;});
+    if(!fits)throw Error('Coaching setup exceeds viewport');
+    await setup.getByRole('button',{name:'Close'}).click();
+
     const labels=async()=>page.locator('#coach-board .coach-coordinate').allTextContents();
     const first=await labels();
     if(first.length!==16)throw Error('Coach board requires 16 coordinate labels');
@@ -48,7 +55,7 @@ try{
     await page.locator('#coach-flip').click();
     await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
-    if(!(await page.locator('#coach-neural').isDisabled()))throw Error('Neural voice unexpectedly active');
+    if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
    }
    if(!["home","login","signup","play"].includes(view)){const signout=page.locator("button[data-cedar-logout]");if(await signout.count()!==1)throw Error("Missing sign out: "+view);await signout.click();if(!await page.evaluate(()=>window.__qaLogoutCalled===true))throw Error("Sign out callback not wired: "+view);}

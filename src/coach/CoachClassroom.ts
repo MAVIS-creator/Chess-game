@@ -92,27 +92,27 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
-    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Browser voice is not metered</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
+    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Lite · Study mode</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
     '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
-    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><label><input type="checkbox" id="coach-neural" disabled> <span id="coach-neural-note">Enhanced voice unavailable</span></label><label>Voice <select id="coach-voice-preference"><option value="auto">Automatic</option><option value="natural" disabled>Natural · Kokoro</option><option value="expressive" disabled>Expressive · Chatterbox</option><option value="browser">Browser voice</option></select></label><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
+    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
     '<button type="button" id="coach-setup">Coaching preferences</button>',
     '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
     '<h2 id="coach-setup-title">Set up your coach</h2><p>Choose what you want to work on and how Cedar should coach you.</p>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="auto">Automatic</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="auto">Adaptive</option><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
-    '<label>Learning focus <select id="coach-focus"><option value="">General improvement</option><option value="openings">Openings</option><option value="tactics">Tactics</option><option value="endgames">Endgames</option></select></label>',
+    '<fieldset class="coach-interest-grid"><legend>What do you want to work on?</legend><label><input type="radio" name="coach-focus" value="" checked><span><strong>All-round play</strong><small>Build a balanced game</small></span></label><label><input type="radio" name="coach-focus" value="openings"><span><strong>Openings</strong><small>Find a comfortable repertoire</small></span></label><label><input type="radio" name="coach-focus" value="tactics"><span><strong>Tactics</strong><small>Spot threats and combinations</small></span></label><label><input type="radio" name="coach-focus" value="endgames"><span><strong>Endgames</strong><small>Convert an advantage</small></span></label></fieldset>',
     '<details><summary>Take a short placement check</summary>',
     '<label>What does a knight jumping over pieces demonstrate?<select id="coach-placement-1"><option value="">Choose</option><option value="1">Knights can jump</option><option value="0">Only kings can jump</option></select></label>',
     '<label>Which tactic attacks two targets at once?<select id="coach-placement-2"><option value="">Choose</option><option value="0">A pin</option><option value="1">A fork</option></select></label>',
     '<label>What often decides a king-and-pawn ending?<select id="coach-placement-3"><option value="">Choose</option><option value="1">King activity and opposition</option><option value="0">Castling rights</option></select></label></details>',
-    '<p id="coach-setup-status" role="status"></p><button type="submit">Save preferences</button> <button type="button" id="coach-setup-close">Close</button></form></dialog>',
+    '<p id="coach-setup-status" role="status"></p><div class="coach-setup-actions"><button type="button" id="coach-setup-close">Close</button><button type="submit">Save preferences</button></div></form></dialog>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
     `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
-    '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud (browser voice)</label>',
+    '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud</label>',
     '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Enhanced voice requires verified plan, provider and spending controls. Expressive cues are best-effort; browser speech may differ. Do not use engine help during competitive games.</p>',
     '</aside></section></main>'
   ].join("");
@@ -127,6 +127,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       profile.gamesPlayed>=5&&profile.wins>=2?"intermediate":"beginner";
   }).catch(()=>{});
 
+  let voiceReady = false, voicePreparation = false, expressiveReady = false;
   let liveVoice: CoachLiveVoice | null = null;
   let batchAbort:AbortController|null=null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
@@ -220,7 +221,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       byId("coach-wallet-summary").textContent = "AI credits · checking…";
       byId<HTMLButtonElement>("coach-account-refresh").disabled=true;
       byId<HTMLSelectElement>("coach-model").disabled=true;
-      byId<HTMLInputElement>("coach-neural").disabled=true;
+      voiceReady = false;
     }
     try {
       const headers=await getApiAuthHeaders();
@@ -230,29 +231,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (!response.ok) throw Error("Account service unavailable");
       const details=await response.json() as CoachAccountState;
       if (current()) {updateAccountDisplay(details);
-        const neural=byId<HTMLInputElement>("coach-neural");
-        const voice=details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean;neuralVoiceMode?:string;neuralVoiceModes?:string[]};
-        neural.disabled=!voice.neuralVoiceReady;
-        neural.dataset.prepare=voice.neuralVoicePreparation?'1':'0';
-        neural.dataset.mode=voice.neuralVoiceMode||'';
-        const selector=byId<HTMLSelectElement>("coach-voice-preference");
-        for(const option of Array.from(selector.options)){
-          if(option.value==="natural"||option.value==="expressive")option.disabled=!(voice.neuralVoiceModes||[]).includes(option.value);
-        }
-        if(selector.selectedOptions[0]?.disabled)selector.value="auto";
-        if(neural.disabled)neural.checked=false;
-        byId("coach-neural-note").textContent=neural.disabled?"Enhanced voice unavailable":voice.neuralVoiceMode==="expressive"?"Expressive voice available":"Natural voice available";
+        const voice = details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean;neuralVoiceModes?:string[]};
+        voiceReady = voice.neuralVoiceReady === true;
+        voicePreparation = voice.neuralVoicePreparation === true;
+        expressiveReady = voice.neuralVoiceModes?.includes("expressive") === true;
       }
     } catch {
       if (current()) {
         byId("coach-wallet-summary").textContent = "AI credits · unavailable";
         byId<HTMLSelectElement>("coach-model").disabled=true;
-        const neural=byId<HTMLInputElement>("coach-neural");
-        neural.disabled=true;neural.checked=false;neural.dataset.prepare="0";neural.dataset.mode="";
-        const selector=byId<HTMLSelectElement>("coach-voice-preference");
-        for(const option of Array.from(selector.options))if(option.value==="natural"||option.value==="expressive")option.disabled=true;
-        selector.value="auto";
-        byId("coach-neural-note").textContent="Enhanced voice unavailable";
+        voiceReady = voicePreparation = expressiveReady = false;
         byId("coach-account-status").textContent =
           "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
       }
@@ -720,9 +708,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
             assistedPractice:coachedMatch,
             autoCoaching:automaticLevel||automaticStyle,
-            expressiveVoice:Boolean(liveVoice?.active&&byId<HTMLInputElement>("coach-neural").checked&&
-              ["auto","expressive"].includes(byId<HTMLSelectElement>("coach-voice-preference").value)&&
-              byId<HTMLInputElement>("coach-neural").dataset.mode==="expressive"),
+            expressiveVoice: Boolean(liveVoice?.active && voiceReady && expressiveReady),
             studentColour,
             modelKey: selectedModelKey,
             requestKey: crypto.randomUUID(),
@@ -779,30 +765,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
     },
-    ()=>{
-      const toggle=byId<HTMLInputElement>("coach-neural");
-      const preference=byId<HTMLSelectElement>("coach-voice-preference").value;
-      if(toggle.disabled||!toggle.checked||preference==="browser")return null;
-      // Preparation is optional and only for a natural session. Never block
-      // expressive synthesis behind a Kokoro warm-up.
-      return (text:string,signal:AbortSignal)=>speakNeural(text,signal,preference);
-
-    }
+    () => voiceReady ? (text, signal) => speakNeural(text, signal, "auto") : null
   );
-  byId<HTMLInputElement>("coach-neural").addEventListener("change",event=>{
-    if(!(event.currentTarget as HTMLInputElement).checked)neuralPreparation?.abort();
-  });
-  byId<HTMLSelectElement>("coach-voice-preference").addEventListener("change",()=>{neuralPreparation?.abort();liveVoice?.interrupt();});
   byId("coach-live-interrupt").addEventListener("click",()=>liveVoice?.interrupt());
   byId("coach-live-toggle").addEventListener("click", () => {
     if (liveVoice?.active) liveVoice.stop();
     else {
       window.speechSynthesis?.cancel();
  
-      const toggle=byId<HTMLInputElement>("coach-neural");
-      const preference=byId<HTMLSelectElement>("coach-voice-preference").value;
-      if(liveVoice?.start()&&!toggle.disabled&&toggle.checked&&toggle.dataset.prepare==='1'&&
-        (preference==="natural"||(preference==="auto"&&toggle.dataset.mode==="natural"))){
+      if (liveVoice?.start() && voiceReady && voicePreparation) {
         const preparation=new AbortController();
         neuralPreparation=preparation;
         void prepareNeural(preparation.signal).then(()=>{
@@ -1094,9 +1065,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const setupStatus = byId("coach-setup-status");
   const levelField = byId<HTMLSelectElement>("coach-level");
   const styleField = byId<HTMLSelectElement>("coach-style");
-  const focusField = byId<HTMLSelectElement>("coach-focus");
+  const focusOptions = [...setup.querySelectorAll<HTMLInputElement>('input[name="coach-focus"]')];
   const openSetup = () => {
-    levelField.value = automaticLevel ? "auto" : level; styleField.value = automaticStyle ? "auto" : style; focusField.value = focus;
+    levelField.value = automaticLevel ? "auto" : level; styleField.value = automaticStyle ? "auto" : style; for (const option of focusOptions) option.checked = option.value === focus;
     setupStatus.textContent = "";
     if (!setup.open) setup.showModal();
   };
@@ -1111,7 +1082,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const placed = answers.every(Boolean);
     const nextLevel = placed ? (answers.every(answer => answer === "1") ? "intermediate" : "beginner") : levelField.value === "auto" ? level : levelField.value as typeof level;
     const nextStyle = styleField.value === "auto" ? style : styleField.value as typeof style;
-    const nextFocus = focusField.value;
+    const nextFocus = focusOptions.find(option => option.checked)?.value ?? "";
     submit.disabled = true;
     setupStatus.textContent = "Saving…";
     try {

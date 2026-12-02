@@ -17,7 +17,7 @@ export function voiceRoutes(env=process.env,{tier,rates,preference='auto', text}
   const premium=tier==='master'||tier==='ultra';
   const routes={natural:kokoro,expressive:chatterbox};
   const policy=env.COACH_NEURAL_VOICE_MODE||'natural';
-  const express=preference==='expressive'||text===undefined||/\[(?:laugh|chuckle|sigh|gasp)\]/i.test(text);
+  const express=preference==='expressive'||text===undefined||/\[(?:laugh|chuckle|sigh|gasp|cough)\]/i.test(text);
   if(policy==='by-plan'&&!express)preference='natural';
   const modes=policy==='by-plan'?(preference==='natural'?['natural']:premium?['expressive','natural']:['natural']):[policy];
   return modes.flatMap(mode=>{
@@ -37,7 +37,7 @@ export function voiceRoute(env=process.env,options={}){return voiceRoutes(env,op
 export function voiceText(text,mode){
   let cues=0;
   return text.replace(/\[([a-z][a-z ]{0,30})\]/gi,(full,cue)=>{
-    if(!/^(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear throat|shush)$/i.test(cue))return full;
-    return mode==='expressive'&&/^(laugh|chuckle|sigh|gasp)$/i.test(cue)&&cues++<1?'['+cue.toLowerCase()+']':'';
+    if(!/^(laugh|chuckle|sigh|gasp|cough|cough|groan|sniff|clear throat|shush)$/i.test(cue))return full;
+    return mode==='expressive'&&/^(laugh|chuckle|sigh|gasp|cough)$/i.test(cue)&&cues++<1?'['+cue.toLowerCase()+']':'';
   }).replace(/ {2,}/g,' ').trim();
 }

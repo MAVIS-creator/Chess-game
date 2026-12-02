@@ -1121,3 +1121,29 @@ body.coach-mode summary:focus-visible {
 .coach-setup-dialog::backdrop { background: #153f5770; }
 .coach-setup-dialog label { display: grid; gap: .25rem; margin-block: .65rem; }
 .coach-setup-dialog select { max-width: 100%; }
+
+.coach-setup-dialog {
+  width: min(34rem, calc(100% - 1.5rem));
+  padding: clamp(1rem, 5vw, 2rem);
+  box-shadow: 0 24px 80px #153f5740;
+  overscroll-behavior: contain;
+}
+.coach-setup-dialog h2 { margin: 0 0 .45rem; }
+.coach-setup-dialog fieldset { margin: 1rem 0; padding: 0; border: 0; }
+.coach-interest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.coach-interest-grid legend { margin-bottom: .45rem; font-weight: 700; }
+.coach-setup-dialog .coach-interest-grid label { display: block; position: relative; margin: 0; cursor: pointer; }
+.coach-interest-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.coach-interest-grid span { display: grid; gap: .25rem; height: 100%; padding: .65rem; border: 1px solid #bacfd5; border-radius: .75rem; }
+.coach-interest-grid small { color: #405d69; }
+.coach-interest-grid input:checked + span { background: #e8f6ef; border-color: #13795b; box-shadow: inset 0 0 0 1px #13795b; }
+.coach-interest-grid input:focus-visible + span { outline: 3px solid #176da5; outline-offset: 2px; }
+.coach-setup-dialog select { min-height: 44px; width: 100%; padding: .35rem .6rem; border: 1px solid #bacfd5; border-radius: .55rem; background: white; color: #153f57; }
+.coach-setup-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.coach-setup-actions button, #coach-setup { min-height: 44px; padding: .55rem .9rem; border: 1px solid #13795b; border-radius: .65rem; background: white; color: #12694e; font-weight: 700; cursor: pointer; }
+.coach-setup-actions button[type="submit"] { background: #13795b; color: white; }
+.coach-setup-actions button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 480px) {
+  .coach-setup-dialog { margin: auto auto 0; width: 100%; max-width: none; border-radius: 1.2rem 1.2rem 0 0; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .coach-setup-actions button { flex: 1; }
+}
