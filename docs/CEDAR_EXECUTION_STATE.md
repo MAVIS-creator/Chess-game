@@ -10,3 +10,11 @@
 - GitGuardian's historical finding is documented in CEDAR_PUBLIC_LAUNCH.md. The current check still requires incident-level review. PR #19 has not been merged.
 
 Next execution step: open the exact new preview, sign in as Mavis, enable Read replies aloud, submit one short coaching prompt, and verify playback plus a settled Kokoro operation. Verify GitGuardian against the exact head before merge. Emergency feature rollback is to disable the affected rate row. Disable both `cedar-deep` and `cedar-master` model and rate rows to reverse this stage's activation.
+
+## December 2 typed voice checkpoint
+
+- Preview `dpl_4VqjjE8DehQT6fMxrQsbtYkQGNxx` served `c71e51054d47a35647e00daeebea4343973e4129`. Signed in as Mavis Ultra, enabled Read replies aloud and sent one typed castling question.
+- Cloud Run started Kokoro at 21:31:38 UTC, passed model readiness at 21:32:59 UTC and completed first chunk synthesis at 21:33:08 UTC. Synthesis and encoding took 8.024 seconds, and Supabase settled 11.025 seconds of generated audio in 90.35 seconds end to end. The ledger recorded $0.000884, which excludes startup. Browser first-playback instrumentation was unavailable in the browser automation scope.
+- Added wall-clock billing for Kokoro in the voice gateway to account for startup and transport within the reservation. Added response-based cancellation and a backpressure-aware pipe to the Chatterbox proxy source. The existing private proxy is ready, its Spot T4 was stopped, and there was no GPU wake during this checkpoint.
+- Playwright passed all 90 fixture checks, including simulated recognition input and microphone denial. The exact `c71e510` CI build and Vercel checks passed. GitGuardian returned one finding with zero annotations or path details. A reviewer must match the incident in GitGuardian before closing it. The two historical navigation labels were independently confirmed to be UI text.
+- GCP billing is enabled. Credit eligibility and cumulative spending remain unverified. Vertex, Chatterbox, public paid plans and checkout remain disabled. Test the new Kokoro settlement on the next exact preview and profile startup before promoting voice. Production home was reachable. PR #19 is still open.

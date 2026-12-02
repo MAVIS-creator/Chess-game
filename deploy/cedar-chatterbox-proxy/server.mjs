@@ -1,4 +1,7 @@
 import http from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const PORT = Number(process.env.PORT || 8080);
 const GCP_PROJECT = process.env.GCP_PROJECT || 'joint-inspection-510310';
@@ -99,10 +102,9 @@ async function probeHealth(ip, authHeader, timeoutMs = 3000) {
   }
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function ensureVmReady({ wake = false, maxWaitMs = 115000, authHeader = '' } = {}) {
+async function ensureVmReady({ wake = false, maxWaitMs = 115000, authHeader = '', signal } = {}) {
   const deadline = Date.now() + maxWaitMs;
+  signal?.throwIfAborted();
   let info = await getInstance();
 
   if (!wake) {
@@ -120,6 +122,7 @@ async function ensureVmReady({ wake = false, maxWaitMs = 115000, authHeader = ''
 
   let startRequested = false;
   while (Date.now() < deadline) {
+    signal?.throwIfAborted();
     if (info.status === 'RUNNING' && info.internalIp) {
       const health = await probeHealth(info.internalIp, authHeader, 3000);
       if (health?.ready === true) {
@@ -129,7 +132,7 @@ async function ensureVmReady({ wake = false, maxWaitMs = 115000, authHeader = ''
       await startInstance();
       startRequested = true;
     }
-    await sleep(2500);
+    await delay(2500, undefined, { signal });
     info = await getInstance();
   }
 
@@ -179,21 +182,19 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && reqUrl.pathname === '/synthesize') {
-      const rawBody = await readBody(req);
-      const state = await ensureVmReady({ wake: true, maxWaitMs: 115000, authHeader });
-      if (!state.ready || !state.internalIp) {
-        return sendJson(res, 503, {
-          error: 'Chatterbox GPU warming up or unavailable',
-          vm_status: state.vmStatus,
-          fallback: true,
-        });
-      }
-
       const controller = new AbortController();
-      const abortUpstream = () => controller.abort();
-      req.once('close', abortUpstream);
-
+      const abortUpstream = () => { if (!res.writableFinished) controller.abort(); };
+      res.once('close', abortUpstream);
       try {
+        const rawBody = await readBody(req);
+        const state = await ensureVmReady({ wake: true, maxWaitMs: 115000, authHeader, signal: controller.signal });
+        if (!state.ready || !state.internalIp) {
+          return sendJson(res, 503, {
+            error: 'Chatterbox GPU warming up or unavailable',
+            vm_status: state.vmStatus,
+            fallback: true,
+          });
+        }
         const headers = { 'Content-Type': 'application/json' };
         if (authHeader) headers.Authorization = authHeader;
         const upstream = await fetch(`http://${state.internalIp}:${TARGET_PORT}/synthesize`, {
@@ -203,7 +204,8 @@ const server = http.createServer(async (req, res) => {
           signal: controller.signal,
         });
         if (!upstream.ok || !upstream.body) {
-          return sendJson(res, upstream.status || 502, {
+          await upstream.body?.cancel();
+          return sendJson(res, upstream.ok ? 502 : upstream.status, {
             error: 'Chatterbox upstream synthesis failed',
             fallback: true,
           });
@@ -212,27 +214,16 @@ const server = http.createServer(async (req, res) => {
           'Content-Type': upstream.headers.get('content-type') || 'application/x-ndjson',
           'Cache-Control': 'no-store',
         });
-        const reader = upstream.body.getReader();
-        try {
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            if (value && value.length > 0) {
-              res.write(value);
-            }
-          }
-        } finally {
-          reader.releaseLock();
-        }
-        res.end();
+        await pipeline(Readable.fromWeb(upstream.body), res, { signal: controller.signal });
       } finally {
-        req.off('close', abortUpstream);
+        res.off('close', abortUpstream);
       }
       return;
     }
 
     sendJson(res, 404, { error: 'Not found' });
   } catch (err) {
+    if (res.destroyed) return;
     if (!res.headersSent) {
       sendJson(res, 500, { error: err?.message || 'Proxy error', fallback: true });
     } else if (!res.destroyed) {

@@ -24,7 +24,7 @@ try{
     if(view==='home')(await import('/src/public/PublicPages.ts')).renderPublicLanding(root);
     else if(['login','signup'].includes(view))(await import('/src/public/PublicPages.ts')).renderPublicAuth(root,{mode:view,staff:false,playerName:'',error:'',notice:''});
     else if(view==='play'){supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});history.replaceState(null,'','/?autostart=1');await import('/src/main.ts');}
-    else if(view==='coach'){window.SpeechRecognition=class{start(){queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back,logout);}
+    else if(view==='coach'){window.SpeechRecognition=class{start(){if(window.__qaAllowMic){window.__qaRecognition=this;}else{queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back,logout);}
     else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back,logout);
     else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back,"",logout);
     else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back,onLogout:logout},view);
@@ -57,6 +57,13 @@ try{
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
     if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
+    await page.evaluate(()=>{window.__qaAllowMic=true;});
+    await page.locator('#coach-live-toggle').click();
+    await page.waitForFunction(()=>Boolean(window.__qaRecognition));
+    await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Explain a pin'}]]}));
+    await page.getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
+    await page.locator('#coach-live-toggle').click();
+
    }
    if(!["home","login","signup","play"].includes(view)){const signout=page.locator("button[data-cedar-logout]");if(await signout.count()!==1)throw Error("Missing sign out: "+view);await signout.click();if(!await page.evaluate(()=>window.__qaLogoutCalled===true))throw Error("Sign out callback not wired: "+view);}
    await page.keyboard.press('Tab');

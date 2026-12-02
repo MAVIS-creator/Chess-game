@@ -57,8 +57,8 @@ export default async function handler(req,res){
  }
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),125000);let sent=false,success=false,runtime=null,audio=0,bytes=0;
  const close=()=>{if(!res.writableEnded)controller.abort();};res.once?.('close',close);
+ const upstreamStarted=performance.now();
  try{
-  const upstreamStarted=performance.now();
   sent=true;
   const response=await fetch(target+'/synthesize',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({text:synthesisText,request_id:operation.operation_id,text_sha256:createHash('sha256').update(synthesisText).digest('hex')}),signal:controller.signal});
   if(!response.ok)throw Error('Voice synthesis unavailable');
@@ -78,7 +78,12 @@ export default async function handler(req,res){
   if(!success||pending.trim())throw Error('Incomplete voice stream');
  }catch{success=false;}finally{
   clearTimeout(timer);res.off?.('close',close);
-  try{await settleOperation(db,operation.operation_id,{outcome:success?'success':sent?'uncertain':'not_sent',inputTokens:0,outputTokens:0,seconds:runtime,audioSeconds:audio});}
+  // Cloud Run charges for request wall time, including startup and streaming.
+  // If the request exceeds its reservation, settlement keeps the full hold.
+  const billableSeconds = voice.mode === 'natural' && runtime !== null
+    ? Math.max(runtime,(performance.now()-upstreamStarted)/1000)
+    : runtime;
+  try{await settleOperation(db,operation.operation_id,{outcome:success?'success':sent?'uncertain':'not_sent',inputTokens:0,outputTokens:0,seconds:billableSeconds,audioSeconds:audio});}
   catch{success=false;}
  }
  if(res.headersSent){if(!res.destroyed)res.end(JSON.stringify({type:success?'done':'error',message:success?'Voice turn complete.':'Voice stopped; financial accounting retained conservatively.'})+'\n');}
