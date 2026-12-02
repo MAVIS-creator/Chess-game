@@ -12,10 +12,10 @@ Scope: Prepared exclusively for hosted Supabase activation (no conflicting local
 | `cedar-lite` | `groq` | `openai/gpt-oss-20b` | `0` | `0` | `0` | `groq-free-plan-2026-12-02` | `https://console.groq.com/docs/rate-limits` | Owner Free plan: 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD; `max_output_tokens <= 240`, `reasoning_effort=low` | `$0.00` (Free plan, fail-closed via `COACH_GROQ_FREE_ONLY_CONFIRMED=1` & `reserved_microusd=0`) | Ready for activation in SQL |
 | `cedar-deep` | `groq` | `openai/gpt-oss-120b` | `0` | `0` | `0` | `groq-free-plan-2026-12-02` | `https://console.groq.com/docs/rate-limits` | Shared Groq org Free plan (30 RPM / 1,000 RPD / 8,000 TPM / 200,000 TPD); `min_tier=advanced` | `$0.00` | Ready for activation in SQL |
 | `cedar-master` | `openrouter` | `openrouter/free` | `0` | `0` | `0` | `openrouter-free-router-2026-12-02` | `https://openrouter.ai/openrouter/free` | 20 RPM, 50 RPD (<$10 lifetime credits) or 1,000 RPD (>=$10 lifetime); enforces `max_price={prompt:0,completion:0}` & nonzero `usage.cost` abort | `$0.00` | Ready for activation in SQL |
-| `cedar-kokoro` | `gcp` | `hexgrad/Kokoro-82M` | `0` | `0` | `106` (conservative `110`) | `f3ff3571791e39611d31c381e3a41a3af07b4987` | `https://cloud.google.com/run/pricing` | Cloud Run `us-central1` request-based 4 vCPU (`$0.000024/vCPU-s`) + 4 GiB (`$0.0000025/GiB-s`), `min-instances=0`, `max-instances=1`, `concurrency=1`, `timeout=120s`; `voice_prepare <= 45s`, `voice <= 120s`; `advanced`/`master`/`ultra` | `$0.000106/active s` (`$0.0042–$0.0069/audio min`, `$0.00495` max prepare envelope, before monthly free tier) | Verified live on `cedar-kokoro-staging-cutover4t` |
+| `cedar-kokoro` | `gcp` | `hexgrad/Kokoro-82M` | `0` | `0` | `106` (conservative `110`) | `f3ff3571791e39611d31c381e3a41a3af07b4987` | `https://cloud.google.com/run/pricing` | Cloud Run `us-central1` request-based 4 vCPU (`$0.000024/vCPU-s`) + 4 GiB (`$0.0000025/GiB-s`), `min-instances=0`, `max-instances=1`, `concurrency=1`, `timeout=120s`; `voice_prepare <= 45s`, `voice <= 120s`; `advanced`/`master`/`ultra` | `$0.000106/active s` (`$0.0042–$0.0069/audio min`, `$0.00495` max prepare envelope, before monthly free tier) | Verified live on `cedar-kokoro-staging` (`cutover4t`) |
 | `cedar-vertex-research` | `vertex` | `gemini-2.5-flash` (with `thinkingConfig:{thinkingBudget:0}`; fallback/reroute verified: `gemini-3.5-flash-lite`) | `300000` | `2500000` | `14000` (conservative Search Grounding per-request ceiling; 5,000 free/mo) | `vertex-global-2026-12-02` | `https://cloud.google.com/vertex-ai/generative-ai/pricing` | `locations/global` publisher endpoint; `p_seconds_bound=1`, `p_input_bound=16000`, `p_output_bound=300`, rate limit 3/hr/user; `advanced`/`master`/`ultra` | `$0.00555` tokens envelope (`+$0.014` max grounding over 5k free/mo = `$0.01955` max reservation) | Enable when GCP billing/credits confirmed |
 | `cedar-flash` | `gemini` (Vertex) | `gemini-3.5-flash-lite` / `gemini-2.5-flash` | `300000` | `2500000` | `0` | `vertex-global-2026-12-02` | `https://cloud.google.com/vertex-ai/generative-ai/pricing` | Requires adding `'cedar-flash'` to `MODEL_ALLOWLIST` in `server/cedar/_coachCost.js` + updating `cedar_begin_operation` if enabled for paid chat | `~$0.00075–$0.00555 / turn` | Keep `enabled=false` until paid chat & GCP credits approved |
-| `cedar-chatterbox` | `gcp` | `ResembleAI/chatterbox-turbo` | `0` | `0` | `300` (actual L4 non-zonal `291`) | `749d1c1a46eb10492095d68fbcf55691ccf137cd` | `https://cloud.google.com/run/pricing` | Cloud Run `nvidia-l4` no zonal redundancy (`$0.0001867/s`) + 4 vCPU (`$0.000072/s`) + 16 GiB (`$0.000032/s`), instance-based billing (~15m idle tail); `master`/`ultra` only | `$0.000291/instance s` (`~$1.05/active hr` + idle tail) | Keep `enabled=false` until Cloud Run L4 GPU quota (`g.co/cloudrun/gpu-quota`) is granted & deployed |
+| `cedar-chatterbox` | `gcp` | `ResembleAI/chatterbox-turbo` | `0` | `0` | `300` (conservative cap; Spot T4 GCE + proxy is ~$0.05/s–$0.06/hr GPU + 12m idle tail) | `749d1c1a46eb10492095d68fbcf55691ccf137cd` | `https://cloud.google.com/compute/gpus-pricing` | Private Cloud Run proxy (`cedar-chatterbox-staging`, `us-central1`) -> Spot `n1-standard-4` + `nvidia-tesla-t4` (`cedar-chatterbox-gpu`, `us-central1-a`), 12-min idle auto-shutdown; cold wake (~155–180s) falls back to Kokoro/browser, warm RTF `0.590` (`2.832s` first audio); `master`/`ultra` | `~$0.15–$0.20/active hr` + 12m idle tail (`<= $0.0003/s` SQL cap) | Verified live (`COACH_PRIVATE_GPU_ENABLED=1` in Vercel); enable SQL rate after cost review |
 
 ---
 
@@ -85,7 +85,7 @@ on conflict (model_key) do update set
   valid_until = excluded.valid_until,
   enabled = excluded.enabled;
 
--- Keep Chatterbox disabled until Cloud Run L4 GPU quota is granted & deployed
+-- Keep Chatterbox & Flash disabled until operator approves GPU Spot T4 wake/idle budget and paid Vertex chat
 update public.coach_provider_rates
 set enabled = false
 where model_key in ('cedar-chatterbox', 'cedar-flash');
@@ -135,10 +135,12 @@ on conflict (model_key) do update set
 commit;
 ```
 
-### Step C: Future — Enable Chatterbox Turbo GPU Voice (ONLY after Cloud Run L4 GPU quota & deployment succeed)
+### Step C: Optional — Enable Chatterbox Turbo Expressive GPU Voice (`cedar-chatterbox`)
+
+> `cedar-chatterbox-staging` (`https://cedar-chatterbox-staging-567370443508.us-central1.run.app`, private IAM proxy fronting Spot `nvidia-tesla-t4` VM `cedar-chatterbox-gpu` in `us-central1-a` with 12-min idle shutdown) is deployed and verified live (`2.832s` warm first-audio, `RTF=0.590`, `3,271 MiB / 15,360 MiB` VRAM). Note: cold wake after idle poweroff takes ~155–180s (so first request triggers VM boot and cleanly falls back to Kokoro/browser inside Vercel's `125s` timeout); enable only when ready for `master`/`ultra` expressive voice.
 
 ```sql
--- Do NOT run until Cloud Run L4 service is deployed, healthy, and COACH_VOICE_URL / COACH_PRIVATE_GPU_ENABLED=1 are set in Vercel.
+-- Verify COACH_VOICE_URL & COACH_PRIVATE_GPU_ENABLED=1 are set in Vercel before enabling this rate.
 insert into public.coach_provider_rates (
   model_key, provider, model_id,
   input_per_million, output_per_million, per_second,
@@ -147,7 +149,7 @@ insert into public.coach_provider_rates (
 values (
   'cedar-chatterbox', 'gcp', 'ResembleAI/chatterbox-turbo',
   0, 0, 300,
-  'https://cloud.google.com/run/pricing', '749d1c1a46eb10492095d68fbcf55691ccf137cd',
+  'https://cloud.google.com/compute/gpus-pricing', '749d1c1a46eb10492095d68fbcf55691ccf137cd',
   now() + interval '30 days', true
 )
 on conflict (model_key) do update set

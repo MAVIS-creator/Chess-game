@@ -850,7 +850,7 @@ body.game-mode .cedar-2d-match {
 }
 body.game-mode .cedar-2d-match .space-stage.flat-board-host {
  position:static; min-height:0; height:auto; min-width:0; width:100%; padding:0;
- background:none; display:grid; place-items:center; align-self:start;
+ background:none; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:start; align-self:start;
 }
 body.game-mode .cedar-2d-match .space-stage::before {display:none;}
 body.game-mode .cedar-2d-match .flat-board-shell {

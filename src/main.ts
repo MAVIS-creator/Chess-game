@@ -608,7 +608,7 @@ const renderAccountSettings = async () => {
         <div class="hero-status account-overview">
           <span class="hero-label">Current email</span>
           <strong id="account-email-display"></strong>
-          <p>${details.hasPersonalEmail ? "Email updates may require confirmation at your old and new addresses." : "This is a legacy player-name account. Linking a personal email may require verification at the original placeholder address, depending on your Supabase settings."}</p>
+          <p>${details.hasPersonalEmail ? "Email updates may require confirmation at your old and new addresses." : "This is a legacy player-name account. Linking a personal email may require additional verification depending on your account security settings."}</p>
         </div>
       </section>
       <aside class="menu-panel account-panel">

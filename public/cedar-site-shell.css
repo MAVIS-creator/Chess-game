@@ -52,7 +52,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  flex-shrink: 0;
+  min-width: 0;
+  flex: 0 1 auto;
   text-decoration: none;
   color: var(--cedar-navy);
 }
@@ -253,7 +254,27 @@
   }
 }
 @media (max-width: 400px) {
+  .cedar-public-header {
+    width: calc(100% - 20px);
+    min-height: 58px;
+    padding: 8px 0;
+    gap: 6px;
+  }
+  .cedar-public-header .cedar-mobile-menu summary {
+    padding: 6px 9px;
+    min-height: 36px;
+  }
   .cedar-public-header .cedar-mobile-menu summary span { display: none; }
+  .cedar-public-brand { gap: 6px; }
+  .cedar-public-brand-mark { width: 30px; height: 30px; font-size: 17px; flex-shrink: 0; }
+  .cedar-public-brand strong { font-size: 13px; white-space: nowrap; }
+  .cedar-public-auth-actions { gap: 5px; }
+  .cedar-public-header .cedar-public-signin,
+  .cedar-public-header .cedar-public-signup {
+    padding: 6px 9px;
+    font-size: 12px;
+    min-height: 36px;
+  }
 }
 
 /* Shared public footer and consent design, independent of gameplay styles. */
@@ -398,7 +419,7 @@
 }
 @media (max-width: 760px) {
   .cedar-site-footer.cedar-site-footer {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 24px;
     width: calc(100% - 24px);
   }
