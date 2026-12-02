@@ -21,6 +21,18 @@ test("Vertex uses fixed global Google endpoint and OAuth headers; never AI Studi
  assert.equal(asked,result.url);assert.equal(result.headers.get("Authorization"),"Bearer fixture-token");assert.equal(result.headers.get("x-goog-api-key"),null);
  await assert.rejects(vertexRequest("https://wrong.example","gemini-2.5-flash",{auth}),/Invalid Vertex/);
  await assert.rejects(vertexRequest("cedar-fixture-project","gemini-2.5-flash",{auth:{getClient:async()=>({getRequestHeaders:async()=>new Headers()})}}),/Vertex identity unavailable/);
+ const prevWif=process.env.CEDAR_VOICE_WIF_AUDIENCE;
+ process.env.CEDAR_VOICE_WIF_AUDIENCE="//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/cedar/providers/vercel";
+ try{
+  const wifResult=await vertexRequest("cedar-fixture-project","gemini-3.5-flash-lite",{
+   oidcToken:"a.b.c",
+   fetcher:async()=>({ok:true,json:async()=>({access_token:"wif-access-token"})})
+  });
+  assert.equal(wifResult.url,"https://aiplatform.googleapis.com/v1/projects/cedar-fixture-project/locations/global/publishers/google/models/gemini-3.5-flash-lite:generateContent");
+  assert.equal(wifResult.headers.get("Authorization"),"Bearer wif-access-token");
+ }finally{
+  if(prevWif===undefined)delete process.env.CEDAR_VOICE_WIF_AUDIENCE;else process.env.CEDAR_VOICE_WIF_AUDIENCE=prevWif;
+ }
 });
 
 test("free-only routes require Groq account confirmation and reject all paid models",()=>{

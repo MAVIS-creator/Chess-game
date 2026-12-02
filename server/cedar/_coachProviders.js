@@ -1,4 +1,5 @@
 import {GoogleAuth} from "google-auth-library";
+import {vercelAccessToken} from "./_googleIdentity.js";
 // Server only. Keep legacy Vercel variable names compatible without copying
 // secrets to the browser, logs, HTTP response, or a second environment variable.
 // Registry-selected Coach models remain fixed by the SQL/rate allowlist.
@@ -15,11 +16,17 @@ export function coachProviderConfigured(provider,env=process.env){
  const config=coachProviderConfig(provider,env);
  return Boolean(config&&(config.key||config.project));
 }
-export async function vertexRequest(project,model,{auth=new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]})}={}){
+export async function vertexRequest(project,model,{auth=null,oidcToken,fetcher=fetch}={}){
  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project||"")||!/^gemini-[a-z0-9.-]{1,80}$/.test(model||""))throw Error("Invalid Vertex configuration");
  const url="https://aiplatform.googleapis.com/v1/projects/"+encodeURIComponent(project)+"/locations/global/publishers/google/models/"+encodeURIComponent(model)+":generateContent";
- const client=await auth.getClient();
- const headers=new Headers(await client.getRequestHeaders(url));
+ let headers;
+ if(!auth&&oidcToken&&process.env.CEDAR_VOICE_WIF_AUDIENCE){
+  const token=await vercelAccessToken(oidcToken,fetcher);
+  headers=new Headers({Authorization:"Bearer "+token});
+ }else{
+  const client=await (auth||new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]})).getClient();
+  headers=new Headers(await client.getRequestHeaders(url));
+ }
  if(!/^Bearer\s+\S+$/i.test(headers.get("Authorization")||""))throw Error("Vertex identity unavailable");
  headers.set("Content-Type","application/json");
  return {url,headers};

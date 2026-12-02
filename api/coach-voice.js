@@ -24,7 +24,7 @@ export default async function handler(req,res){
  // Only fall back to another paid backend before reserving/sending synthesis.
  for(const candidate of candidates){
   if(preparing&&candidate.mode!=='natural')continue;
-  try{target=new URL(candidate.target).origin;headers=await privateCloudHeaders(target,{oidcToken:req.headers?.['x-vercel-oidc-token']});voice=candidate;break;}
+  try{target=new URL(candidate.target).origin;headers=await privateCloudHeaders(target,{oidcToken:req.headers?.['x-vercel-oidc-token']||process.env.VERCEL_OIDC_TOKEN});voice=candidate;break;}
   catch{/* No inference was sent. Try the next configured route. */}
  }
  if(!voice)return sendJson(res,503,{fallback:true,error:'Enhanced voice is unavailable for this account.'});
