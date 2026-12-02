@@ -5,29 +5,29 @@ import "./public.css";
 import siteFooter from "./footer.html?raw";
 
 export type PublicAuthMode = "login" | "signup";
-const roleMap: Record<"p"|"n"|"b"|"r"|"q"|"k",PieceRole> = {
-  p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"
+const roleMap: Record<"p" | "n" | "b" | "r" | "q" | "k", PieceRole> = {
+  p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king"
 };
 /** Real Cedar chess artwork, not Unicode stand-ins or generic stock imagery. */
-export function renderBoardPreview(root:HTMLElement) {
-  const mount=root.querySelector<HTMLElement>("[data-landing-demo]");
-  if(!mount)return;
-  const game=new Chess();
-  for(const move of ["e4","e5","Nf3","Nc6","Bb5","a6"])game.move(move);
-  const squares=document.createDocumentFragment();
-  for(let rank=8;rank>=1;rank--){
-    for(const file of "abcdefgh"){
-      const algebraic=(file+rank) as Square;
-      const light=((file.charCodeAt(0)-97)+rank)%2===1;
-      const cell=document.createElement("div");
-      cell.className="cedar-public-board-square "+(light?"light":"dark")+
-        (algebraic==="a7"||algebraic==="a6"?" last":"");
-      const piece=game.get(algebraic);
-      if(piece){
-        const color:PieceColor=piece.color==="w"?"white":"black";
-        const item=document.createElement("div");
-        item.className="cedar-public-piece";
-        item.innerHTML=renderFlatPiece(color,roleMap[piece.type]);
+export function renderBoardPreview(root: HTMLElement) {
+  const mount = root.querySelector<HTMLElement>("[data-landing-demo]");
+  if (!mount) return;
+  const game = new Chess();
+  for (const move of ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"]) game.move(move);
+  const squares = document.createDocumentFragment();
+  for (let rank = 8; rank >= 1; rank--) {
+    for (const file of "abcdefgh") {
+      const algebraic = (file + rank) as Square;
+      const light = ((file.charCodeAt(0) - 97) + rank) % 2 === 1;
+      const cell = document.createElement("div");
+      cell.className = "cedar-public-board-square " + (light ? "light" : "dark") +
+        (algebraic === "a7" || algebraic === "a6" ? " last" : "");
+      const piece = game.get(algebraic);
+      if (piece) {
+        const color: PieceColor = piece.color === "w" ? "white" : "black";
+        const item = document.createElement("div");
+        item.className = "cedar-public-piece";
+        item.innerHTML = renderFlatPiece(color, roleMap[piece.type]);
         cell.append(item);
       }
       squares.append(cell);
@@ -36,41 +36,42 @@ export function renderBoardPreview(root:HTMLElement) {
   mount.replaceChildren(squares);
 }
 
-
 const esc = (input: string) =>
-  input.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
-    .replaceAll('"',"&quot;").replaceAll("'","&#39;");
+  input.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-function publicNav(page: "home" | "login" | "signup" | "staff") {
-  const staff=page==="staff";
+export function publicNav(page: "home" | "login" | "signup" | "staff" | "recovery") {
+  const staff = page === "staff";
   return '<header class="cedar-public-header">' +
-    '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/">Home</a><a href="/features">Features</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/about">About</a><a href="/help">Help Center</a><a href="/status">Service status</a></nav></details>' +
+    '<details class="cedar-mobile-menu"><summary aria-label="Open navigation">☰ <span>Menu</span></summary><nav aria-label="Cedar menu"><a href="/"' + (page === "home" ? ' aria-current="page"' : '') + '>Home</a><a href="/features">Features</a><a href="/play">Play chess</a><a href="/coach">AI Coach</a><a href="/analysis">Game analysis</a><a href="/learn">Learn chess</a><a href="/plans">Plans and pricing</a><a href="/?mode=hub&amp;tab=billing">Account &amp; billing</a><a href="/about">About</a><a href="/help">Help Center</a><a href="/status">Service status</a></nav></details>' +
     '<a class="cedar-public-brand" href="/" aria-label="Cedar Chess home">' +
       '<span class="cedar-public-brand-mark" aria-hidden="true">♞</span>' +
       '<span><strong>Cedar Chess</strong><small>PLAY · LEARN · IMPROVE</small></span></a>' +
     '<nav class="cedar-public-links" aria-label="Main navigation">' +
-      '<a href="/"'+(page==="home"?' aria-current="page"':'')+'>Home</a>' +
+      '<a href="/"' + (page === "home" ? ' aria-current="page"' : '') + '>Home</a>' +
       '<a href="/features">Features</a><a href="/play">Play</a><a href="/coach">AI Coach</a>' +
       '<a href="/learn">Learn</a><a href="/plans">Plans</a><a href="/about">About</a>' +
     '</nav>' +
     '<div class="cedar-public-auth-actions">' +
       (staff ? '<span class="cedar-public-staff-label">Secure staff sign-in</span>' :
-        '<a class="cedar-public-signin'+(page==="login"?' active':'')+'" href="/login"'+
-          (page==="login"?' aria-current="page"':'')+'>Log in</a>'+
-        '<a class="cedar-public-signup'+(page==="signup"?' active':'')+'" href="/signup"'+
-          (page==="signup"?' aria-current="page"':'')+'>Sign up</a>') +
+        '<a class="cedar-public-signin' + (page === "login" ? ' active' : '') + '" href="/login"' +
+          (page === "login" ? ' aria-current="page"' : '') + '>Log in</a>' +
+        '<a class="cedar-public-signup' + (page === "signup" ? ' active' : '') + '" href="/signup"' +
+          (page === "signup" ? ' aria-current="page"' : '') + '>Sign up</a>') +
     '</div></header>';
 }
+
+export { siteFooter };
 
 /**
  * A real public homepage, not an authentication form with toggled fields.
  * Marketing copy describes built features, not unlaunched premium services.
  */
 export function renderPublicLanding(root: HTMLElement) {
-  document.title="Cedar Chess | Play, learn and improve";
-  root.innerHTML=[
+  document.title = "Cedar Chess | Play, learn and improve";
+  root.innerHTML = [
     '<main id="content" class="cedar-public-site cedar-public-landing">',
-    '<a class="cedar-skip" href="#features">Skip to features</a>',publicNav("home"),
+    '<a class="cedar-skip" href="#features">Skip to features</a>', publicNav("home"),
     '<section class="cedar-public-hero" id="home">',
       '<div class="cedar-public-hero-copy">',
         '<span class="cedar-public-eyebrow"><span class="cedar-live-dot"></span> YOUR BOARD. YOUR NEXT MOVE.</span>',
@@ -136,28 +137,28 @@ export function renderPublicLanding(root: HTMLElement) {
   document.dispatchEvent(new Event('cedar:public-landing'));
 }
 
-export function renderPublicAuth(root: HTMLElement,options:{
+export function renderPublicAuth(root: HTMLElement, options: {
   mode: PublicAuthMode;
   staff: boolean;
   playerName: string;
   error: string;
   notice: string;
 }) {
-  const {mode,staff}=options;
-  const signup=mode==="signup"&&!staff;
-  document.title=(staff?"Staff sign in":signup?"Create account":"Log in")+" | Cedar Chess";
-  root.innerHTML=[
-    '<main id="content" class="cedar-public-site cedar-auth-page" data-auth-page="'+(staff?"staff":mode)+'">',
-    publicNav(staff?"staff":mode),
+  const { mode, staff } = options;
+  const signup = mode === "signup" && !staff;
+  document.title = (staff ? "Staff sign in" : signup ? "Create account" : "Log in") + " | Cedar Chess";
+  root.innerHTML = [
+    '<main id="content" class="cedar-public-site cedar-auth-page" data-auth-page="' + (staff ? "staff" : mode) + '">',
+    publicNav(staff ? "staff" : mode),
     '<div class="cedar-public-auth-layout">',
       '<section class="cedar-public-auth-intro">',
         '<span class="cedar-public-eyebrow">♞ CEDAR CHESS</span>',
-        '<h1>'+(staff?'Secure staff access.':signup?'Every grandmaster starts somewhere.':'Welcome back to your board.')+'</h1>',
-        '<p>'+(staff?
-          'Continue with your authorized Cedar account. Administrative permissions are verified on the server for each staff action.':
-          signup?
-            'Create your player account and start enjoying real chess, saved games and personal practice goals.':
-            'Pick up where you left off. Your games, progress and optional coaching are ready when you are.')+
+        '<h1>' + (staff ? 'Secure staff access.' : signup ? 'Every grandmaster starts somewhere.' : 'Welcome back to your board.') + '</h1>',
+        '<p>' + (staff ?
+          'Continue with your authorized Cedar account. Administrative permissions are verified on the server for each staff action.' :
+          signup ?
+            'Create your player account and start enjoying real chess, saved games and personal practice goals.' :
+            'Pick up where you left off. Your games, progress and optional coaching are ready when you are.') +
         '</p>',
         '<div class="cedar-public-auth-points">',
           '<div><span>♜</span><strong>Real chess comes first</strong><small>Engine-backed games on an actual board.</small></div>',
@@ -168,37 +169,91 @@ export function renderPublicAuth(root: HTMLElement,options:{
       '</section>',
       '<section class="cedar-public-auth-card" aria-labelledby="cedar-auth-title">',
         '<div class="cedar-public-auth-heading">',
-          '<span>'+(staff?'STAFF LOGIN':signup?'FREE ACCOUNT':'PLAYER LOGIN')+'</span>',
-          '<h2 id="cedar-auth-title">'+(staff?'Verify staff access':signup?'Create your account':'Log in to Cedar Chess')+'</h2>',
-          '<p>'+(signup?'Already have an account? <a href="/login">Log in instead</a>':
-            staff?'Only previously appointed Cedar staff can access this area.':
-              'New to Cedar? <a href="/signup">Create your free account</a>')+'</p>',
+          '<span>' + (staff ? 'STAFF LOGIN' : signup ? 'FREE ACCOUNT' : 'PLAYER LOGIN') + '</span>',
+          '<h2 id="cedar-auth-title">' + (staff ? 'Verify staff access' : signup ? 'Create your account' : 'Log in to Cedar Chess') + '</h2>',
+          '<p>' + (signup ? 'Already have an account? <a href="/login">Log in instead</a>' :
+            staff ? 'Only previously appointed Cedar staff can access this area.' :
+              'New to Cedar? <a href="/signup">Create your free account</a>') + '</p>',
         '</div>',
         '<form id="cedar-auth-form" class="cedar-public-auth-form">',
-          '<label for="auth-player-name">'+(signup?'Player name':'Player name or email')+'</label>',
-          '<input id="auth-player-name" class="cedar-public-input" type="text" maxlength="254" autocomplete="username" '+
-             'placeholder="'+(signup?'Choose a player name':'Your player name or email')+'" '+
-             'value="'+esc(options.playerName)+'" required />',
-          signup?'<label for="auth-email">Email address</label>'+
-            '<input id="auth-email" class="cedar-public-input" type="email" maxlength="254" autocomplete="email" '+
-            'placeholder="you@example.com" required />':'',
+          '<label for="auth-player-name">' + (signup ? 'Player name' : 'Player name or email') + '</label>',
+          '<input id="auth-player-name" class="cedar-public-input" type="text" maxlength="254" autocomplete="username" ' +
+             'placeholder="' + (signup ? 'Choose a player name' : 'Your player name or email') + '" ' +
+             'value="' + esc(options.playerName) + '" required />',
+          signup ? '<label for="auth-email">Email address</label>' +
+            '<input id="auth-email" class="cedar-public-input" type="email" maxlength="254" autocomplete="email" ' +
+            'placeholder="you@example.com" required />' : '',
           '<label for="auth-password">Password</label>',
-          '<input id="auth-password" class="cedar-public-input" type="password" '+
-            'autocomplete="'+(signup?'new-password':'current-password')+'" '+
-            'minlength="'+(signup?'8':'6')+'" required placeholder="'+(signup?'At least 8 characters':'Enter your password')+'" />',
-          signup?'<label for="auth-confirm-password">Confirm password</label>'+
-            '<input id="auth-confirm-password" class="cedar-public-input" type="password" autocomplete="new-password" '+
-            'minlength="8" required placeholder="Confirm your password" />':'',
-          !signup?'<div class="cedar-public-form-help"><a href="/forgot-password" id="auth-forgot">Forgot password?</a></div>':'',
-          options.error?'<p class="cedar-public-auth-error" role="alert">'+esc(options.error)+'</p>':'',
-          options.notice?'<p class="cedar-public-auth-success" role="status">'+esc(options.notice)+'</p>':'',
-          '<button class="cedar-public-form-submit" id="auth-submit" type="submit">'+
-             (staff?'Verify staff access':signup?'Create free account':'Log in')+'</button>',
+          '<input id="auth-password" class="cedar-public-input" type="password" ' +
+            'autocomplete="' + (signup ? 'new-password' : 'current-password') + '" ' +
+            'minlength="' + (signup ? '8' : '6') + '" required placeholder="' + (signup ? 'At least 8 characters' : 'Enter your password') + '" />',
+          signup ? '<label for="auth-confirm-password">Confirm password</label>' +
+            '<input id="auth-confirm-password" class="cedar-public-input" type="password" autocomplete="new-password" ' +
+            'minlength="8" required placeholder="Confirm your password" />' : '',
+          !signup ? '<div class="cedar-public-form-help"><a href="/forgot-password" id="auth-forgot">Forgot password?</a></div>' : '',
+          options.error ? '<p class="cedar-public-auth-error" role="alert">' + esc(options.error) + '</p>' : '',
+          options.notice ? '<p class="cedar-public-auth-success" role="status">' + esc(options.notice) + '</p>' : '',
+          '<button class="cedar-public-form-submit" id="auth-submit" type="submit">' +
+             (staff ? 'Verify staff access' : signup ? 'Create free account' : 'Log in') + '</button>',
         '</form>',
-        '<p class="cedar-public-auth-footnote">'+(staff?
-          'Public signup cannot create staff access. Owners grant roles to existing accounts only.':
-          signup?'Use a real email so you can confirm and recover your account later.':
-          'Your Cedar Chess account is protected by Supabase Authentication.')+'</p>',
+        '<p class="cedar-public-auth-footnote">' + (staff ?
+          'Public signup cannot create staff access. Owners grant roles to existing accounts only.' :
+          signup ? 'Use a real email so you can confirm and recover your account later.' :
+          'Your Cedar Chess account is protected by Supabase Authentication.') + '</p>',
+      '</section>',
+    '</div>',
+    siteFooter,
+    '</main>'
+  ].join("");
+}
+
+export function renderPublicRecovery(root: HTMLElement, options: {
+  stage: "forgot" | "reset";
+}) {
+  const isReset = options.stage === "reset";
+  document.title = (isReset ? "Reset password" : "Forgot password") + " | Cedar Chess";
+  root.innerHTML = [
+    '<main id="content" class="cedar-public-site cedar-auth-page">',
+    publicNav("recovery"),
+    '<div class="cedar-public-auth-layout">',
+      '<section class="cedar-public-auth-intro">',
+        '<span class="cedar-public-eyebrow">♞ CEDAR CHESS</span>',
+        '<h1>' + (isReset ? 'Secure your next match.' : 'Recover your player account.') + '</h1>',
+        '<p>' + (isReset ?
+          'Your recovery link has been verified. Choose a fresh password for your Cedar Chess account.' :
+          "We'll email you a secure link to set a new password. You must have access to your registered personal inbox.") + '</p>',
+        '<div class="cedar-public-auth-points">',
+          '<div><span>✉</span><strong>Personal email required</strong><small>Recovery links are sent only to verified personal addresses.</small></div>',
+          '<div><span>◈</span><strong>Your games stay safe</strong><small>Saved matches and study notes remain intact during recovery.</small></div>',
+        '</div>',
+        '<a class="cedar-public-auth-home" href="/login">← Back to login</a>',
+      '</section>',
+      '<section class="cedar-public-auth-card" aria-labelledby="cedar-recovery-title">',
+        '<div class="cedar-public-auth-heading">',
+          '<span>' + (isReset ? 'VERIFIED RECOVERY LINK' : 'PASSWORD RECOVERY') + '</span>',
+          '<h2 id="cedar-recovery-title">' + (isReset ? 'Set a new password' : 'Reset it by email') + '</h2>',
+          '<p>' + (isReset ?
+            'Use at least eight characters. You will sign in again with the new password afterwards.' :
+            'Enter the real email address linked to your account. A player name cannot receive a recovery message.') + '</p>',
+        '</div>',
+        isReset ?
+          '<form id="finish-recovery-form" class="cedar-public-auth-form">' +
+            '<label for="recovery-new-password">New password</label>' +
+            '<input id="recovery-new-password" class="cedar-public-input" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters" />' +
+            '<label for="recovery-confirm-password">Confirm password</label>' +
+            '<input id="recovery-confirm-password" class="cedar-public-input" type="password" minlength="8" autocomplete="new-password" required placeholder="Confirm new password" />' +
+            '<p class="cedar-public-auth-error" id="recovery-finish-status" role="status" aria-live="polite" hidden></p>' +
+            '<button class="cedar-public-form-submit" type="submit">Save new password</button>' +
+          '</form>' :
+          '<form id="forgot-password-form" class="cedar-public-auth-form">' +
+            '<label for="recovery-email">Account email</label>' +
+            '<input id="recovery-email" class="cedar-public-input" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required />' +
+            '<p class="cedar-public-auth-error" id="recovery-request-status" role="status" aria-live="polite" hidden></p>' +
+            '<button class="cedar-public-form-submit" type="submit">Email me a reset link</button>' +
+          '</form>',
+        !isReset ?
+          '<p class="cedar-public-auth-footnote">Existing name-only accounts without a verified personal email need account support to recover access.</p>' +
+          '<button class="cedar-public-secondary" id="recovery-back" type="button" style="width:100%;margin-top:12px">← Back to login</button>' : '',
       '</section>',
     '</div>',
     siteFooter,

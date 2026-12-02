@@ -1,6 +1,6 @@
 import "./styles.css";
 import "./cedarTheme.css";
-import { renderPublicLanding, renderPublicAuth, renderBoardPreview } from "./public/PublicPages";
+import { renderPublicLanding, renderPublicAuth, renderPublicRecovery, renderBoardPreview } from "./public/PublicPages";
 import { mountCedarHub } from "./hub/CedarHub";
 import { archiveCedarGame } from "./coach/cedarGames";
 import { mountCedarSupport } from "./support/CedarSupport";
@@ -152,36 +152,10 @@ const renderAuth = () => {
 };
 
 const renderForgotPassword = () => {
-  document.title="Forgot password | Cedar Chess";
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   document.body.classList.remove("game-mode");
-  app.innerHTML = `
-    <main class="menu-shell auth-shell recovery-shell">
-      <section class="menu-hero auth-hero">
-        <div class="brand-mark"><div class="brand-emblem" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-          <div class="brand-copy"><p class="eyebrow">Cedar Chess</p><strong>Password recovery</strong></div></div>
-        <h1>Recover your player account.</h1>
-        <p class="lede">We'll email you a secure link to set a new password. You must have access to your registered personal inbox.</p>
-      </section>
-      <aside class="menu-panel auth-panel recovery-panel">
-        <div class="hero-status">
-          <span class="hero-label">Forgot password?</span>
-          <strong>Reset it by email</strong>
-          <p>Enter the real email address linked to your account. A player name or placeholder email cannot receive a recovery message.</p>
-        </div>
-        <form id="forgot-password-form" class="account-form">
-          <label class="select-block"><span>Account email</span>
-            <input id="recovery-email" class="menu-input" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required />
-          </label>
-          <p class="account-message" id="recovery-request-status" role="status" aria-live="polite"></p>
-          <button class="start-button" type="submit">Email me a reset link</button>
-        </form>
-        <p class="account-note">Existing name-only accounts without a verified personal email need account support to recover access.</p>
-        <button class="account-link-button" id="recovery-back" type="button">← Back to login</button>
-      </aside>
-    </main>
-  `;
+  renderPublicRecovery(app, { stage: "forgot" });
 
   document.querySelector<HTMLButtonElement>("#recovery-back")?.addEventListener("click", () => {
     window.history.replaceState(null, "", "/login");
@@ -195,16 +169,22 @@ const renderForgotPassword = () => {
     if (button) button.disabled = true;
     if (status) {
       status.textContent = "";
-      status.classList.remove("is-success");
+      status.hidden = true;
+      status.className = "cedar-public-auth-error";
     }
     try {
       await requestPlayerPasswordReset(email);
       if (status) {
         status.textContent = "If this address belongs to a Cedar Chess account, a reset email will arrive shortly. Check your inbox and spam folder.";
-        status.classList.add("is-success");
+        status.className = "cedar-public-auth-success";
+        status.hidden = false;
       }
     } catch (error) {
-      if (status) status.textContent = error instanceof Error ? error.message : "Unable to request a reset link.";
+      if (status) {
+        status.textContent = error instanceof Error ? error.message : "Unable to request a reset link.";
+        status.className = "cedar-public-auth-error";
+        status.hidden = false;
+      }
     } finally {
       if (button) button.disabled = false;
     }
@@ -218,37 +198,10 @@ const renderPasswordRecovery = () => {
     renderForgotPassword();
     return;
   }
-  document.title="Reset password | Cedar Chess";
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   document.body.classList.remove("game-mode");
-  app.innerHTML = `
-    <main class="menu-shell auth-shell recovery-shell">
-      <section class="menu-hero auth-hero">
-        <div class="brand-mark"><div class="brand-emblem" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-          <div class="brand-copy"><p class="eyebrow">Cedar Chess</p><strong>New password</strong></div></div>
-        <h1>Secure your next match.</h1>
-        <p class="lede">Your recovery link has been verified. Choose a fresh password for your Cedar Chess account.</p>
-      </section>
-      <aside class="menu-panel auth-panel recovery-panel">
-        <div class="hero-status">
-          <span class="hero-label">Verified recovery link</span>
-          <strong>Set a new password</strong>
-          <p>Use at least eight characters. You will sign in again with the new password afterwards.</p>
-        </div>
-        <form id="finish-recovery-form" class="account-form">
-          <label class="select-block"><span>New password</span>
-            <input id="recovery-new-password" class="menu-input" type="password" minlength="8" autocomplete="new-password" required />
-          </label>
-          <label class="select-block"><span>Confirm password</span>
-            <input id="recovery-confirm-password" class="menu-input" type="password" minlength="8" autocomplete="new-password" required />
-          </label>
-          <p class="account-message" id="recovery-finish-status" role="status" aria-live="polite"></p>
-          <button class="start-button" type="submit">Save new password</button>
-        </form>
-      </aside>
-    </main>
-  `;
+  renderPublicRecovery(app, { stage: "reset" });
 
   document.querySelector<HTMLFormElement>("#finish-recovery-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -258,7 +211,11 @@ const renderPasswordRecovery = () => {
     const status = document.querySelector<HTMLElement>("#recovery-finish-status");
     const button = document.querySelector<HTMLButtonElement>("#finish-recovery-form button[type=submit]");
     if (password !== confirm) {
-      if (status) status.textContent = "Passwords must match.";
+      if (status) {
+        status.textContent = "Passwords must match.";
+        status.className = "cedar-public-auth-error";
+        status.hidden = false;
+      }
       return;
     }
     if (button) button.disabled = true;
@@ -274,7 +231,11 @@ const renderPasswordRecovery = () => {
       window.history.replaceState(null, "", "/login");
       renderAuth();
     } catch (error) {
-      if (status) status.textContent = error instanceof Error ? error.message : "Password reset failed.";
+      if (status) {
+        status.textContent = error instanceof Error ? error.message : "Password reset failed.";
+        status.className = "cedar-public-auth-error";
+        status.hidden = false;
+      }
       if (button) button.disabled = false;
     }
   });
@@ -302,15 +263,14 @@ const renderCedarRestriction=(reason:string,expiry:string|null)=>{
   activeSessionCleanup?.();
   activeSessionCleanup=null;
   document.body.classList.remove("game-mode");
-  app.innerHTML='<main class="menu-shell auth-shell"><section class="menu-hero auth-hero">'+
-    '<div class="brand-copy"><p class="eyebrow">CEDAR CHESS</p><strong>Account access</strong></div>'+
-    '<h1>Access temporarily restricted.</h1>'+
-    '<p class="lede" id="cedar-block-reason"></p>'+
-    '<p class="lede" id="cedar-block-expiry"></p></section>'+
-    '<aside class="menu-panel auth-panel"><div class="hero-status"><strong>Need help?</strong>'+
-    '<p>Use the support desk to appeal or ask about this restriction.</p></div>'+
-    '<button class="start-button" id="cedar-block-support" type="button">Contact support</button>'+
-    '<button class="account-link-button" id="cedar-block-logout" type="button">Sign out</button></aside></main>';
+  document.title="Account access | Cedar Chess";
+  app.innerHTML='<main class="cedar-public-site cedar-access-error"><section role="alert">'+
+    '<span class="cedar-public-eyebrow">CEDAR CHESS · ACCOUNT ACCESS</span>'+
+    '<h1>Access temporarily restricted</h1>'+
+    '<p id="cedar-block-reason"></p>'+
+    '<p id="cedar-block-expiry"></p>'+
+    '<div class="cedar-access-actions"><button class="cedar-public-primary" id="cedar-block-support" type="button">Contact support</button>'+
+    '<button class="cedar-public-secondary" id="cedar-block-logout" type="button" data-cedar-logout>Sign out</button></div></section></main>';
   app.querySelector<HTMLElement>("#cedar-block-reason")!.textContent=reason||
     "This account cannot currently use Cedar Chess.";
   app.querySelector<HTMLElement>("#cedar-block-expiry")!.textContent=expiry?
@@ -624,10 +584,24 @@ const renderAccountSettings = async () => {
   }
 
   document.body.classList.remove("game-mode");
+  document.title="Account settings | Cedar Chess";
   app.innerHTML = `
-    <main class="menu-shell account-shell">
+    <main class="menu-shell cedar-public-home account-shell">
+      <header class="cedar-signed-in-header">
+        <div class="cedar-signed-in-brand" aria-label="Cedar Chess">
+          <span class="cedar-signed-in-mark" aria-hidden="true">♞</span>
+          <span><strong>Cedar Chess</strong><small>ACCOUNT SECURITY</small></span>
+        </div>
+        <div class="cedar-signed-in-player" aria-label="Signed in as ${escapeHtml(activePlayer.displayName)}">
+          <span aria-hidden="true">${escapeHtml(activePlayer.displayName.charAt(0).toUpperCase())}</span>
+          <strong>${escapeHtml(activePlayer.displayName)}</strong>
+          <button class="account-link-button" id="account-back" type="button">← Back to menu</button>
+          <button id="account-logout" type="button" data-cedar-logout>Sign out</button>
+        </div>
+      </header>
       <section class="menu-hero account-hero">
-        <div class="brand-mark"><div class="brand-copy"><p class="eyebrow">Cedar Chess</p><strong>Account security</strong></div></div>
+        <div class="brand-mark"><div class="brand-emblem" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div class="brand-copy"><p class="eyebrow">Cedar Chess</p><strong>Account security</strong></div></div>
         <h1>Make your next move secure.</h1>
         <p class="lede">Manage the login details for <strong>${escapeHtml(activePlayer.displayName)}</strong> without leaving Cedar Chess.</p>
         <div class="hero-status account-overview">
@@ -635,8 +609,6 @@ const renderAccountSettings = async () => {
           <strong id="account-email-display"></strong>
           <p>${details.hasPersonalEmail ? "Email updates may require confirmation at your old and new addresses." : "This is a legacy player-name account. Linking a personal email may require verification at the original placeholder address, depending on your Supabase settings."}</p>
         </div>
-        <button class="account-link-button account-back" id="account-back" type="button">← Back to match menu</button>
-        <button class="account-link-button" id="account-logout" type="button" data-cedar-logout>Sign out</button>
       </section>
       <aside class="menu-panel account-panel">
         <div class="hero-status compact">

@@ -31,7 +31,9 @@ export function notebook(hub:Hub,data:Row){
  const title=field("Mistake or lesson","text","","e.g. Missed a back-rank threat");title.input.maxLength=100;
  const category=choice("Topic",["opening","tactics","endgame","calculation","strategy","habit"].map(c=>[c,c]));
  const body=h("textarea");body.maxLength=600;body.setAttribute("aria-label","Learning observation");body.placeholder="What happened, and what will you do differently?";
- section.append(title.label,category.label,body,button("Save observation",()=>{void hub.mutate(()=>hub.post({action:"memory_create",topic:title.input.value,category:category.select.value,summary:body.value}),"Observation saved.");},"gold"),button("Memory consent settings",()=>hub.show("privacy"),"outline"),button("Review games",()=>hub.show("library"),"outline"));
+ const noteActions=h("div","","ch-actions");
+ noteActions.append(button("Save observation",()=>{void hub.mutate(()=>hub.post({action:"memory_create",topic:title.input.value,category:category.select.value,summary:body.value}),"Observation saved.");},"gold"),button("Memory consent settings",()=>hub.show("privacy"),"outline"),button("Review games",()=>hub.show("library"),"outline"));
+ section.append(title.label,category.label,body,noteActions);
 }
 export function connections(hub:Hub,data:Row){
  const enabled=data.available===true;
@@ -59,6 +61,8 @@ export function connections(hub:Hub,data:Row){
    }catch(error){status.textContent=error instanceof Error?error.message:"Import failed.";}
    finally{window.clearTimeout(timeout);sync.disabled=false;}
   })();},"gold");
-  panel.append(username.label,save,remove,sync,status,button("Open game library",()=>hub.show("library"),"small outline"));
+  const connActions=h("div","","ch-actions");
+  connActions.append(save,remove,sync);
+  panel.append(username.label,connActions,status,button("Open game library",()=>hub.show("library"),"small outline"));
  }
 }

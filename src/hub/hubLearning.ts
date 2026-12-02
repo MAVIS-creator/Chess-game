@@ -36,9 +36,11 @@ export function billing(hub:Hub,data:Row){
     if(plan.priceMinor!=null)item.append(h("span",money(plan.priceMinor,plan.currency||"NGN"),"ch-price"));
   }
   const interest=card(hub.pane,"Private membership enquiries","Ask the owner about daily or weekly access. No payment is collected.");
+  const interestActions=h("div","","ch-actions");
   for(const [key,name] of [["advanced_daily","Advanced daily"],["advanced_weekly","Advanced weekly"],["master_daily","Master daily"],["master_weekly","Master weekly"]]){
-    const a=h("a",name,"ch-button outline");a.href="/?mode=support&membership="+key;interest.append(a);
+    const a=h("a",name,"ch-button outline");a.href="/?mode=support&membership="+key;interestActions.append(a);
   }
+  interest.append(interestActions);
   const offers=card(hub.pane,"Buy credits or a plan pass",
     "Purchases are enabled only when Cedar has activated its approved payment method and products. Manual transfers require bank verification.");
   const products=Array.isArray(a.products)?a.products:[];
@@ -239,5 +241,7 @@ export function library(hub:Hub,data:Row){
  }
  };
  search.input.addEventListener("input",render);source.select.addEventListener("change",render);render();
- panel.append(button("Connected accounts & import",()=>hub.show("connections"),"gold"),button("Upload PGN in Coach Arena",()=>hub.study(),"outline"));
+ const libActions=h("div","","ch-actions");
+ libActions.append(button("Connected accounts & import",()=>hub.show("connections"),"gold"),button("Upload PGN in Coach Arena",()=>hub.study(),"outline"));
+ panel.append(libActions);
 }

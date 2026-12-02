@@ -109,8 +109,10 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void,onLogout:()=>vo
   content.append(grid);
   const c=card("Administrative actions",
    "Payments and AI statistics are restricted to the owner; support staff only see their authorized areas.");
-  action(c,"Open support inbox",()=>{void load("support");});
-  if(role==="owner"){action(c,"Inspect payments",()=>{void load("finance");});action(c,"Infrastructure readiness",()=>{void load("infrastructure");});}
+  const acts=el("div","","ca-actions");
+  action(acts,"Open support inbox",()=>{void load("support");});
+  if(role==="owner"){action(acts,"Inspect payments",()=>{void load("finance");});action(acts,"Infrastructure readiness",()=>{void load("infrastructure");});}
+  c.append(acts);
   card("Security principle",
    "Users cannot gain privileges by changing the URL or local browser data. Every administrative API call checks its database role.");
  }
