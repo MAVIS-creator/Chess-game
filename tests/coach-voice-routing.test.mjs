@@ -21,3 +21,8 @@ test('expressive cue allowlist and browser/natural cleanup',()=>{
  assert.equal(voiceText(text,'natural'),'Nice move! Keep going.');
  assert.equal(voiceText('[sigh] Try again.','browser'),'Try again.');
 });
+test('automatic voice selects expressive synthesis only for replies with a cue',()=>{
+ assert.equal(voiceRoute(env,{tier:'master',rates,text:'Castle early.'}).key,'cedar-kokoro');
+ assert.deepEqual(voiceRoutes(env,{tier:'master',rates,text:'Nice fork! [chuckle]'}).map(x=>x.key),['cedar-chatterbox','cedar-kokoro']);
+ assert.equal(voiceRoute(env,{tier:'advanced',rates,text:'Nice fork! [chuckle]'}).key,'cedar-kokoro');
+});

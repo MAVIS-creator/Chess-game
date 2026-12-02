@@ -1,3 +1,4 @@
+import { supabase } from "../auth/supabase";
 import { prepareNeural, speakNeural } from "./neuralVoice";
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
@@ -46,6 +47,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let busy = false, chatBusy = false, dead = false, flipped = false, version = 0;
   let mode: "teach" | "analyze" = "teach";
   let level: "beginner" | "intermediate" | "advanced" = "beginner";
+  let focus = "";
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
   let automaticLevel=true,automaticStyle=true;
   let estimatedLevel:"beginner"|"intermediate"|"advanced"="beginner";
@@ -96,7 +98,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><label><input type="checkbox" id="coach-neural" disabled> <span id="coach-neural-note">Enhanced voice unavailable</span></label><label>Voice <select id="coach-voice-preference"><option value="auto">Automatic</option><option value="natural" disabled>Natural · Kokoro</option><option value="expressive" disabled>Expressive · Chatterbox</option><option value="browser">Browser voice</option></select></label><span id="coach-live-status" role="status" aria-live="polite">Voice conversation · turn-taking preview</span></div>`,
     '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
+    '<button type="button" id="coach-setup">Coaching preferences</button>',
+    '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
+    '<h2 id="coach-setup-title">Set up your coach</h2><p>Choose what you want to work on and how Cedar should coach you.</p>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="auto">Automatic</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="auto">Adaptive</option><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
+    '<label>Learning focus <select id="coach-focus"><option value="">General improvement</option><option value="openings">Openings</option><option value="tactics">Tactics</option><option value="endgames">Endgames</option></select></label>',
+    '<details><summary>Take a short placement check</summary>',
+    '<label>What does a knight jumping over pieces demonstrate?<select id="coach-placement-1"><option value="">Choose</option><option value="1">Knights can jump</option><option value="0">Only kings can jump</option></select></label>',
+    '<label>Which tactic attacks two targets at once?<select id="coach-placement-2"><option value="">Choose</option><option value="0">A pin</option><option value="1">A fork</option></select></label>',
+    '<label>What often decides a king-and-pawn ending?<select id="coach-placement-3"><option value="">Choose</option><option value="1">King activity and opposition</option><option value="0">Castling rights</option></select></label></details>',
+    '<p id="coach-setup-status" role="status"></p><button type="submit">Save preferences</button> <button type="button" id="coach-setup-close">Close</button></form></dialog>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
@@ -704,7 +715,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           method: "POST", headers, signal: abort.signal,
           body: JSON.stringify({
             question: q,
-            fen: queryFen, mode,
+            fen: queryFen, mode, focus,
             level:automaticLevel?estimatedLevel:level,
             style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
             assistedPractice:coachedMatch,
@@ -1079,14 +1090,57 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         ? "Analysis mode selected. We can directly discuss Stockfish-backed alternatives."
         : "Teaching mode selected. I'll guide you with questions and chess concepts.");
     });
-  byId<HTMLSelectElement>("coach-level").addEventListener("change", e => {
-    const value=(e.target as HTMLSelectElement).value;
-    automaticLevel=value==="auto";if(!automaticLevel)level=value as typeof level;
+  const setup = byId<HTMLDialogElement>("coach-setup-dialog");
+  const setupStatus = byId("coach-setup-status");
+  const levelField = byId<HTMLSelectElement>("coach-level");
+  const styleField = byId<HTMLSelectElement>("coach-style");
+  const focusField = byId<HTMLSelectElement>("coach-focus");
+  const openSetup = () => {
+    levelField.value = automaticLevel ? "auto" : level; styleField.value = automaticStyle ? "auto" : style; focusField.value = focus;
+    setupStatus.textContent = "";
+    if (!setup.open) setup.showModal();
+  };
+  byId("coach-setup").addEventListener("click", openSetup);
+  byId("coach-setup-close").addEventListener("click", () => setup.close());
+  const setupForm = byId<HTMLFormElement>("coach-setup-form");
+  setupForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!supabase || !playerId) return;
+    const submit = setupForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const answers = [1, 2, 3].map(index => byId<HTMLSelectElement>("coach-placement-" + index).value);
+    const placed = answers.every(Boolean);
+    const nextLevel = placed ? (answers.every(answer => answer === "1") ? "intermediate" : "beginner") : levelField.value === "auto" ? level : levelField.value as typeof level;
+    const nextStyle = styleField.value === "auto" ? style : styleField.value as typeof style;
+    const nextFocus = focusField.value;
+    submit.disabled = true;
+    setupStatus.textContent = "Saving…";
+    try {
+      const { error } = await supabase.from("coach_profiles").upsert({
+        user_id: playerId, chess_level: nextLevel, teaching_style: nextStyle,
+        learning_focus: nextFocus, automatic_level: !placed && levelField.value === "auto",
+        automatic_style: styleField.value === "auto", coaching_setup_completed: true
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+      if (dead) return;
+      automaticLevel = !placed && levelField.value === "auto"; automaticStyle = styleField.value === "auto";
+      level = nextLevel; style = nextStyle; focus = nextFocus;
+      setup.close();
+      if (placed) reply("Your placement check suggests " + level + " lessons. You can change your level in Coaching preferences.");
+    } catch {
+      if (!dead) setupStatus.textContent = "Could not save your preferences. Please try again.";
+    } finally { submit.disabled = false; }
   });
-  byId<HTMLSelectElement>("coach-style").addEventListener("change", e => {
-    const value=(e.target as HTMLSelectElement).value;
-    automaticStyle=value==="auto";if(!automaticStyle)style=value as typeof style;
-  });
+  if (supabase && playerId) {
+    void supabase.from("coach_profiles").select("chess_level,teaching_style,learning_focus,coaching_setup_completed,automatic_level,automatic_style")
+      .eq("user_id", playerId).maybeSingle().then(({ data, error }) => {
+        if (dead || error) return;
+        if (data && ["beginner", "intermediate", "advanced"].includes(data.chess_level)) level = data.chess_level;
+        if (data && ["friendly", "playful", "professional", "strict"].includes(data.teaching_style)) style = data.teaching_style;
+        if (data && ["openings", "tactics", "endgames"].includes(data.learning_focus)) focus = data.learning_focus;
+        if (data?.coaching_setup_completed) { automaticLevel = data.automatic_level; automaticStyle = data.automatic_style; }
+        if (!data?.coaching_setup_completed && !setup.open) openSetup();
+      });
+  }
   byId("coach-mic").addEventListener("click", () => {
     const w = window as Window & { SpeechRecognition?: RecognitionFactory; webkitSpeechRecognition?: RecognitionFactory };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
@@ -1115,6 +1169,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     endPractice();conversationGeneration++;
     if(cloudHistory.available)void flushCloud();
     batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
+    setup.close();
     dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");

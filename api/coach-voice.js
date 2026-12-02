@@ -19,7 +19,7 @@ export default async function handler(req,res){
  if(preparing&&process.env.COACH_VOICE_PREPARE_ENABLED!=='1')return sendJson(res,503,{fallback:true});
  // Availability from the server account is rate- and entitlement-gated.
  const modes=new Set(account.neuralVoiceModes||[]);
- const candidates=account.neuralVoiceReady?voiceRoutes(process.env,{tier:account.tier,preference}).filter(v=>modes.has(v.mode)):[];
+ const candidates=account.neuralVoiceReady?voiceRoutes(process.env,{tier:account.tier,preference,text:preparing?'':p.text}).filter(v=>modes.has(v.mode)):[];
  let voice,headers,target;
  // Only fall back to another paid backend before reserving/sending synthesis.
  for(const candidate of candidates){

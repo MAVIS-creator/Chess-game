@@ -11,12 +11,14 @@ const chatterbox = Object.freeze({
 
 // The gateway always supplies a server-verified tier and verified rate set.
 // No user-provided plan, upstream URL, or model ID is trusted.
-export function voiceRoutes(env=process.env,{tier,rates,preference='auto'}={}){
+export function voiceRoutes(env=process.env,{tier,rates,preference='auto', text}={}){
   if(env.COACH_NEURAL_VOICE_ENABLED!=='1'||preference==='browser')return [];
   if(tier!==undefined&&!['advanced','master','ultra'].includes(tier))return [];
   const premium=tier==='master'||tier==='ultra';
   const routes={natural:kokoro,expressive:chatterbox};
   const policy=env.COACH_NEURAL_VOICE_MODE||'natural';
+  const express=preference==='expressive'||text===undefined||/\[(?:laugh|chuckle|sigh|gasp)\]/i.test(text);
+  if(policy==='by-plan'&&!express)preference='natural';
   const modes=policy==='by-plan'?(preference==='natural'?['natural']:premium?['expressive','natural']:['natural']):[policy];
   return modes.flatMap(mode=>{
     if(mode==='expressive'&&((tier!==undefined&&!premium)||preference==='natural'))return [];
