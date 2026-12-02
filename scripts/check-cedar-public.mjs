@@ -65,3 +65,6 @@ assert.match(consent,/if \(consentSurfaceReady\(\) && !preference\(\)\)/);
 assert.match(consent,/if \(!eligible \|\|/);
 assert.match(consent,/Accept optional cookies/);assert.match(consent,/Reject optional cookies/);
 assert.match(await readFile('src/public/PublicPages.ts','utf8'),/import siteFooter from "\.\/footer\.html\?raw"/);
+
+for(const [slug] of pages){const html=await readFile(slug?'dist/'+slug+'.html':'dist/index.html','utf8');assert.match(html,/class="cedar-editorial"/,slug+' distinct editorial content');}
+assert.doesNotMatch(await readFile('src/public/PublicPages.ts','utf8'),/protected by Supabase Authentication/);

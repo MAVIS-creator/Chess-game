@@ -838,3 +838,83 @@ body.game-mode .cedar-modal-actions button:first-child:hover {
     font-size: 12.5px;
   }
 }
+
+
+/* Unified desktop and mobile 2D match. Every board/control occupies its own
+   layout cell; no floating match result, no projected camera coordinates. */
+body.game-mode { overflow-y:auto; overflow-x:hidden; background:#F5F8FA; color:#183747; }
+body.game-mode .cedar-2d-match {
+ display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,390px); align-items:start;
+ gap:clamp(16px,3vw,36px); width:min(100%,1260px); margin:0 auto;
+ padding:clamp(12px,2vw,28px); height:auto; min-height:100dvh; overflow:visible;
+}
+body.game-mode .cedar-2d-match .space-stage.flat-board-host {
+ position:static; min-height:0; height:auto; min-width:0; width:100%; padding:0;
+ background:none; display:grid; place-items:center; align-self:start;
+}
+body.game-mode .cedar-2d-match .space-stage::before {display:none;}
+body.game-mode .cedar-2d-match .flat-board-shell {
+ display:grid; grid-template-columns:22px minmax(0,1fr); grid-template-rows:minmax(0,1fr) 22px;
+ width:min(100%,740px,max(320px,calc(100dvh - 56px))); aspect-ratio:1; padding:8px;
+ border:1px solid #C3D5E1; border-radius:12px; background:#FFFFFF;
+ box-shadow:0 6px 24px #18374712; overflow:hidden; min-width:0;
+}
+body.game-mode .cedar-2d-match .flat-board {
+ grid-column:2; grid-row:1; grid-template-columns:repeat(8,minmax(0,1fr));
+ grid-template-rows:repeat(8,minmax(0,1fr)); width:100%; height:100%; min-height:0;
+ border-radius:5px; box-shadow:none;
+}
+.flat-rank-rail,.flat-file-rail {display:grid; min-width:0; min-height:0; align-items:center; justify-items:center;}
+.flat-rank-rail {grid-column:1;grid-row:1;grid-template-rows:repeat(8,minmax(0,1fr));}
+.flat-file-rail {grid-column:2;grid-row:2;grid-template-columns:repeat(8,minmax(0,1fr));}
+.flat-rank-rail .flat-coordinate,.flat-file-rail .flat-coordinate {position:static;transform:none;color:#36596B;opacity:1;font:700 12px/1 system-ui,sans-serif;}
+body.game-mode .cedar-2d-match .flat-square {border-radius:0;box-shadow:none;}
+body.game-mode .cedar-2d-match .flat-square.is-light {background:#F1EBD7;}
+body.game-mode .cedar-2d-match .flat-square.is-dark {background:#78947D;}
+body.game-mode .cedar-2d-match .flat-piece-slot {inset:0;}
+.flat-piece-svg.is-black {--piece-main:#263B32;--piece-outline:#F4EBD5;--piece-detail:#C6D5C4;--piece-base-fill:#20322A;}
+.flat-piece-svg.is-white {--piece-main:#FFFBED;--piece-outline:#38483D;--piece-detail:#897A60;--piece-base-fill:#E8D9B9;}
+.flat-piece-svg .piece-body,.flat-piece-svg .piece-base {stroke-width:2.8;}
+.flat-piece-svg .piece-detail,.flat-piece-svg .piece-base-detail {stroke-width:2.4;}
+body.game-mode .cedar-2d-match .play-hud {position:static;inset:auto;min-width:0;pointer-events:auto;display:grid;gap:12px;align-content:start;}
+body.game-mode .cedar-2d-match .hud-frame {display:grid;gap:10px;min-width:0;align-content:start;}
+body.game-mode .cedar-2d-match :is(.timer-bar,.info-bar,.info-note,.action-strip,.desktop-card-row,.cedar-settings,.cedar-history-panel,.match-alert,.promotion-panel) {
+ position:static;inset:auto;left:auto;right:auto;top:auto;bottom:auto;transform:none;
+ width:100%;max-width:100%;min-width:0;margin:0;border-radius:12px;box-shadow:none;
+}
+body.game-mode .cedar-2d-match .info-bar {flex-wrap:wrap;justify-content:flex-start;overflow:visible;}
+body.game-mode .cedar-2d-match .timer-bar {min-height:48px;}
+body.game-mode .cedar-2d-match .desktop-card-row {display:grid;grid-template-columns:1fr;gap:8px;}
+body.game-mode .cedar-2d-match .mini-card {min-width:0;overflow-wrap:anywhere;}
+body.game-mode .cedar-2d-match .info-note {text-align:left;}
+body.game-mode .cedar-2d-match .action-strip {display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+body.game-mode .cedar-2d-match .action-strip .pill-button {flex:1 1 auto;min-width:80px;}
+body.game-mode .cedar-2d-match .cedar-settings,body.game-mode .cedar-2d-match .cedar-history-panel {max-height:none;overflow:visible;}
+body.game-mode .cedar-2d-match .cedar-moves-list {max-height:240px;overflow:auto;}
+body.game-mode .cedar-2d-match .cedar-match-result {min-width:0;}
+body.game-mode .cedar-2d-match .cedar-match-result .cedar-game-modal {width:100%;max-height:none;padding:18px;overflow:visible;box-shadow:none;text-align:left;justify-items:start;}
+body.game-mode .cedar-2d-match .cedar-match-result h2 {font-size:clamp(1.2rem,2vw,1.6rem);}
+body.game-mode .cedar-2d-match .cedar-match-result p {margin:0 0 14px;}
+body.game-mode .cedar-2d-match .cedar-modal-actions button {font-size:.85rem;overflow-wrap:anywhere;}
+@media(min-width:901px){
+ body.game-mode .cedar-2d-match .space-stage.flat-board-host {position:sticky;top:18px;}
+}
+@media(max-width:900px){
+ body.game-mode .cedar-2d-match {display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(100%,660px);}
+ body.game-mode .cedar-2d-match .play-hud,body.game-mode .cedar-2d-match .hud-frame {display:contents;}
+ body.game-mode .cedar-2d-match .timer-bar-top {order:1;}
+ body.game-mode .cedar-2d-match .info-bar {order:2;}
+ body.game-mode .cedar-2d-match .space-stage.flat-board-host {order:3;}
+ body.game-mode .cedar-2d-match .timer-bar-bottom {order:4;}
+ body.game-mode .cedar-2d-match .action-strip {order:5;}
+ body.game-mode .cedar-2d-match .cedar-match-result {order:6;}
+ body.game-mode .cedar-2d-match .promotion-panel {order:6;}
+ body.game-mode .cedar-2d-match .cedar-settings,body.game-mode .cedar-2d-match .cedar-history-panel {order:7;}
+ body.game-mode .cedar-2d-match .match-alert {order:8;}
+ body.game-mode .cedar-2d-match .info-note {order:9;}
+ body.game-mode .cedar-2d-match .desktop-card-row {order:10;}
+ body.game-mode .cedar-2d-match .flat-board-shell {width:min(100%,620px);padding:5px;grid-template-columns:18px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 18px;}
+ .flat-rank-rail .flat-coordinate,.flat-file-rail .flat-coordinate {font-size:10px;}
+}
+.cedar-home-preview-board {grid-template-rows:repeat(8,minmax(0,1fr));width:min(100%,360px);}
+.cedar-home-preview-board .cedar-public-board-square {min-height:0;overflow:hidden;}

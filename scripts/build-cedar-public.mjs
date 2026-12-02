@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pages } from './cedar-public-pages.mjs';
+import { publicContent } from './cedar-public-content.mjs';
 import { releaseHistory } from './cedar-release-history.mjs';
 
 const origin = 'https://chess.klyvex-studios.tech';
@@ -110,8 +111,7 @@ const pricing = '<section class="cedar-plan-grid" aria-label="Proposed membershi
       '</div>' +
     '</article>'
   ).join('') +
-  '</section>' +
-  '<p class="cedar-plan-note">Standard chess play is free. Public checkout is not yet open; owner-managed Advanced and Master access can be requested via signed-in Support.</p>';
+  '</section>';
 
 const changelog = '<div class="cedar-release-filters" hidden data-release-filters><label>Category <select id="release-category"><option value="all">All updates</option>'+[...new Set(releaseHistory.map(e=>e.category))].map(c=>'<option value="'+escape(c)+'">'+escape(c)+'</option>').join('')+'</select></label><label>Year <select id="release-year"><option value="all">All years</option>'+[...new Set(releaseHistory.map(e=>e.date.slice(0,4)))].map(y=>'<option value="'+escape(y)+'">'+escape(y)+'</option>').join('')+'</select></label><p role="status" id="release-count"></p></div><section class="cedar-release-list" aria-label="Recorded development history">'+
  releaseHistory.slice().reverse().map(entry=>'<article id="'+escape(entry.id)+'" class="cedar-release-entry" data-category="'+escape(entry.category)+'" data-year="'+escape(entry.date.slice(0,4))+'"><div class="cedar-release-meta"><time datetime="'+escape(entry.date)+'">'+escape(entry.date)+'</time><span>'+escape(entry.category)+'</span></div><h2>'+escape(entry.title)+'</h2><p>'+escape(entry.summary)+'</p><p><a href="'+escape(entry.ref)+'">Development history</a> · <a href="#'+escape(entry.id)+'">Entry link</a></p></article>').join('')+
@@ -119,9 +119,10 @@ const changelog = '<div class="cedar-release-filters" hidden data-release-filter
 const guideSlugs=['rules','openings','tactics','strategy','endgames','calculation','analysis'];
 const guideLinks=slugs=>'<section class="cedar-related"><h2>Continue learning</h2><div class="cedar-guide-grid">'+pages.filter(p=>slugs.includes(p[0])).map(p=>'<article><h3>'+link(p)+'</h3><p>'+escape(p[2])+'</p></article>').join('')+'</div></section>';
 const featureLinks='<section class="cedar-related"><h2>Explore Cedar</h2><div class="cedar-guide-grid">'+pages.filter(p=>['play','coach','analysis','learn','changelog','status'].includes(p[0])).map(p=>'<article><h3>'+link(p)+'</h3><p>'+escape(p[2])+'</p></article>').join('')+'</div></section>';
+const editorial = slug => (publicContent[slug]||[]).length ? '<section class="cedar-editorial" aria-label="More about this topic">'+publicContent[slug].map(([title,text])=>'<article><h2>'+escape(title)+'</h2><p>'+escape(text)+'</p></article>').join('')+'</section>' : '';
 const markup = ([slug,, ,title,intro,section,body]) =>
   navigation(slug)+'<main id="content">'+(slug?'<nav class="cedar-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-current="page">'+escape(title)+'</span></nav>':'')+'<h1>'+escape(title)+'</h1><p class="intro">'+escape(intro)+'</p><h2>'+escape(section)+'</h2><p>'+escape(body)+'</p>'+
-  (slug==='changelog'?changelog:slug==='plans'?pricing:'<p><a class="start" href="'+(['contact','help','feedback','status'].includes(slug)?'/?mode=support':slug==='coach'||slug==='analysis'?'/?mode=coach-arena':slug==='play'?'/login':'/signup')+'">'+(['contact','help','feedback','status'].includes(slug)?'Open Cedar Support':slug==='coach'||slug==='analysis'?'Open Coach Arena':slug==='play'?'Sign in to play':'Create a free account')+'</a></p>')+(slug==='learn'||guideSlugs.includes(slug)?guideLinks(guideSlugs.filter(s=>s!==slug)):['','features','about'].includes(slug)?featureLinks:'')+'</main>'+footer;
+  (slug==='changelog'?changelog:slug==='plans'?pricing:'<p><a class="start" href="'+(['contact','help','feedback','status'].includes(slug)?'/?mode=support':slug==='coach'||slug==='analysis'?'/?mode=coach-arena':slug==='play'?'/login':'/signup')+'">'+(['contact','help','feedback','status'].includes(slug)?'Open Cedar Support':slug==='coach'||slug==='analysis'?'Open Coach Arena':slug==='play'?'Sign in to play':'Create a free account')+'</a></p>')+editorial(slug)+(slug==='learn'||guideSlugs.includes(slug)?guideLinks(guideSlugs.filter(s=>s!==slug).slice(0,3)):['','features','about'].includes(slug)?featureLinks:'')+'</main>'+footer;
 const analytics = '<script type="module" src="/cedar-consent.js"></script><script type="module" src="/cedar-public-tools.js"></script>';
 const sharedCss = '<link rel="stylesheet" href="/cedar-site-shell.css">';
 const css = '<link rel="stylesheet" href="/cedar-public-static.css">'+sharedCss;

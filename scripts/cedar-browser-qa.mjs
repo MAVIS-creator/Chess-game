@@ -30,7 +30,13 @@ try{
     else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back,onLogout:logout},view);
    },view);
    await page.waitForTimeout(180);
-   if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32)throw Error('Play initial position is not ready');}
+   if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32||await page.locator('.flat-board .flat-square').count()!==64||await page.locator('.flat-board-shell .flat-coordinate').count()!==16)throw Error('2D initial position is not ready');
+    await page.getByRole('button',{name:'Open game options'}).click();await page.getByRole('button',{name:'↻ Flip board'}).click();if(await page.locator('.flat-square').first().getAttribute('data-square')!=='h1')throw Error('2D flip orientation');
+    await page.getByRole('button',{name:'Close settings'}).click();
+    await page.evaluate(()=>{const d=window.__WOODEN_CHESS_DEBUG__;for(const move of ['f2f3','e7e5','g2g4','d8h4'])if(!d.controller.applyUciMove(move))throw Error('Fixture move rejected');d.sync();});
+    await page.locator('.cedar-match-result').waitFor();const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
+   }
+   if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
     const labels=async()=>page.locator('#coach-board .coach-coordinate').allTextContents();
     const first=await labels();
@@ -48,11 +54,11 @@ try{
    if(!["home","login","signup","play"].includes(view)){const signout=page.locator("button[data-cedar-logout]");if(await signout.count()!==1)throw Error("Missing sign out: "+view);await signout.click();if(!await page.evaluate(()=>window.__qaLogoutCalled===true))throw Error("Sign out callback not wired: "+view);}
    await page.keyboard.press('Tab');
    const state=await page.evaluate(()=>({keyboardFocus:document.activeElement?.tagName,width:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.innerText.includes('This page is temporarily unavailable')}));
-   if(state.scroll>width+1||state.body){failures++;}
+   if(state.scroll>width+1||state.body){failures++;console.error('Layout failure',JSON.stringify({width,view,...state}));}
    results.push({width,view,...state,errors:[...errors]});
    if([390,1280].includes(width))await page.screenshot({path:output+'/'+view+'-'+width+'.png',fullPage:true});
   }
-  if(errors.length)failures+=errors.length;await page.close();
+  if(errors.length){failures+=errors.length;console.error('Browser errors',JSON.stringify({width,errors}));}await page.close();
  }
 }catch(e){failures++;throw e;}finally{await browser.close();await server.close();await fs.writeFile(output+'/results.json',JSON.stringify({mode:'OFFLINE_UI_FIXTURES_NO_LIVE_PROVIDER',failures,results},null,2));}
 console.log(JSON.stringify({pages:results.length,failures,output}));if(failures)process.exitCode=1;

@@ -9,11 +9,11 @@ const roleMap: Record<"p" | "n" | "b" | "r" | "q" | "k", PieceRole> = {
   p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king"
 };
 /** Real Cedar chess artwork, not Unicode stand-ins or generic stock imagery. */
-export function renderBoardPreview(root: HTMLElement) {
+export function renderBoardPreview(root: HTMLElement, position: "opening" | "initial" = "opening") {
   const mount = root.querySelector<HTMLElement>("[data-landing-demo]");
   if (!mount) return;
   const game = new Chess();
-  for (const move of ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"]) game.move(move);
+  if (position === "opening") for (const move of ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"]) game.move(move);
   const squares = document.createDocumentFragment();
   for (let rank = 8; rank >= 1; rank--) {
     for (const file of "abcdefgh") {
@@ -21,7 +21,9 @@ export function renderBoardPreview(root: HTMLElement) {
       const light = ((file.charCodeAt(0) - 97) + rank) % 2 === 1;
       const cell = document.createElement("div");
       cell.className = "cedar-public-board-square " + (light ? "light" : "dark") +
-        (algebraic === "a7" || algebraic === "a6" ? " last" : "");
+        (position === "opening" && (algebraic === "a7" || algebraic === "a6") ? " last" : "");
+      cell.dataset.square = algebraic;
+      cell.title = algebraic;
       const piece = game.get(algebraic);
       if (piece) {
         const color: PieceColor = piece.color === "w" ? "white" : "black";
@@ -93,7 +95,7 @@ export function renderPublicLanding(root: HTMLElement) {
         '</div>',
         '<div class="cedar-public-visual-foot">',
           '<span class="cedar-public-preview-dot"></span> A real chessboard, not just a conversation',
-          '<span class="cedar-public-preview-note">3D desktop · 2D mobile</span>',
+          '<span class="cedar-public-preview-note">Scalable 2D · All devices</span>',
         '</div>',
       '</div>',
     '</section>',
@@ -124,6 +126,7 @@ export function renderPublicLanding(root: HTMLElement) {
         '<a href="/signup" class="cedar-public-primary">Join Cedar free</a></div>',
     '</section>',
     '<section class="cedar-public-section cedar-public-learning"><div class="cedar-public-section-intro"><span class="cedar-public-eyebrow">LEARN AT YOUR PACE</span><h2>Build stronger chess habits.</h2><p>Read a guide, practise a position, and review the choices you made.</p></div><div class="cedar-public-learning-links"><a href="/rules">Chess rules</a><a href="/openings">Openings</a><a href="/tactics">Tactics</a><a href="/strategy">Strategy</a><a href="/endgames">Endgames</a><a href="/calculation">Calculation</a></div></section>',
+    '<section class="cedar-public-section cedar-public-study-path"><div class="cedar-public-section-intro"><span class="cedar-public-eyebrow">A PRACTICAL STUDY ROUTINE</span><h2>Make every match a lesson.</h2><p>Improve by studying one decision at a time rather than simply playing more games.</p></div><div class="cedar-public-step-grid"><article><h3>Before the game</h3><p>Choose one goal: develop your pieces, keep your king safe, or check for tactical threats before every move.</p></article><article><h3>During the game</h3><p>Look for checks, captures and threats on both sides. Compare two candidate moves before deciding.</p></article><article><h3>After the game</h3><p>Replay a critical position, identify what you missed and save a practice goal for your next match.</p></article></div><a class="cedar-public-secondary" href="/calculation">Practise calculation</a> <a class="cedar-public-secondary" href="/analysis">Review a game</a></section>',
     '<section class="cedar-public-section cedar-public-updates"><h2>From the first move to Coach Arena</h2><p>Follow Cedar’s development history from May 2026. Upcoming neural voice and enhanced coaching features are listed separately from recorded milestones.</p><a class="cedar-public-secondary" href="/changelog">Changelog &amp; release notes</a> <a class="cedar-public-secondary" href="/roadmap">Roadmap</a></section>',
     '<section id="contact" class="cedar-public-contact">',
       '<div><span class="cedar-public-eyebrow">LET’S KEEP IMPROVING</span><h2>Questions about Cedar?</h2>',
@@ -199,7 +202,7 @@ export function renderPublicAuth(root: HTMLElement, options: {
         '<p class="cedar-public-auth-footnote">' + (staff ?
           'Public signup cannot create staff access. Owners grant roles to existing accounts only.' :
           signup ? 'Use a real email so you can confirm and recover your account later.' :
-          'Your Cedar Chess account is protected by Supabase Authentication.') + '</p>',
+          '') + '</p>',
       '</section>',
     '</div>',
     siteFooter,

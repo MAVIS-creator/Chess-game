@@ -5,6 +5,8 @@ import { boardOrientation } from "./boardCoordinates";
 
 export class FlatChessBoard {
   private readonly boardElement: HTMLDivElement;
+  private readonly rankRail: HTMLDivElement;
+  private readonly fileRail: HTMLDivElement;
   private readonly squareElements = new Map<SquareId, HTMLButtonElement>();
   private onSquareSelect: ((square: SquareId) => void) | null = null;
   private flipped = false;
@@ -28,7 +30,13 @@ export class FlatChessBoard {
     this.boardElement.className = "flat-board";
     this.boardElement.setAttribute("role", "group");
     this.boardElement.setAttribute("aria-label", "Cedar Chess, interactive 2D chessboard");
-    shell.appendChild(this.boardElement);
+    this.rankRail = document.createElement("div");
+    this.rankRail.className = "flat-rank-rail";
+    this.rankRail.setAttribute("aria-hidden", "true");
+    this.fileRail = document.createElement("div");
+    this.fileRail.className = "flat-file-rail";
+    this.fileRail.setAttribute("aria-hidden", "true");
+    shell.append(this.rankRail, this.boardElement, this.fileRail);
     this.mount.appendChild(shell);
     this.renderBoard();
   }
@@ -155,6 +163,14 @@ export class FlatChessBoard {
     this.squareElements.clear();
 
     const { ranks, files } = boardOrientation(this.flipped ? "black" : "white");
+    const label = (value: string) => {
+      const span = document.createElement("span");
+      span.className = "flat-coordinate";
+      span.textContent = value;
+      return span;
+    };
+    this.rankRail.replaceChildren(...ranks.map(label));
+    this.fileRail.replaceChildren(...files.map(label));
 
     for (const rank of ranks) {
       for (const file of files) {
@@ -170,21 +186,6 @@ export class FlatChessBoard {
         slot.className = "flat-piece-slot";
         slot.setAttribute("aria-hidden", "true");
         squareButton.appendChild(slot);
-
-        if (file === files[0]) {
-          const rankLabel = document.createElement("span");
-          rankLabel.className = "flat-coordinate flat-rank";
-          rankLabel.textContent = rank;
-          rankLabel.setAttribute("aria-hidden", "true");
-          squareButton.appendChild(rankLabel);
-        }
-        if (rank === ranks[ranks.length - 1]) {
-          const fileLabel = document.createElement("span");
-          fileLabel.className = "flat-coordinate flat-file";
-          fileLabel.textContent = file;
-          fileLabel.setAttribute("aria-hidden", "true");
-          squareButton.appendChild(fileLabel);
-        }
 
         squareButton.addEventListener("click", () => this.onSquareSelect?.(square));
         this.squareElements.set(square, squareButton);

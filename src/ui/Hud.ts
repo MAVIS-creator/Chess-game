@@ -125,10 +125,11 @@ export class Hud {
       botState.thinking ? botState.thinkingStage ?? "AI is thinking" : "AI to move";
     const result = escapeHtml(details.externalResult ??
       (timeoutWinner ? `${timeoutWinner} wins on time.` : snapshot.statusText));
-    const humanInCheck = snapshot.inCheck && snapshot.currentTurn === botState.playerColor;
-    const aiInCheck = snapshot.inCheck && snapshot.currentTurn === botState.botColor;
+    const humanInCheck = !ended && snapshot.inCheck && snapshot.currentTurn === botState.playerColor;
+    const aiInCheck = !ended && snapshot.inCheck && snapshot.currentTurn === botState.botColor;
     const turnNotes = details.reviewPly !== null
-      ? `Reviewing move ${details.reviewPly}/${details.history.length} · clocks keep running during a live game.`
+      ? `Reviewing position ${details.reviewPly}/${details.history.length}${ended ? " · Match complete." : " · Clocks continue during a live game."}`
+      : ended ? "Match complete. Review the final position or start another game."
       : details.premove
         ? `Premove queued: ${details.premove.from.toUpperCase()} → ${details.premove.to.toUpperCase()}`
         : details.selectingPremove
@@ -164,17 +165,17 @@ export class Hud {
           </div>
         </div></div>`
       : ended && !this.endDismissed
-        ? `<div class="cedar-modal-backdrop cedar-result-backdrop"><div class="cedar-game-modal" role="dialog" aria-modal="true" aria-label="Match complete">
+        ? `<section class="cedar-match-result" aria-label="Match complete"><div class="cedar-game-modal" role="status">
             <span class="hero-label">Game over</span>
             <h2>${result}</h2>
-            <p>${details.history.length} moves played · 15+0 rapid</p>
+            <p>${details.history.length} half-moves played · 15+0 rapid</p>
             <div class="cedar-modal-actions">
               <button type="button" data-action="reset">Play again</button>
-              <button type="button" data-action="review-end">Replay game</button>
+              <button type="button" data-action="review-start">Replay game</button>
               <button type="button" data-action="back-to-menu">Match menu</button>
               <button type="button" data-action="download-pgn">Save PGN</button>
             </div>
-          </div></div>` : "";
+          </div></section>` : "";
 
     const compactInfo = `
       <div class="info-bar ${compactLayout ? "compact-info-bar" : ""}">
@@ -204,11 +205,6 @@ export class Hud {
         </div>
         <div class="cedar-settings-actions">
           <button type="button" data-action="cycle-camera">↻ Flip board</button>
-          ${!compactLayout ? `
-            <button type="button" data-action="view-perspective">3D view</button>
-            <button type="button" data-action="view-top-down">Top view</button>
-            <button type="button" data-action="zoom-in">Zoom +</button>
-            <button type="button" data-action="zoom-out">Zoom −</button>` : ""}
           <button type="button" data-action="open-history">↶ Replay board positions</button>
           <button type="button" data-action="copy-pgn">Copy PGN</button>
           <button type="button" data-action="download-pgn">Download PGN</button>
@@ -255,7 +251,7 @@ export class Hud {
               <strong>White ${snapshot.pieces.filter(p => p.captured && p.color === "white").length}
               · Black ${snapshot.pieces.filter(p => p.captured && p.color === "black").length}</strong></div>
           </div>` : ""}
-        ${!compactLayout || details.premove || details.selectingPremove || details.reviewPly !== null
+        ${ended || !compactLayout || details.premove || details.selectingPremove || details.reviewPly !== null
           ? `<div class="info-note cedar-play-hint"><strong>${escapeHtml(turnNotes)}</strong></div>`
           : ""}
         ${clocks.bottom}
@@ -323,7 +319,7 @@ export class Hud {
     if (action === "download-pgn") { this.onDownloadPgn?.(); return; }
     if (action === "cancel-premove") { this.onCancelPremove?.(); return; }
     if (action?.startsWith("review-") || action === "replay-ply") {
-      if (action === "review-end") this.endDismissed = true;
+      if (action === "review-end" || action === "review-start") this.endDismissed = true;
       const size = this.previous?.extras.history.length ?? 0;
       const current = this.previous?.extras.reviewPly ?? size;
       const ply = action === "review-start" ? 0 : action === "review-end" ? size :

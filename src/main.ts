@@ -382,6 +382,7 @@ const renderCoach = async () => {
 };
 
 const renderMenu = () => {
+  document.title = "Match setup | Cedar Chess";
   activeSessionCleanup?.();
   activeSessionCleanup = null;
   if (!activePlayer) {
@@ -428,14 +429,14 @@ const renderMenu = () => {
           optional coaching when you want a deeper lesson. Your board stays at the centre of everything.
         </p>
         <div class="menu-notes">
-          <div class="menu-chip"><span>Board</span><strong>Floating 3D wooden set</strong></div>
+          <div class="menu-chip"><span>Board</span><strong>High-resolution 2D board</strong></div>
           <div class="menu-chip"><span>Audio</span><strong>Classic move and capture sounds</strong></div>
           <div class="menu-chip"><span>Opponent</span><strong>Single-player vs AI</strong></div>
         </div>
         <div class="cedar-home-chess-preview">
           <div class="cedar-home-preview-head">
-            <strong>Explore a classic opening</strong>
-            <span>Same pieces as Cedar Play</span>
+            <strong>Your chessboard</strong>
+            <span>Starting position · White to move</span>
           </div>
           <div class="cedar-home-preview-board" data-landing-demo aria-label="Static Cedar Chess opening board"></div>
         </div>
@@ -491,7 +492,7 @@ const renderMenu = () => {
     </main>
   `;
 
-  renderBoardPreview(app);
+  renderBoardPreview(app, "initial");
   document.querySelector<HTMLButtonElement>("#cedar-top-coach")?.addEventListener("click",()=>{
     void renderCoach();
   });
@@ -779,8 +780,9 @@ const formatMatchHistoryStatus = (
 };
 
 const renderGameShell = () => {
+  document.title = "Play chess | Cedar Chess";
   app.innerHTML = `
-    <main class="play-shell">
+    <main class="play-shell cedar-2d-match">
       <div class="space-stage" id="board-stage"></div>
       <aside class="play-hud" id="hud-root"></aside>
     </main>
@@ -788,14 +790,8 @@ const renderGameShell = () => {
 };
 
 async function createMatchBoard(stage: HTMLElement): Promise<BoardRenderer> {
-  if (!isMobileChessDevice()) {
-    try {
-      const { ChessScene } = await import("./render/ChessScene");
-      return new ChessScene(stage);
-    } catch {
-      stage.replaceChildren();
-    }
-  }
+  // One precise, scalable vector board on every device. Legacy 3D source
+  // remains in the repository for historical reference, not in match startup.
   return new FlatChessBoard(stage);
 }
 

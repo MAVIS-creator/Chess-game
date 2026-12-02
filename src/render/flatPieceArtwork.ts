@@ -9,7 +9,7 @@ const SHAPES: Record<PieceRole, string> = {
   pawn: `
     <circle class="piece-body" cx="50" cy="28" r="12.5"/>
     <path class="piece-body" d="M43 41 H57 L61 51 C65 58 68 64 68 70 H32 C32 64 35 58 39 51 Z"/>
-    <path class="piece-detail" d="M38 52 H62 M35 67 H65"/>
+    <path class="piece-detail" d="M39 52 H61 M35 67 H65"/>
   `,
   rook: `
     <path class="piece-body" d="M25 20 H36 V29 H44 V20 H56 V29 H64 V20 H75 V40 H25 Z"/>
