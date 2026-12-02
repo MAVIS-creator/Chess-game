@@ -75,7 +75,7 @@ export function help(hub:Hub,_data:Row) {
   }
   const assistance=card(hub.pane,"Your account");
   const accountActions=h("div","","ch-actions");
-  accountActions.append(button("Account email & password",hub.onAccount,"outline"),
+  accountActions.append(button("Manage sign-in settings",hub.onAccount,"outline"),
     button("Contact support",hub.onSupport,"outline"),
     button("View privacy controls",()=>hub.show("privacy"),"outline"));
   assistance.append(accountActions);

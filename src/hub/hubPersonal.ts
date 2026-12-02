@@ -87,7 +87,7 @@ export function privacy(hub:Hub,data:Row){
     "For full account deletion, payment-data correction or a complete personal-data export, open a support request. This page does not imply that a formal request was filed automatically.");
   const accActions=h("div","","ch-actions");
   accActions.append(button("Contact privacy support",hub.onSupport,"outline"),
-    button("Change login email or password",hub.onAccount,"outline"));
+    button("Manage sign-in settings",hub.onAccount,"outline"));
   account.append(accActions);
 }
 export function notifications(hub:Hub,data:Row){
