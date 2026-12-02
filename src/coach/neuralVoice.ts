@@ -20,14 +20,18 @@ function measure(name: string, start: number) {
 }
 
 // No cross-user audio cache or public audio URL. Playback is short WAV chunks.
-export async function speakNeural(text:string,signal:AbortSignal,preference="auto"):Promise<void>{
+export async function speakNeural(text:string,callerSignal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
  let played=false;
+ const deadline = new AbortController();
+ const signal = AbortSignal.any([callerSignal, deadline.signal]);
+ const firstAudioLimit = window.setTimeout(() => deadline.abort(), 18000);
  try {
  if(text.length>600)throw Error("Enhanced voice supports short replies; use browser voice for this response.");
  const headers=await getApiAuthHeaders();
  const sent=performance.now();
  const response=await fetch('/api/coach-voice',{method:'POST',headers,signal,body:JSON.stringify({text,preference,requestKey:crypto.randomUUID()})});
  if(!response.ok||!response.body)throw Error('Enhanced voice unavailable');
+ const mode=response.headers.get('X-Cedar-Voice-Mode')||'natural';
  const reader=response.body.getReader();const decoder=new TextDecoder();let pending='',done=false;
  try{while(true){const part=await reader.read();if(part.done)break;pending+=decoder.decode(part.value,{stream:true});if(pending.length>5000000)throw Error('Voice response too large');
   let end;while((end=pending.indexOf('\n'))>=0){const row=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);
@@ -44,7 +48,7 @@ export async function speakNeural(text:string,signal:AbortSignal,preference="aut
      const stop=()=>{audio.pause();finish(new DOMException('Stopped','AbortError'));};
      const finish=(error?:Error)=>{signal.removeEventListener('abort',stop);audio.onended=null;audio.onerror=null;audio.onplaying=null;error?reject(error):resolve();};
      audio.onended=()=>finish();audio.onerror=()=>finish(Error('Audio playback failed'));
-     audio.onplaying=()=>{if(!played){played=true;measure('cedar.voice.first-playback',sent);}};
+     audio.onplaying=()=>{if(!played){played=true;window.clearTimeout(firstAudioLimit);measure('cedar.voice.first-playback',sent);onPlayback?.(mode,performance.now()-sent);}};
      signal.addEventListener('abort',stop,{once:true});
      if(signal.aborted){signal.removeEventListener('abort',stop);stop();return;}
      void audio.play().catch(e=>finish(e));
@@ -53,4 +57,5 @@ export async function speakNeural(text:string,signal:AbortSignal,preference="aut
   if(!done||pending.trim())throw Error('Incomplete voice turn');
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
  }catch(error){throw new NeuralVoiceError(played,error);}
+ finally{window.clearTimeout(firstAudioLimit);}
 }

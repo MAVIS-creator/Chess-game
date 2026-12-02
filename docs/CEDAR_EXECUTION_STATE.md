@@ -22,3 +22,10 @@ Next execution step: open the exact new preview, sign in as Mavis, enable Read r
 ### GitGuardian evidence
 
 The `c71e510` check (143796086687) links GitGuardian incident 42435629, occurrence 320261267, Generic Password, `src/hub/hubHome.ts` at `e07c1e1f3e2972fc4a4f27c383c6aa46a846c3db`. Source inspection shows the account navigation label on line 78 passes plain text to a button with the existing `hub.onAccount` callback. The second historical match in `hubPersonal.ts` is also an account navigation label. Both current labels now use Manage sign-in settings. No credential was present in either label. Historical occurrence disposition remains open in the scanner.
+
+### Voice preparation and playback checkpoint
+
+- Prior cold Kokoro request spent 7.54 seconds verifying artifacts, 54.51 seconds importing dependencies, 3.55 seconds loading the network and 4.54 seconds initializing the phonemizer. Preparation now starts once per visit when a player opts into voice, retaining scale-to-zero and the existing metered reservation. Typed replies can use device speech while preparation runs, and no paid fallback is issued after a partial playback.
+- Added replay of the latest response and a first-playback status populated by the actual media event. The client falls back if first playback exceeds 18 seconds. The browser callback records elapsed time from the submitted question or replay. This is a latency mitigation, not a verified reduction in Cloud Run startup.
+- Recovered and checked nine previously generated WAVs in the shared voice review archive, including the certified 4-thread Kokoro cutover and T4 FP32 expressive benchmark. The archive includes original timing data and a checksum manifest. New direct calls are gated on verified temporary invoker identity. No GPU instance was started by the sampling attempts that failed at token minting.
+- Exact `a712a072df21d3813eb5eac355d6f1a82a6ceb2f` CI and Vercel passed. GitGuardian still links incident 42435629, occurrence 320261267. No scanner exception or branch protection was changed.
