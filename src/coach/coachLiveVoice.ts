@@ -39,6 +39,7 @@ export class CoachLiveVoice {
   ) {}
 
   get active(): boolean { return this.enabled; }
+  get turnInProgress(): boolean { return this.thinking || this.speaking; }
 
   get supported(): boolean {
     const w = window as SpeechWindow;

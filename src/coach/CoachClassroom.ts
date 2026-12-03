@@ -46,7 +46,6 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let selected: Square | null = null;
   let best: { from: Square; to: Square; san: string } | null = null;
   let busy = false, chatBusy = false, dead = false, flipped = false, version = 0;
-  let mode: "teach" | "analyze" = "teach";
   let level: "beginner" | "intermediate" | "advanced" = "beginner";
   let focus = "";
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
@@ -98,7 +97,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
-    '<div class="coach-mode-switch"><button data-mode="teach" class="active">Teaching mode</button><button data-mode="analyze">Analysis mode</button></div>',
+    '<label class="coach-read-aloud"><input id="coach-practice-commentary" type="checkbox" checked> Practice commentary</label>',
     '<button type="button" id="coach-setup">Coaching preferences</button>',
     '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
     '<h2 id="coach-setup-title">Set up your coach</h2><p>Choose what you want to work on and how Cedar should coach you.</p>',
@@ -481,7 +480,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (readAloudTurn !== turn) return;
       audioStatus.dataset.voiceMode = mode;
       audioStatus.dataset.firstPlaybackMs = String(Math.round(performance.now() - requestedAt));
-      audioStatus.textContent = "Playing reply";
+      audioStatus.textContent = mode === "expressive" ? "Enhanced voice connected" : "Standard voice connected";
     }).then(() => {
       if (readAloudTurn === turn) audioStatus.textContent = "Playback complete";
     }).catch(error => {
@@ -518,6 +517,24 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     selected = null; best = null; version++;
     renderBoard();
     persistSaved();
+  };
+  let lastCommentary = -Infinity;
+  let lastCommentedVersion = -1;
+  const commentOnPracticeMove = (move: {san:string; captured?:string; promotion?:string}, game:Chess) => {
+    if(!coachedMatch || chatBusy || liveVoice?.turnInProgress || readAloudTurn ||
+      window.speechSynthesis?.speaking || !byId<HTMLInputElement>("coach-practice-commentary").checked) return;
+    const finished=game.isGameOver();
+    if(lastCommentedVersion===version || (!finished && performance.now()-lastCommentary<12000))return;
+    const message=game.isCheckmate()?move.san+" is checkmate. We can review the game when you're ready."
+      :finished?"The game is drawn. We can review how the position developed."
+      :move.promotion?move.san+" promotes a pawn. Reassess the threats with the new piece in play."
+      :game.isCheck()?move.san+" gives check. First look for legal king moves, captures and blocks."
+      :move.captured?move.san+" changes the material. Check whether the capturing piece can be recaptured."
+      :null;
+    if(!message)return;
+    lastCommentary=performance.now();
+    lastCommentedVersion=version;
+    reply(message);
   };
   const renderBoard = () => {
     const game = gameAt();
@@ -577,7 +594,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
               moves.push(m.san); fens.push(now.fen());
               if(!coachedMatch)title = "Exploration board";
               goto(ply + 1);
-              if(coachedMatch)void playOpponent();
+              if(coachedMatch){commentOnPracticeMove(m,now);void playOpponent();}
               return;
             }
           } catch { /* Keep board unchanged for illegal moves. */ }
@@ -635,6 +652,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       game.move({from:move.from,to:move.to,promotion:move.promotion});
       moves.push(move.san);fens.push(game.fen());
       goto(moves.length);
+      commentOnPracticeMove(move,game);
       if(!game.isGameOver())byId("coach-match-status").textContent="Your turn · ask Cedar for a hint or play a move.";
     }catch{
       if(!dead&&generation===matchGeneration){
@@ -774,7 +792,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           method: "POST", headers, signal: abort.signal,
           body: JSON.stringify({
             question: q,
-            fen: queryFen, mode, focus,
+            fen: queryFen, focus,
+            historyStartFen: fens[Math.max(0, ply - 24)],
             level:automaticLevel?estimatedLevel:level,
             style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
             assistedPractice:coachedMatch,
@@ -807,7 +826,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         if (response.ok) {
           const result = await response.json() as { answer?: string };
           if (generation===conversationGeneration&&typeof result.answer === "string" && result.answer.trim()) {
-            reply((queryVersion===version?"":"For the earlier position you asked about: ")+result.answer.trim().slice(0, 1800), requestedAt);
+            if(queryVersion!==version){
+              notify("The board changed while Cedar was analyzing. Ask again for the current position.");
+              return;
+            }
+            reply(result.answer.trim().slice(0, 1800), requestedAt);
             void refreshAccount();
             return;
           }
@@ -1126,15 +1149,6 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-question]"))
     b.addEventListener("click", () => ask(b.dataset.question || ""));
-  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-mode]"))
-    b.addEventListener("click", () => {
-      mode = b.dataset.mode === "analyze" ? "analyze" : "teach";
-      for (const button of root.querySelectorAll<HTMLButtonElement>("[data-mode]"))
-        button.classList.toggle("active", button === b);
-      reply(mode === "analyze"
-        ? "Analysis mode selected. We can directly discuss Stockfish-backed alternatives."
-        : "Teaching mode selected. I'll guide you with questions and chess concepts.");
-    });
   const setup = byId<HTMLDialogElement>("coach-setup-dialog");
   const setupStatus = byId("coach-setup-status");
   const levelField = byId<HTMLSelectElement>("coach-level");

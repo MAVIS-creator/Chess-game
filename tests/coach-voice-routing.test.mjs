@@ -24,9 +24,9 @@ test('expressive cue allowlist and browser/natural cleanup',()=>{
  assert.equal(voiceText('[whispering] Watch the knight. [fear]', 'expressive'), 'Watch the knight.');
  assert.equal(voiceText('Study the fork [cedar-original-017].','natural'),'Study the fork [cedar-original-017].');
 });
-test('automatic voice selects expressive synthesis only for replies with a cue',()=>{
- assert.equal(voiceRoute(env,{tier:'master',rates,text:'Castle early.'}).key,'cedar-kokoro');
- assert.equal(voiceRoute(env,{tier:'ultra',rates,text:'[gasp] A fork!'}).key,'cedar-kokoro');
+test('automatic voice permits the premium worker on both neutral and expressive replies',()=>{
+ assert.equal(voiceRoute(env,{tier:'master',rates,text:'Castle early.'}).key,'cedar-chatterbox');
+ assert.equal(voiceRoute(env,{tier:'ultra',rates,text:'[gasp] A fork!'}).key,'cedar-chatterbox');
  assert.deepEqual(voiceRoutes(env,{tier:'master',rates,text:'Nice fork! [chuckle]'}).map(x=>x.key),['cedar-chatterbox','cedar-kokoro']);
  assert.equal(voiceRoute(env,{tier:'advanced',rates,text:'Nice fork! [chuckle]'}).key,'cedar-kokoro');
 });
