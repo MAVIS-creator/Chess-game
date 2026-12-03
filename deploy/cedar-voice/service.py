@@ -35,7 +35,7 @@ async def preload_gpu():
 async def lifespan(_app):
     preloading = None
     if os.getenv("CEDAR_VOICE_SKIP_PRELOAD") != "1":
-        if BACKEND == "chatterbox":
+        if BACKEND == "chatterbox" and os.getenv("CEDAR_VOICE_ASYNC_PRELOAD") == "1":
             # The durable VM worker owns this task. Health remains available
             # during loading, and synthesis never waits for cold initialization.
             preloading = asyncio.create_task(preload_gpu())
@@ -155,7 +155,7 @@ def synthesize(text):
 @app.post('/synthesize',dependencies=[Depends(authorized)])
 async def speak(turn:Turn,request:Request):
     if hashlib.sha256(turn.text.encode()).hexdigest()!=turn.text_sha256:raise HTTPException(422,'Text identity mismatch')
-    if BACKEND == 'chatterbox' and model is None and os.getenv('CEDAR_VOICE_SKIP_PRELOAD') != '1':
+    if BACKEND == 'chatterbox' and model is None and os.getenv('CEDAR_VOICE_ASYNC_PRELOAD') == '1' and os.getenv('CEDAR_VOICE_SKIP_PRELOAD') != '1':
         raise HTTPException(503,'Voice worker is initializing or unavailable')
     if lock.locked():raise HTTPException(429,'Voice worker busy')
     await lock.acquire()
