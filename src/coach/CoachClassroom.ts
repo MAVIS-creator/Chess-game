@@ -93,11 +93,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
     '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Checking plan…</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
-    '<div class="coach-model-selector"><strong>Automatic AI routing</strong><small id="coach-model-note" role="status">Checking available models…</small></div>',
+    '<div class="coach-model-selector"><label for="coach-reasoning">Reasoning effort</label><select id="coach-reasoning" aria-label="Reasoning effort"><option value="auto">Automatic</option><option value="low">Light</option></select><small id="coach-model-note" role="status">Checking available models…</small></div>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
-    '<small id="coach-expressive-status" role="status"></small>',
+    '<div class="coach-model-selector"><label for="coach-voice-style">Conversation style</label><select id="coach-voice-style" aria-label="Conversation style"><option value="natural">Natural conversation</option></select><small id="coach-voice-style-note">Cedar selects the voice automatically.</small></div><small id="coach-expressive-status" role="status"></small>',
     '<label class="coach-read-aloud"><input id="coach-practice-commentary" type="checkbox" checked> Practice commentary</label>',
     '<button type="button" id="coach-setup">Coaching preferences</button>',
     '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
@@ -155,18 +155,69 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   let paymentControls:ReturnType<typeof mountCoachPaymentControls>|null=null;
   let routingAccount:CoachAccountState|null=null;
-  const routeModel=(question:string):string=>{
+  type ReasoningPreference="auto"|"low"|"medium"|"high";
+  let reasoningPreference:ReasoningPreference="auto";
+  let conversationStyle:"natural"|"expressive"="natural";
+  const experienceKey="cedar:coach-experience:v1:"+playerId;
+  try {
+    const stored=JSON.parse(localStorage.getItem(experienceKey)||"null");
+    if(["auto","low","medium","high"].includes(stored?.reasoning))reasoningPreference=stored.reasoning;
+    if(stored?.voice==="expressive")conversationStyle="expressive";
+  } catch { /* Preferences remain available for this session. */ }
+  const saveExperience=()=>{try{localStorage.setItem(experienceKey,JSON.stringify({reasoning:reasoningPreference,voice:conversationStyle}));}catch{/* Storage unavailable. */}};
+  const eligibleModels=()=>(routingAccount?.models??[]).filter(m=>m.usable&&m.enabled&&m.unlocked).sort((a,b)=>a.creditCost-b.creditCost);
+  const effortModels=()=>eligibleModels().filter(m=>m.key==="cedar-lite"||m.key==="cedar-deep");
+  const maxEffort=()=>{
+    const tier=routingAccount?.tier;
+    return !effortModels().length?0:tier==="master"||tier==="ultra"?2:tier==="advanced"?1:0;
+  };
+  const premiumVoice=()=>routingAccount?.tier==="master"||routingAccount?.tier==="ultra";
+  const wantsExpressive=()=>premiumVoice()&&conversationStyle==="expressive";
+  const voicePreference=()=>wantsExpressive()?"auto":"natural";
+  const reasoningFor=(question:string)=>{
+    const levels=["low","medium","high"];
+    const deep=/\b(deep|detailed|in.depth|compare)\b/i.test(question)&&/\b(analy[sz]e|review|variation|line|position|game|move|plan)\b/i.test(question);
+    const positional=/\b(analy[sz]e|position|blunder|mistake|variation|sacrifice|threat|why did|should i play|candidate|continuation|best move|endgame)\b/i.test(question);
+    const requested=reasoningPreference==="auto"?(deep?2:positional?1:0):levels.indexOf(reasoningPreference);
+    return levels[Math.min(maxEffort(),Math.max(0,requested))];
+  };
+  // Keep the same eligible GPT-OSS model across effort settings. The backend
+  // validates its registry entry, entitlement and reservation on every turn.
+  const routeModel=():string=>{
     const account=routingAccount;
-    const usable=(account?.models??[]).filter(m=>m.usable && m.enabled && m.unlocked).sort((a,b)=>a.creditCost-b.creditCost);
+    const usable=eligibleModels();
     if(!account||!usable.length)return "cedar-lite";
     const budget=account.wallet.available+(account.wallet.dailyGrantPending?account.wallet.dailyGrant:0);
     const affordable=usable.filter(m=>m.creditCost<=budget);
     const pool=affordable.length?affordable:usable.slice(0,1);
-    const deep=/\b(deep|detailed|in.depth|compare)\b/i.test(question)&&/\b(analy[sz]e|review|variation|line|position|game|move|plan)\b/i.test(question);
-    const positional=/\b(analy[sz]e|position|blunder|mistake|variation|sacrifice|threat|why did|should i play|candidate|continuation|best move|endgame)\b/i.test(question);
-    const keys=deep?["cedar-master","cedar-deep","cedar-advanced"]:positional?["cedar-deep","cedar-advanced"]:["cedar-lite"];
-    return keys.map(key=>pool.find(m=>m.key===key)).find(Boolean)?.key??pool[0].key;
+    return (pool.find(m=>m.key==="cedar-lite")??pool.find(m=>m.key==="cedar-deep")??pool[0]).key;
   };
+  const renderExperienceControls=()=>{
+    const reasoning=byId<HTMLSelectElement>("coach-reasoning");
+    const choices=[["auto","Automatic"],["low","Light"],["medium","Medium"],["high","High"]];
+    reasoning.replaceChildren();
+    for(const [value,label] of choices.slice(0,maxEffort()+2)){
+      const opt=new Option(label,value);reasoning.add(opt);
+    }
+    reasoning.value=Array.from(reasoning.options).some(o=>o.value===reasoningPreference)?reasoningPreference:"auto";
+    const voice=byId<HTMLSelectElement>("coach-voice-style");
+    voice.replaceChildren(new Option("Natural conversation","natural"));
+    if(premiumVoice())voice.add(new Option("Expressive conversation","expressive"));
+    voice.value=wantsExpressive()?"expressive":"natural";
+    byId("coach-voice-style-note").textContent=wantsExpressive()
+      ?"Cedar uses enhanced expression when available and keeps standard voice while it prepares."
+      :"Cedar selects standard voice automatically.";
+  };
+  byId<HTMLSelectElement>("coach-reasoning").addEventListener("change",e=>{
+    const v=(e.target as HTMLSelectElement).value as ReasoningPreference;
+    if(["auto","low","medium","high"].includes(v)){reasoningPreference=v;saveExperience();renderExperienceControls();}
+  });
+  byId<HTMLSelectElement>("coach-voice-style").addEventListener("change",e=>{
+    conversationStyle=(e.target as HTMLSelectElement).value==="expressive"&&premiumVoice()?"expressive":"natural";
+    saveExperience();renderExperienceControls();
+    if(wantsExpressive()){if(readAloud.checked||liveVoice?.active)startExpressivePreparation();}
+    else{expressiveTurn?.abort();byId("coach-expressive-status").textContent="";}
+  });
   const updateAccountDisplay = (data: CoachAccountState) => {
     if (dead) return;
     const displayTier=data.displayTier||data.tier;
@@ -204,9 +255,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       list.append(item);
     }
     routingAccount=data;
+    renderExperienceControls();
     const usable=data.models.filter(x=>x.usable && x.enabled && x.unlocked);
     byId("coach-model-note").textContent=usable.length ?
-      "Cedar selects an eligible model for each question. Credit cost depends on the model used." :
+      "Choose reasoning effort; Cedar selects an eligible model automatically. Higher effort can take longer." :
       data.serviceStatus?.accounting==="rates_missing" ? "Verified provider rates are not configured. Local study still works." :
       data.serviceStatus?.accounting==="disabled" ? "AI spending controls are not active. Local study still works." :
       "Cloud AI is disabled or your model provider is not configured. Local study still works.";
@@ -248,6 +300,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (current()) {
         byId("coach-wallet-summary").textContent = "AI credits · unavailable";
         routingAccount=null;
+        renderExperienceControls();
         voiceReady = voicePreparation = expressiveReady = expressivePreparation = false;
         byId("coach-account-status").textContent =
           "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
@@ -443,7 +496,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const readAloud = byId<HTMLInputElement>("coach-read-aloud");
   const audioStatus = byId("coach-audio-status");
   const startExpressivePreparation = () => {
-    if (!expressivePreparation || expressiveTurn) return;
+    if (!wantsExpressive() || !expressivePreparation || expressiveTurn) return;
     const turn=new AbortController();
     expressiveTurn=turn;
     const statuses:Record<string,string>={
@@ -489,13 +542,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     delete audioStatus.dataset.firstPlaybackMs;
     delete audioStatus.dataset.voiceMode;
     if (!voiceReady || neuralPreparation || text.length > 600) {
+      audioStatus.textContent = "Using device speech";
       sayOnDevice(text);
       return;
     }
     const turn = new AbortController();
     readAloudTurn = turn;
     audioStatus.textContent = "Generating audio…";
-    void speakNeural(text, turn.signal, "auto", (mode) => {
+    void speakNeural(text, turn.signal, voicePreference(), (mode) => {
       if (readAloudTurn !== turn) return;
       audioStatus.dataset.voiceMode = mode;
       audioStatus.dataset.firstPlaybackMs = String(Math.round(performance.now() - requestedAt));
@@ -818,9 +872,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
             assistedPractice:coachedMatch,
             autoCoaching:automaticLevel||automaticStyle,
-            expressiveVoice: Boolean((liveVoice?.active || readAloud.checked) && voiceReady && expressiveReady),
+            expressiveVoice: Boolean(wantsExpressive() && (liveVoice?.active || readAloud.checked) && voiceReady && expressiveReady),
             studentColour,
-            modelKey: routeModel(q),
+            modelKey: routeModel(),
+            reasoningEffort: reasoningFor(q),
             requestKey: crypto.randomUUID(),
             recentMoves: moves.slice(Math.max(0, ply - 24), ply),
             bestMove: best ? best.from + best.to : null,
@@ -887,7 +942,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
     },
-    () => voiceReady ? (text, signal) => speakNeural(text, signal, "auto").catch(error => {
+    () => voiceReady ? (text, signal) => speakNeural(text, signal, voicePreference()).catch(error => {
       if (!signal.aborted && error instanceof NeuralVoiceError) showUsageNotice(error.code);
       throw error;
     }) : null
