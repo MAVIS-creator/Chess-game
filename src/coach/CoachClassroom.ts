@@ -51,7 +51,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let style: "friendly" | "playful" | "professional" | "strict" = "friendly";
   let automaticLevel=true,automaticStyle=true;
   let estimatedLevel:"beginner"|"intermediate"|"advanced"="beginner";
-  let selectedModelKey = "cedar-lite";
+
   let title = "Exploration board";
   let studentColour: "white" | "black" | "unknown" = "unknown";
   let recognition: Recognition | null = null;
@@ -93,7 +93,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
     '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Checking plan…</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
-    '<label class="coach-model-selector">AI coach model <select id="coach-model"><option value="cedar-lite">Cedar Lite · Fast Coach</option></select><small id="coach-model-note">AI provider disabled until secured limits are configured</small></label>',
+    '<div class="coach-model-selector"><strong>Automatic AI routing</strong><small id="coach-model-note" role="status">Checking available models…</small></div>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
@@ -154,6 +154,19 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     products:CoachPaymentProduct[];
   };
   let paymentControls:ReturnType<typeof mountCoachPaymentControls>|null=null;
+  let routingAccount:CoachAccountState|null=null;
+  const routeModel=(question:string):string=>{
+    const account=routingAccount;
+    const usable=(account?.models??[]).filter(m=>m.usable && m.enabled && m.unlocked).sort((a,b)=>a.creditCost-b.creditCost);
+    if(!account||!usable.length)return "cedar-lite";
+    const budget=account.wallet.available+(account.wallet.dailyGrantPending?account.wallet.dailyGrant:0);
+    const affordable=usable.filter(m=>m.creditCost<=budget);
+    const pool=affordable.length?affordable:usable.slice(0,1);
+    const deep=/\b(deep|detailed|in.depth|compare)\b/i.test(question)&&/\b(analy[sz]e|review|variation|line|position|game|move|plan)\b/i.test(question);
+    const positional=/\b(analy[sz]e|position|blunder|mistake|variation|sacrifice|threat|why did|should i play|candidate|continuation|best move|endgame)\b/i.test(question);
+    const keys=deep?["cedar-master","cedar-deep","cedar-advanced"]:positional?["cedar-deep","cedar-advanced"]:["cedar-lite"];
+    return keys.map(key=>pool.find(m=>m.key===key)).find(Boolean)?.key??pool[0].key;
+  };
   const updateAccountDisplay = (data: CoachAccountState) => {
     if (dead) return;
     const displayTier=data.displayTier||data.tier;
@@ -190,23 +203,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       item.append(title,status);
       list.append(item);
     }
-    const model=byId<HTMLSelectElement>("coach-model");
-    model.replaceChildren();
-    for (const option of data.models) {
-      const opt=document.createElement("option");
-      opt.value=option.key;
-      opt.textContent=option.name+" · "+option.creditCost+" credits"+
-        (!option.unlocked ? " (requires "+option.minTier+")" : !option.usable ? " (offline)" : "");
-      opt.disabled=!option.usable;
-      model.append(opt);
-    }
-    if(!data.models.length){const opt=document.createElement("option");opt.value="cedar-lite";opt.textContent="Local study · cloud coach inactive";model.append(opt);}
-    const usable=data.models.filter(x=>x.usable);
-    if (!usable.some(x=>x.key===selectedModelKey)) selectedModelKey=usable[0]?.key||"cedar-lite";
-    model.value=selectedModelKey;
-    model.disabled=usable.length===0;
+    routingAccount=data;
+    const usable=data.models.filter(x=>x.usable && x.enabled && x.unlocked);
     byId("coach-model-note").textContent=usable.length ?
-      "Only models included in your active plan are selectable." :
+      "Cedar selects an eligible model for each question. Credit cost depends on the model used." :
       data.serviceStatus?.accounting==="rates_missing" ? "Verified provider rates are not configured. Local study still works." :
       data.serviceStatus?.accounting==="disabled" ? "AI spending controls are not active. Local study still works." :
       "Cloud AI is disabled or your model provider is not configured. Local study still works.";
@@ -228,7 +228,6 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (current()) {
       byId("coach-wallet-summary").textContent = "AI credits · checking…";
       byId<HTMLButtonElement>("coach-account-refresh").disabled=true;
-      byId<HTMLSelectElement>("coach-model").disabled=true;
       voiceReady = false;
     }
     try {
@@ -248,7 +247,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     } catch {
       if (current()) {
         byId("coach-wallet-summary").textContent = "AI credits · unavailable";
-        byId<HTMLSelectElement>("coach-model").disabled=true;
+        routingAccount=null;
         voiceReady = voicePreparation = expressiveReady = expressivePreparation = false;
         byId("coach-account-status").textContent =
           "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
@@ -259,9 +258,6 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(current())byId<HTMLButtonElement>("coach-account-refresh").disabled=false;
     }
   };
-  byId<HTMLSelectElement>("coach-model").addEventListener("change",e=>{
-    selectedModelKey=(e.target as HTMLSelectElement).value;
-  });
   byId("coach-account-refresh").addEventListener("click",()=>{void refreshAccount();});
   paymentControls=mountCoachPaymentControls(root,refreshAccount);
   void refreshAccount();
@@ -824,7 +820,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             autoCoaching:automaticLevel||automaticStyle,
             expressiveVoice: Boolean((liveVoice?.active || readAloud.checked) && voiceReady && expressiveReady),
             studentColour,
-            modelKey: selectedModelKey,
+            modelKey: routeModel(q),
             requestKey: crypto.randomUUID(),
             recentMoves: moves.slice(Math.max(0, ply - 24), ply),
             bestMove: best ? best.from + best.to : null,
