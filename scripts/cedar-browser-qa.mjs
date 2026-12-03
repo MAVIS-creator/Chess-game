@@ -12,6 +12,7 @@ try{
    if(path==='/api/cedar-access')return route.fulfill({json:{siteRestricted:false,coachRestricted:false,adminRole:null}});
    if(path==='/api/ai'||path==='/api/engine')return route.fulfill({status:503,json:{fallback:true,error:'Offline QA'}});
    if(path.includes('admin'))return route.fulfill({status:403,json:{error:'Staff role required.',allowed:false}});
+   if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Usage limit fixture')return route.fulfill({status:429,json:{code:'daily_chat_limit'}});
    if(path==='/api/coach'||path==='/api/coach-research'||path==='/api/coach-voice')return route.fulfill({status:503,json:{error:'Inactive provider (offline QA)',fallback:true}});
    if(path==='/api/coach-account')return route.fulfill({json:{tier:'lite',aiEnabled:false,neuralVoiceReady:false,wallet:{available:0,regular:0,bonus:0,reserved:0,dailyGrantPending:true,dailyGrant:10},usage:{messages:0,messageLimit:8,deepReviews:0,deepReviewLimit:2,voiceSeconds:0,voiceSecondsLimit:0,resetsAt:'UTC'},plans:[],models:[],products:[],paymentsEnabled:false,manualEnabled:false,bachsEnabled:false,manualBank:null}});
    return route.fulfill({json:{preferences:{rememberCoaching:false},memories:[],payments:[],conversations:[],tickets:[],notifications:[],gifts:[],goals:[],games:[],account:{},stats:{},recentGames:[]}});
@@ -56,6 +57,17 @@ try{
     await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
     if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
+    const question=page.getByRole('textbox',{name:'Ask Cedar a chess question'});
+    await question.fill('Usage limit fixture');
+    const send=page.getByRole('button',{name:'Send question'});
+    await send.click();
+    const limit=page.getByRole('dialog',{name:"You've reached your daily coaching limit"});
+    await limit.waitFor();
+    if(await limit.getByRole('link',{name:'Request an upgrade'}).getAttribute('href')!=='/plans')throw Error('Missing upgrade path');
+    await limit.getByRole('button',{name:'Continue with free features'}).click();
+    if(await question.inputValue()!=='Usage limit fixture')throw Error('Limit discarded the draft');
+    await question.fill('');
+
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
     await page.evaluate(()=>{window.__qaAllowMic=true;});
     await page.locator('#coach-live-toggle').click();

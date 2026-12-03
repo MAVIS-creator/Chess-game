@@ -1,3 +1,4 @@
+import { coachAvailability } from '../server/cedar/_coachAvailability.js';
 import { Chess } from "chess.js";
 import { allowRequest, requirePlayer, sendJson } from "../server/cedar/_auth.js";
 import { retrieveChessTheory } from "../server/cedar/coachTheory.js";
@@ -55,7 +56,7 @@ export default async function handler(req, res) {
     return sendJson(res, 503, { error: "Conversational coach is not enabled yet.", fallback: true });
   }
   if (!allowRequest(player.id, "coach-v1", 4, 60_000)) {
-    return sendJson(res, 429, { error: "Coach is cooling down. Try again shortly." });
+    return sendJson(res, 429, { error: "Coach is cooling down. Try again shortly.", code: "temporarily_busy" });
   }
 
   const fen = typeof data.fen === "string" ? data.fen.trim() : "";
@@ -117,7 +118,7 @@ export default async function handler(req, res) {
   // Reserve the complete conservative envelope BEFORE remote Stockfish or LLM.
   let reservation;
   try{reservation=await beginOperation(db,player.id,requestKey,modelKey,kind,{inputTokens:16000,outputTokens:maxOutputTokens});}
-  catch{return sendJson(res,429,{error:'Coach spending or concurrency controls did not authorize this turn.',fallback:true});}
+  catch(error){return sendJson(res,429,{error:'Coach could not start this turn.',code:coachAvailability(error),fallback:true});}
 
   // Refuse dispatch if a stale or misconfigured DB returned a paid reservation.
   if(reservation.reserved_microusd!==0){
@@ -276,7 +277,7 @@ export default async function handler(req, res) {
     inputTokens:Number.isSafeInteger(inputTokens)?inputTokens:null,
     outputTokens:Number.isSafeInteger(outputTokens)?outputTokens:null,seconds:0}); }
   catch { return sendJson(res,503,{error:"Accounting settlement pending; do not retry this turn.",code:"settlement_pending",fallback:true}); }
-  if (!succeeded) return sendJson(res,errorCode,{error:errorMessage,fallback:true});
+  if (!succeeded) return sendJson(res,errorCode,{error:errorMessage,code:errorCode===429?"provider_rate_limit":"service_unavailable",fallback:true});
   return sendJson(res,200,{
     answer,
     sources:theory.map(({sourceId,title,attribution,page,license,sourceUrl,sourceSha256})=>({id:sourceId,title,attribution,page,license,sourceUrl,sourceSha256})),

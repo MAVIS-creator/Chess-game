@@ -1147,3 +1147,14 @@ body.coach-mode summary:focus-visible {
   .coach-setup-dialog { margin: auto auto 0; width: 100%; max-width: none; border-radius: 1.2rem 1.2rem 0 0; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   .coach-setup-actions button { flex: 1; }
 }
+
+.coach-setup-actions a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  background: #13795b;
+  color: white;
+  padding: .55rem .9rem;
+  border-radius: .65rem;
+  font-weight: 700;
+}

@@ -1,3 +1,4 @@
+import { coachAvailability } from '../server/cedar/_coachAvailability.js';
 import { createHash,randomUUID } from 'node:crypto';
 import { requirePlayer,sendJson,allowRequest } from '../server/cedar/_auth.js';
 import { coachDb,getCoachAccount } from '../server/cedar/_coachData.js';
@@ -32,7 +33,7 @@ export default async function handler(req,res){
  if(!preparing&&!synthesisText)return sendJson(res,400,{error:'Voice text must contain a reply.'});
  const key=/^[0-9a-f-]{36}$/i.test(p.requestKey||'')?p.requestKey:randomUUID();let operation;
  const secondsBound=preparing?45:120;
- try{operation=await beginOperation(db,user.id,key,voice.key,preparing?'voice_prepare':'voice',{seconds:secondsBound});}catch{return sendJson(res,429,{fallback:true,error:'Voice entitlement, budget or concurrency limit.'});}
+ try{operation=await beginOperation(db,user.id,key,voice.key,preparing?'voice_prepare':'voice',{seconds:secondsBound});}catch(error){return sendJson(res,429,{fallback:true,error:'Voice could not start this turn.',code:coachAvailability(error)});}
  if(preparing){
   const start=performance.now();
   let outcome='uncertain';

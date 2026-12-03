@@ -1,6 +1,6 @@
 import { getApiAuthHeaders } from '../auth/apiSession';
 export class NeuralVoiceError extends Error {
- constructor(readonly played: boolean, cause: unknown) {
+ constructor(readonly played: boolean, cause: unknown, readonly code?: string) {
   super('Enhanced voice unavailable', {cause});
  }
 }
@@ -22,6 +22,7 @@ function measure(name: string, start: number) {
 // No cross-user audio cache or public audio URL. Playback is short WAV chunks.
 export async function speakNeural(text:string,callerSignal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
  let played=false;
+ let code: string | undefined;
  const deadline = new AbortController();
  const signal = AbortSignal.any([callerSignal, deadline.signal]);
  const firstAudioLimit = window.setTimeout(() => deadline.abort(), 18000);
@@ -30,7 +31,12 @@ export async function speakNeural(text:string,callerSignal:AbortSignal,preferenc
  const headers=await getApiAuthHeaders();
  const sent=performance.now();
  const response=await fetch('/api/coach-voice',{method:'POST',headers,signal,body:JSON.stringify({text,preference,requestKey:crypto.randomUUID()})});
- if(!response.ok||!response.body)throw Error('Enhanced voice unavailable');
+ if(!response.ok){
+  const problem=await response.json().catch(()=>null);
+  if(typeof problem?.code==='string')code=problem.code;
+  throw Error('Enhanced voice unavailable');
+ }
+ if(!response.body)throw Error('Enhanced voice unavailable');
  const mode=response.headers.get('X-Cedar-Voice-Mode')||'natural';
  const reader=response.body.getReader();const decoder=new TextDecoder();let pending='',done=false;
  try{while(true){const part=await reader.read();if(part.done)break;pending+=decoder.decode(part.value,{stream:true});if(pending.length>5000000)throw Error('Voice response too large');
@@ -56,6 +62,6 @@ export async function speakNeural(text:string,callerSignal:AbortSignal,preferenc
   }}
   if(!done||pending.trim())throw Error('Incomplete voice turn');
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
- }catch(error){throw new NeuralVoiceError(played,error);}
+ }catch(error){throw new NeuralVoiceError(played,error,code);}
  finally{window.clearTimeout(firstAudioLimit);}
 }
