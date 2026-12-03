@@ -103,6 +103,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
     '<h2 id="coach-setup-title">Set up your coach</h2><p>Choose what you want to work on and how Cedar should coach you.</p>',
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="auto">Automatic</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="auto">Adaptive</option><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
+    '<div class="coach-preferences"><label>Play as <select id="coach-preferred-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent difficulty <select id="coach-preferred-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label></div>',
     '<fieldset class="coach-interest-grid"><legend>What do you want to work on?</legend><label><input type="radio" name="coach-focus" value="" checked><span><strong>All-round play</strong><small>Build a balanced game</small></span></label><label><input type="radio" name="coach-focus" value="openings"><span><strong>Openings</strong><small>Find a comfortable repertoire</small></span></label><label><input type="radio" name="coach-focus" value="tactics"><span><strong>Tactics</strong><small>Spot threats and combinations</small></span></label><label><input type="radio" name="coach-focus" value="endgames"><span><strong>Endgames</strong><small>Convert an advantage</small></span></label></fieldset>',
     '<details><summary>Take a short placement check</summary>',
     '<label>What does a knight jumping over pieces demonstrate?<select id="coach-placement-1"><option value="">Choose</option><option value="1">Knights can jump</option><option value="0">Only kings can jump</option></select></label>',
@@ -693,6 +694,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     difficulty=BOT_DIFFICULTIES.includes(chosen)?chosen:"Normal";
     studentColour=matchSide;flipped=matchSide==="black";
     title="Assisted practice · "+difficulty+" · "+matchSide;
+    messages.splice(0,messages.length,{role:"coach",text:"Ready to play? I’ll play the opposing pieces. Ask me about the board at any time."});
     byId("coach-match-status").textContent="Untimed practice · your coach and opponent are separate.";
     goto(0);renderChat();void playOpponent();
   };
@@ -908,7 +910,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     panel.hidden = !panel.hidden;
     if (!panel.hidden) void refreshSavedChats();
   });
-  byId("coach-new-chat").addEventListener("click", resetConversation);
+  byId("coach-new-chat").addEventListener("click", () => coachedMatch ? startPractice() : resetConversation());
 
   const renderCedarGames = () => {
     const list = byId("coach-cedar-list");
@@ -1143,7 +1145,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-prev").addEventListener("click", () => goto(ply - 1));
   byId("coach-next").addEventListener("click", () => goto(ply + 1));
   byId("coach-last").addEventListener("click", () => goto(moves.length));
-  byId("coach-reset").addEventListener("click", () => resetConversation());
+  byId("coach-reset").addEventListener("click", () => coachedMatch ? startPractice() : resetConversation());
   byId("coach-flip").addEventListener("click", () => { flipped = !flipped; renderBoard(); });
   byId("coach-analyze").addEventListener("click", () => { void analyze(); });
   byId("coach-import-pgn").addEventListener("click", () => loadPgn(byId<HTMLTextAreaElement>("coach-pgn").value));
@@ -1176,8 +1178,28 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const levelField = byId<HTMLSelectElement>("coach-level");
   const styleField = byId<HTMLSelectElement>("coach-style");
   const focusOptions = [...setup.querySelectorAll<HTMLInputElement>('input[name="coach-focus"]')];
+  const preferenceKey = "cedar:coach-practice-preferences:v1:"+playerId;
+  type LocalSetup = {level:typeof level;style:typeof style;focus:string;automaticLevel:boolean;automaticStyle:boolean;side:"white"|"black";difficulty:BotDifficulty};
+  let localSetup:LocalSetup|null=null;
+  try {
+    const stored=JSON.parse(localStorage.getItem(preferenceKey)||"null") as LocalSetup|null;
+    if(stored && ["beginner","intermediate","advanced"].includes(stored.level) &&
+      ["friendly","playful","professional","strict"].includes(stored.style) &&
+      ["","openings","tactics","endgames"].includes(stored.focus) &&
+      typeof stored.automaticLevel==="boolean" && typeof stored.automaticStyle==="boolean" &&
+      ["white","black"].includes(stored.side) && BOT_DIFFICULTIES.includes(stored.difficulty)){
+      localSetup=stored;
+      level=stored.level;style=stored.style;focus=stored.focus;
+      automaticLevel=stored.automaticLevel;automaticStyle=stored.automaticStyle;
+      byId<HTMLSelectElement>("coach-match-side").value=stored.side;
+      byId<HTMLSelectElement>("coach-match-difficulty").value=stored.difficulty;
+    }
+  } catch { /* Storage unavailable: preferences can still be used for this session. */ }
+  let preferenceRevision=0;
   const openSetup = () => {
     levelField.value = automaticLevel ? "auto" : level; styleField.value = automaticStyle ? "auto" : style; for (const option of focusOptions) option.checked = option.value === focus;
+    byId<HTMLSelectElement>("coach-preferred-side").value=byId<HTMLSelectElement>("coach-match-side").value;
+    byId<HTMLSelectElement>("coach-preferred-difficulty").value=byId<HTMLSelectElement>("coach-match-difficulty").value;
     setupStatus.textContent = "";
     if (!setup.open) setup.showModal();
   };
@@ -1186,15 +1208,27 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const setupForm = byId<HTMLFormElement>("coach-setup-form");
   setupForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!supabase || !playerId) return;
     const submit = setupForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     const answers = [1, 2, 3].map(index => byId<HTMLSelectElement>("coach-placement-" + index).value);
     const placed = answers.every(Boolean);
     const nextLevel = placed ? (answers.every(answer => answer === "1") ? "intermediate" : "beginner") : levelField.value === "auto" ? level : levelField.value as typeof level;
     const nextStyle = styleField.value === "auto" ? style : styleField.value as typeof style;
     const nextFocus = focusOptions.find(option => option.checked)?.value ?? "";
+    preferenceRevision++;
+    automaticLevel = !placed && levelField.value === "auto"; automaticStyle = styleField.value === "auto";
+    level = nextLevel; style = nextStyle; focus = nextFocus;
+    const side=byId<HTMLSelectElement>("coach-preferred-side").value==="black"?"black":"white";
+    const candidate=byId<HTMLSelectElement>("coach-preferred-difficulty").value as BotDifficulty;
+    const preferredDifficulty=BOT_DIFFICULTIES.includes(candidate)?candidate:"Normal";
+    localSetup={level,style,focus,automaticLevel,automaticStyle,side,difficulty:preferredDifficulty};
+    try {localStorage.setItem(preferenceKey,JSON.stringify(localSetup));} catch { /* Session preferences remain usable. */ }
+    byId<HTMLSelectElement>("coach-match-side").value=side;
+    byId<HTMLSelectElement>("coach-match-difficulty").value=preferredDifficulty;
+    setup.close();
+    if(coachedMatch && moves.length===0 && messages.length===1 && (matchSide!==side||difficulty!==preferredDifficulty))startPractice();
+    if (placed) reply("Your placement check suggests " + level + " lessons. You can change your level in Coaching preferences.");
+    if (!supabase || !playerId) return;
     submit.disabled = true;
-    setupStatus.textContent = "Saving…";
     try {
       const { error } = await supabase.from("coach_profiles").upsert({
         user_id: playerId, chess_level: nextLevel, teaching_style: nextStyle,
@@ -1203,25 +1237,24 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }, { onConflict: "user_id" });
       if (error) throw error;
       if (dead) return;
-      automaticLevel = !placed && levelField.value === "auto"; automaticStyle = styleField.value === "auto";
-      level = nextLevel; style = nextStyle; focus = nextFocus;
-      setup.close();
-      if (placed) reply("Your placement check suggests " + level + " lessons. You can change your level in Coaching preferences.");
     } catch {
-      if (!dead) setupStatus.textContent = "Could not save your preferences. Please try again.";
+      if (!dead) notify("Preferences applied on this device; cloud sync failed. You can retry in Coaching preferences.");
     } finally { submit.disabled = false; }
   });
   if (supabase && playerId) {
+    const initialPreferenceRevision=preferenceRevision;
     void supabase.from("coach_profiles").select("chess_level,teaching_style,learning_focus,coaching_setup_completed,automatic_level,automatic_style")
       .eq("user_id", playerId).maybeSingle().then(({ data, error }) => {
-        if (dead || error) return;
+        if (dead || preferenceRevision!==initialPreferenceRevision) return;
+        if(error){if(!localSetup&&!setup.open)openSetup();return;}
+        if(localSetup)return;
         if (data && ["beginner", "intermediate", "advanced"].includes(data.chess_level)) level = data.chess_level;
         if (data && ["friendly", "playful", "professional", "strict"].includes(data.teaching_style)) style = data.teaching_style;
         if (data && ["openings", "tactics", "endgames"].includes(data.learning_focus)) focus = data.learning_focus;
         if (data?.coaching_setup_completed) { automaticLevel = data.automatic_level; automaticStyle = data.automatic_style; }
         if (!data?.coaching_setup_completed && !setup.open) openSetup();
-      });
-  }
+      }).catch(()=>{if(!dead&&!localSetup&&!setup.open&&preferenceRevision===initialPreferenceRevision)openSetup();});
+  } else if(!localSetup) openSetup();
   byId("coach-mic").addEventListener("click", () => {
     const w = window as Window & { SpeechRecognition?: RecognitionFactory; webkitSpeechRecognition?: RecognitionFactory };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
@@ -1259,5 +1292,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-back").addEventListener("click", () => { dispose(); onBack(); });
   byId("coach-logout").addEventListener("click",onLogout);
   renderChat(); renderBoard();
+  // Keep deliberately imported games/positions in study mode.
+  if(title==="Exploration board" && moves.length===0 && fens[0]===START_FEN) startPractice();
   return dispose;
 }
