@@ -6,7 +6,7 @@ const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:t
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});const results=[];let failures=0;
 try{
  for(const width of [360,390,430,768,1280]){
-  const page=await browser.newPage({viewport:{width,height:950}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const page=await browser.newPage({viewport:{width,height:950}});const errors=[];const boardRequests=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.route('**/rest/v1/coach_profiles*',async route=>{
    if(route.request().method()==='GET')return route.fulfill({json:[]});
    return route.fulfill({status:201,json:[]});
@@ -16,6 +16,10 @@ try{
    if(path==='/api/cedar-access')return route.fulfill({json:{siteRestricted:false,coachRestricted:false,adminRole:null}});
    if(path==='/api/ai'||path==='/api/engine')return route.fulfill({status:503,json:{fallback:true,error:'Offline QA'}});
    if(path.includes('admin'))return route.fulfill({status:403,json:{error:'Staff role required.',allowed:false}});
+   if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Board state fixture'){
+    boardRequests.push(route.request().postDataJSON());
+    return route.fulfill({json:{answer:'Board context captured.'}});
+   }
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Usage limit fixture')return route.fulfill({status:429,json:{code:'daily_chat_limit'}});
    if(path==='/api/coach'||path==='/api/coach-research'||path==='/api/coach-voice')return route.fulfill({status:503,json:{error:'Inactive provider (offline QA)',fallback:true}});
    if(path==='/api/coach-account')return route.fulfill({json:{tier:'lite',aiEnabled:false,neuralVoiceReady:false,wallet:{available:0,regular:0,bonus:0,reserved:0,dailyGrantPending:true,dailyGrant:10},usage:{messages:0,messageLimit:8,deepReviews:0,deepReviewLimit:2,voiceSeconds:0,voiceSecondsLimit:0,resetsAt:'UTC'},plans:[],models:[],products:[],paymentsEnabled:false,manualEnabled:false,bachsEnabled:false,manualBank:null}});
@@ -82,6 +86,33 @@ try{
     await limit.getByRole('button',{name:'Continue with free features'}).click();
     if(await question.inputValue()!=='Usage limit fixture')throw Error('Limit discarded the draft');
     await question.fill('');
+
+    if(width===1280){
+      await page.locator('#coach-explore').click();
+      if(await page.locator('[data-mode]').count())throw Error('Mandatory coaching mode selector is visible');
+      const move=async(from,to)=>{
+        await page.locator(`#coach-board [data-square="${from}"]`).click();
+        await page.locator(`#coach-board [data-square="${to}"]`).click();
+      };
+      const checkBoard=async(expected)=>{
+        const index=boardRequests.length;
+        await question.fill('Board state fixture');
+        await send.click();
+        await page.getByText('Board context captured.',{exact:true}).nth(index).waitFor();
+        const req=boardRequests[index];
+        if(JSON.stringify(req.recentMoves)!==JSON.stringify(expected)||!req.historyStartFen||!req.fen||req.mode)
+          throw Error('Board context does not match the current replay cursor');
+      };
+      await move('e2','e4');await move('d7','d5');await move('e4','d5');
+      await checkBoard(['e4','d5','exd5']);
+      await page.locator('#coach-prev').click();
+      await checkBoard(['e4','d5']);
+      await page.locator('#coach-next').click();
+      await checkBoard(['e4','d5','exd5']);
+      await page.locator('#coach-reset').click();
+      boardRequests.length=0;
+      await checkBoard([]);
+    }
 
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
     await page.evaluate(()=>{window.__qaAllowMic=true;});
