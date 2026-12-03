@@ -1230,7 +1230,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const styleField = byId<HTMLSelectElement>("coach-style");
   const focusOptions = [...setup.querySelectorAll<HTMLInputElement>('input[name="coach-focus"]')];
   const preferenceKey = "cedar:coach-practice-preferences:v1:"+playerId;
-  type LocalSetup = {level:typeof level;style:typeof style;focus:string;automaticLevel:boolean;automaticStyle:boolean;side:"white"|"black";difficulty:BotDifficulty};
+  type LocalSetup = {level:"beginner"|"intermediate"|"advanced";style:"friendly"|"playful"|"professional"|"strict";focus:string;automaticLevel:boolean;automaticStyle:boolean;side:"white"|"black";difficulty:BotDifficulty};
   let localSetup:LocalSetup|null=null;
   try {
     const stored=JSON.parse(localStorage.getItem(preferenceKey)||"null") as LocalSetup|null;
@@ -1294,8 +1294,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
   if (supabase && playerId) {
     const initialPreferenceRevision=preferenceRevision;
-    void supabase.from("coach_profiles").select("chess_level,teaching_style,learning_focus,coaching_setup_completed,automatic_level,automatic_style")
-      .eq("user_id", playerId).maybeSingle().then(({ data, error }) => {
+    void Promise.resolve(supabase.from("coach_profiles").select("chess_level,teaching_style,learning_focus,coaching_setup_completed,automatic_level,automatic_style")
+      .eq("user_id", playerId).maybeSingle()).then(({ data, error }) => {
         if (dead || preferenceRevision!==initialPreferenceRevision) return;
         if(error){if(!localSetup&&!setup.open)openSetup();return;}
         if(localSetup)return;
