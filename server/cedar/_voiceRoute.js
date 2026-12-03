@@ -1,3 +1,6 @@
+const verifiedCue = /\[(?:laugh|chuckle)\]/i;
+const vocalCues = /\[(?:laugh|chuckle|sigh|gasp|cough|groan|sniff|clear[ _]throat|shush|advertisement|angry|crying|dramatic|fear|happy|narration|sarcastic|surprised|whispering)\]/gi;
+
 const kokoro = Object.freeze({
   key: 'cedar-kokoro', model: 'hexgrad/Kokoro-82M',
   revision: 'f3ff3571791e39611d31c381e3a41a3af07b4987',
@@ -17,7 +20,7 @@ export function voiceRoutes(env=process.env,{tier,rates,preference='auto', text}
   const premium=tier==='master'||tier==='ultra';
   const routes={natural:kokoro,expressive:chatterbox};
   const policy=env.COACH_NEURAL_VOICE_MODE||'natural';
-  const express=preference==='expressive'||text===undefined||/\[(?:laugh|chuckle|sigh|gasp|cough)\]/i.test(text);
+  const express=preference==='expressive'||text===undefined||verifiedCue.test(text);
   if(policy==='by-plan'&&!express)preference='natural';
   const modes=policy==='by-plan'?(preference==='natural'?['natural']:premium?['expressive','natural']:['natural']):[policy];
   return modes.flatMap(mode=>{
@@ -35,9 +38,10 @@ export function voiceRoute(env=process.env,options={}){return voiceRoutes(env,op
 
 // Keep cues intentionally sparse. Mood comes from language/prosody, not invented tokens.
 export function voiceText(text,mode){
-  let cues=0;
-  return text.replace(/\[([a-z][a-z ]{0,30})\]/gi,(full,cue)=>{
-    if(!/^(laugh|chuckle|sigh|gasp|cough|cough|groan|sniff|clear throat|shush)$/i.test(cue))return full;
-    return mode==='expressive'&&/^(laugh|chuckle|sigh|gasp|cough)$/i.test(cue)&&cues++<1?'['+cue.toLowerCase()+']':'';
-  }).replace(/ {2,}/g,' ').trim();
+  let hasCue = false;
+  return text.replace(vocalCues, cue => {
+    if (mode !== 'expressive' || hasCue || !verifiedCue.test(cue)) return '';
+    hasCue = true;
+    return cue.toLowerCase();
+  }).replace(/ {2,}/g, ' ').trim();
 }

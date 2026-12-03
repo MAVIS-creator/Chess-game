@@ -420,7 +420,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     container.scrollTop = container.scrollHeight;
     persistSaved();
   };
-  const cleanSpeech=(text:string)=>text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear throat|shush)\]/gi,"").replace(/ {2,}/g," ").trim();
+  const cleanSpeech=(text:string)=>text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear[ _]throat|shush|advertisement|angry|crying|dramatic|fear|happy|narration|sarcastic|surprised|whispering)\]/gi,"").replace(/ {2,}/g," ").trim();
   const sayOnDevice = (text: string) => {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
