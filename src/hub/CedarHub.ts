@@ -30,7 +30,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     '<header class="ch-top"><div class="ch-brand"><span class="ch-brand-piece">♞</span>',
     '<div><strong>CEDAR CHESS</strong><small>PLAYER ACCOUNT</small></div></div>',
     '<div class="ch-header-actions"><button type="button" id="ch-menu-toggle" aria-controls="ch-nav" aria-expanded="false">☰ Menu</button><button type="button" id="ch-coach">Coach Arena</button>',
-    '<button type="button" id="ch-play">← Back to Play</button><button id="ch-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
+    '<button type="button" id="ch-notifications"><span aria-hidden="true">🔔</span> Notifications</button><button type="button" id="ch-play">← Back to Play</button><button id="ch-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
     '<section class="ch-hero"><div><small class="ch-eyebrow">YOUR CHESS SPACE</small>',
     '<h1>Every move counts.</h1>',
     '<p>Your chess journey, learning, memberships and personal data in one place.</p></div>',
@@ -84,6 +84,15 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
       try{await fn();await load(current);announce(success);}
       catch(error){announce(error instanceof Error?error.message:"Unable to save changes.");}
     }
+  };
+  const bell=root.querySelector<HTMLButtonElement>("#ch-notifications")!;
+  bell.addEventListener("click",()=>hub.show("notifications"));
+  const updateBell=(seq:number)=>{
+    void request("/api/cedar-hub?section=notification-count").then(({unread})=>{
+      if(dead||seq!==serial)return;
+      bell.replaceChildren(h("span","🔔"),document.createTextNode(unread>0?" Notifications ("+unread+")":" Notifications"));
+      bell.firstElementChild?.setAttribute("aria-hidden","true");
+    }).catch(()=>{ /* Keep navigation available while the count is unavailable. */ });
   };
   const nav=root.querySelector<HTMLElement>("#ch-nav")!;
   const toggle=root.querySelector<HTMLButtonElement>("#ch-menu-toggle")!;
@@ -139,6 +148,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
         overview,help,billing,progress,library,privacy,notifications,rewards,training,connections,notebook
       };
       views[view](hub,data);
+      updateBell(seq);
     }catch(error){
       if(dead||seq!==serial)return;
       pane.replaceChildren();

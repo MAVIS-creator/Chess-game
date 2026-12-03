@@ -1,3 +1,4 @@
+import { notifyMembershipMessage } from "./_membership.js";
 import { requirePlayer,sendJson,allowRequest } from "./_auth.js";
 import { coachDb } from "./_coachData.js";
 import { cedarStaff,UUID,cedarAudit } from "./_cedarAdmin.js";
@@ -101,7 +102,7 @@ export default async function handler(req,res){
         if(check.error||!check.data)throw Error("Message not saved; retry the same request.");
         return sendJson(res,200,{ok:true,ticketId:key,duplicate:true});
       }
-      const status=await alertOwner(db);
+      const [status]=await Promise.all([alertOwner(db),notifyMembershipMessage(db,key)]);
       if(status!=="accepted")console.warn("Cedar membership alert:",status);
       return sendJson(res,201,{ok:true,ticketId:key});
     }

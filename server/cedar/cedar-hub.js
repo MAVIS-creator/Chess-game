@@ -8,7 +8,7 @@ import {promotionsEnabled,promotionCode,notifyGiftByReference} from "./_membersh
  * Server-owned notifications/rewards/balances cannot be written by users.
  */
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const sections=new Set(["overview","billing","progress","library","privacy","notifications","rewards","export","connections"]);
+const sections=new Set(["overview","billing","progress","library","privacy","notifications","notification-count","rewards","export","connections"]);
 const categories=new Set(["opening","tactics","endgame","calculation","strategy","habit"]);
 const clean=(v,max=150)=>typeof v==="string"?v.trim().slice(0,max):"";
 const safeBool=v=>typeof v==="boolean";
@@ -198,6 +198,12 @@ export default async function handler(req,res){
           memories:required(memories,"learning memories"),
           conversations:required(conversations,"chat sessions"),
           archivedCedarGames:archives.count||0,importedGames:imports.count||0});
+      }
+      if(section==="notification-count"){
+        const {count,error}=await db.from("cedar_notifications").select("id",{count:"exact",head:true})
+          .eq("user_id",player.id).is("read_at",null);
+        if(error)throw Error("Notification count unavailable");
+        return sendJson(res,200,{unread:count||0});
       }
       if(section==="notifications"){
         const {data,error}=await db.from("cedar_notifications")
