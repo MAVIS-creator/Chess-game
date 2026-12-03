@@ -30,7 +30,16 @@ export default async function handler(req,res){
     return result.ok?result.json():null;
    };
    let status=await getStatus();
+   if(status?.state==='stopped'&&status.model===route.model&&status.revision===route.revision&&
+      status.last_started_at&&status.last_stopped_at){
+    const {data:settlement,error}=await db.rpc('cedar_settle_gpu_boot',{
+     p_started:status.last_started_at,p_stopped:status.last_stopped_at
+    });
+    if(error||settlement==='pending')return sendJson(res,503,{state:'unavailable',fallback:true});
+   }
    if(p.action==='prepare_expressive'&&status?.state==='stopped'){
+    if(status.model!==route.model||status.revision!==route.revision||!status.last_started_at||!status.last_stopped_at)
+     return sendJson(res,503,{state:'unavailable',fallback:true});
     const {data:reserve,error}=await db.rpc('cedar_reserve_gpu_boot',{p_user:user.id,p_key:randomUUID()});
     if(error||reserve?.allowed!==true)return sendJson(res,503,{state:'unavailable',fallback:true});
     if(reserve.shared)status={model:route.model,revision:route.revision,state:'starting_vm'};
@@ -131,7 +140,7 @@ export default async function handler(req,res){
   clearTimeout(timer);res.off?.('close',close);
   // Cloud Run charges for request wall time, including startup and streaming.
   // If the request exceeds its reservation, settlement keeps the full hold.
-  const billableSeconds = voice.mode === 'natural' && runtime !== null
+  const billableSeconds = runtime !== null
     ? Math.max(runtime,(performance.now()-upstreamStarted)/1000)
     : runtime;
   try{await settleOperation(db,operation.operation_id,{outcome:success?'success':sent?'uncertain':'not_sent',inputTokens:0,outputTokens:0,seconds:billableSeconds,audioSeconds:audio});}

@@ -67,6 +67,8 @@ async function getInstance() {
   return {
     status: data.status || 'UNKNOWN',
     startEpoch: data.lastStopTimestamp || data.creationTimestamp,
+    lastStarted: data.lastStartTimestamp ?? null,
+    lastStopped: data.lastStopTimestamp ?? null,
     internalIp: data.networkInterfaces?.[0]?.networkIP || null,
   };
 }
@@ -88,7 +90,7 @@ async function startInstance(epoch) {
 
 async function workerStatus(info, authHeader) {
   const base = {model: MODEL, revision: REVISION, ready: false, vm_status: info.status};
-  if (info.status === 'TERMINATED' || info.status === 'STOPPED') return {...base, state: 'stopped'};
+  if (info.status === 'TERMINATED' || info.status === 'STOPPED') return {...base, state: 'stopped', last_started_at: info.lastStarted, last_stopped_at: info.lastStopped};
   if (info.status === 'STOPPING' || info.status === 'SUSPENDING') return {...base, state: 'stopping'};
   if (['PROVISIONING','STAGING','REPAIRING'].includes(info.status)) return {...base, state: 'starting_vm'};
   if (info.status !== 'RUNNING' || !info.internalIp) return {...base, state: 'unavailable'};
