@@ -12,6 +12,26 @@ export async function prepareNeural(signal: AbortSignal): Promise<void> {
  if(!response.ok)throw Error('Voice preparation unavailable');
 }
 
+export async function prepareExpressive(signal: AbortSignal, onState: (state: string)=>void) {
+ const headers=await getApiAuthHeaders();
+ const request=async(action:string)=>{
+  const response=await fetch('/api/coach-voice',{method:'POST',headers,signal,body:JSON.stringify({action})});
+  if(!response.ok)throw Error('Enhanced preparation unavailable');
+  return await response.json() as {state:string;ready:boolean};
+ };
+ let status=await request('prepare_expressive');
+ const deadline=performance.now()+4*60_000;
+ while(!signal.aborted){
+  onState(status.state);
+  if(status.ready)return;
+  if(['stopped','stopping','unavailable'].includes(status.state)||performance.now()>=deadline)
+   throw Error('Enhanced preparation unavailable');
+  await new Promise<void>(resolve=>window.setTimeout(resolve,6000));
+  if(signal.aborted)return;
+  status=await request('expressive_status');
+ }
+}
+
 function measure(name: string, start: number) {
  try{
   performance.clearMeasures(name);

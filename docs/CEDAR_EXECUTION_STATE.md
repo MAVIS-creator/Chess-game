@@ -71,3 +71,21 @@ Baseline PR #23 merge `ce0fcb04b89c04af028190b349df752e8837c193`. Previous isola
 Proxy source now has an explicit asynchronous preparation endpoint that submits an idempotent Compute Engine start operation. Health reads are side-effect-free and warm synthesis never starts a stopped VM. Worker preload progress is visible over the authenticated health endpoint. The gateway bypasses an unready GPU before any synthesis reservation and can select Kokoro. Fixture tests cover duplicate start request IDs, stopped and loading phases, identity failure, busy and warm streaming. The Cloud Run proxy and worker image have not been replaced. Signed-in browser preparation and end-to-end accounting for the GPU session remain prerequisites to activation. No GPU was started in this continuation.
 
 Hosted Supabase has an active hourly expiration reminder job. It publishes private Account Hub notices within 24 hours before expiration and after expiration, suppresses covered renewals, and uses stable event keys. Fixture tests verify the upcoming, elapsed, revoked, renewal and duplicate cases. This job publishes in-app notices. Email expiry delivery remains outstanding.
+
+## CPU-only Coach Arena and expiration email continuation
+
+Baseline `0150674` (PR #24). No GPU boot or paid live benchmark was authorized for this continuation.
+
+Coach Arena now chooses guidance from the question and board context without a manual mode selector. The server replays up to 24 SAN moves from a supplied history anchor and accepts them only when the replay reaches the current FEN. Stale replies are discarded if the board changes during a request. The optional practice commentary makes factual remarks about checks, captures, promotions and completed games, with cooldown and ongoing audio/turn guards. It does not judge moves without engine evidence or supply live competitive assistance.
+
+Premium voice routing tries a genuinely ready expressive worker at each utterance boundary and retains Kokoro as the pre-reservation fallback. This does not activate GPU starts or implement recovery after a paid expressive attempt. The deployed Lite plan and cost reservation RPC still require a neural voice entitlement. Existing reviewed laugh and chuckle remain the production allowlist. Sigh and gasp need listening acceptance.
+
+The expiry job now includes membership name and UTC expiration time and queues independent Brevo delivery records. The sender revalidates the entitlement and renewal before delivery, retries a rejected rate-limit response at most once, and retains unknown outcomes for review. The private scheduler endpoint reuses the admin function and requires a server-only `CEDAR_MAIL_CRON_SECRET` of at least 32 characters. A production scheduler and approved test mailbox delivery are pending.
+
+Benchmark readiness remains blocked by the absence of a bounded shared GPU-session reservation and settlement contract, durable lease/heartbeat and emergency stop controls, browser start orchestration, and proxy/image cutover. The existing voice preparation ledger permits only Kokoro with a 45-second reservation. Do not repurpose those reservations for GPU VM runtime. The `$50` cumulative setup ceiling has not been reset.
+
+### Browser-triggered expressive preparation workaround
+
+An explicit Read aloud or Live Talk opt-in can request expressive preparation for a server-verified Master or Ultra account. Eligibility, a current infrastructure rate and a shared cost reservation are checked before posting a private start request. Readiness polling is bounded and runs alongside the existing Kokoro path. The fixture database verified Master and Ultra sharing one full-session hold, Lite denial, missing rate denial, daily limit enforcement and the policy kill switch.
+
+`COACH_GPU_BROWSER_PREPARE_ENABLED` remains off. The GPU reservation migration is prepared for review, not applied. Holds are conservative and need a controller to reconcile against trusted VM runtime. The host must enforce a hard maximum within the 600-second reservation even on startup or worker failure before enabling the route. The existing model and proxy have not been cut over, and no GPU was started for this change.

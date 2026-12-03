@@ -13,9 +13,10 @@ export const outboxFields="notification_id,status,created_at,attempted_at,failur
 const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 export function giftMailPayload(notification,email,from) {
   const membership=notification.dedupe_key?.startsWith("cedar_membership_message:");
-  const title=membership?notification.title:notification.title==="Cedar credit gift"?"You received Cedar credits":"You received a Cedar plan";
+  const expiry=notification.dedupe_key?.startsWith("cedar_entitlement_expiry:");
+  const title=membership||expiry?notification.title:notification.title==="Cedar credit gift"?"You received Cedar credits":"You received a Cedar plan";
   const link="https://chess.klyvex-studios.tech/?mode=hub&tab="+(membership?"notifications":"billing");
-  const action=membership?"Open Account Hub":"Open Billing &amp; Credits";
+  const action=expiry?"Review renewal options":membership?"Open Account Hub":"Open Billing &amp; Credits";
   return {
     sender:{name:"Cedar Chess",email:from},to:[{email}],subject:title,
     headers:{IdempotencyKey:notification.id},
@@ -31,7 +32,7 @@ export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch) {
   try {
     const {data:claim,error}=await db.from("cedar_email_outbox")
       .update({status:"sending",attempted_at:new Date().toISOString()})
-      .eq("notification_id",notificationId).eq("status","queued").select("notification_id").maybeSingle();
+      .eq("notification_id",notificationId).eq("status","queued").select("notification_id,retry_count").maybeSingle();
     if(error)return {emailStatus:"queue_unavailable"};
     if(!claim)return {emailStatus:"not_queued"};
     claimed=true;
@@ -42,8 +43,23 @@ export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch) {
     };
     const {data:n,error:readError}=await db.from("cedar_notifications")
       .select("id,user_id,kind,title,body,dedupe_key").eq("id",notificationId).maybeSingle();
-    if(readError||!n||n.kind!=="plan"||!/^cedar_(bonus|plan|membership_message):/.test(n.dedupe_key||""))
+    if(readError||!n||n.kind!=="plan"||!/^cedar_(bonus|plan|membership_message|entitlement_expiry):/.test(n.dedupe_key||""))
       return await mark("needs_review","notification_unavailable");
+    if(n.dedupe_key.startsWith("cedar_entitlement_expiry:")){
+      const key=/^cedar_entitlement_expiry:([0-9a-f-]{36}):([0-9]+(?:\.[0-9]+)?):(upcoming|expired)$/.exec(n.dedupe_key);
+      if(!key)return await mark("needs_review","expiry_key_invalid");
+      const now=Date.now(), expiry=Number(key[2])*1000;
+      const {data:entitlement,error:entitlementError}=await db.from("coach_entitlements")
+        .select("plan_id,expires_at,status").eq("id",key[1]).eq("user_id",n.user_id).maybeSingle();
+      if(entitlementError)return await mark("needs_review","entitlement_lookup_failed");
+      if(!entitlement||entitlement.status!=="active"||Date.parse(entitlement.expires_at)!==Math.trunc(expiry)||
+        (key[3]==="upcoming"&&expiry<=now))return await mark("needs_review","expiry_notice_superseded");
+      const {count,error:renewalError}=await db.from("coach_entitlements").select("id",{count:"exact",head:true})
+        .eq("user_id",n.user_id).eq("status","active").in("plan_id",[entitlement.plan_id,"master"])
+        .lte("starts_at",new Date(Math.max(expiry,now)).toISOString()).gt("expires_at",entitlement.expires_at);
+      if(renewalError)return await mark("needs_review","renewal_lookup_failed");
+      if(count)return await mark("needs_review","expiry_notice_superseded");
+    }
     const {data:identity,error:authError}=await db.auth.admin.getUserById(n.user_id);
     const recipient=identity?.user;
     if(authError||!recipient?.email||!recipient.email_confirmed_at)
@@ -55,6 +71,12 @@ export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch) {
         body:JSON.stringify(giftMailPayload(n,recipient.email,process.env.CEDAR_MAIL_FROM)),
         signal:controller.signal
       });
+      if(response.status===429 && n.dedupe_key.startsWith("cedar_entitlement_expiry:") && claim.retry_count===0){
+        const {error:retryError}=await db.from("cedar_email_outbox")
+          .update({status:"queued",retry_count:1,failure_code:"provider_response_429"})
+          .eq("notification_id",notificationId).eq("status","sending");
+        return {emailStatus:retryError?"needs_review":"retry_queued"};
+      }
       const result=await response.json().catch(()=>null);
       if(!response.ok||typeof result?.messageId!=="string")return await mark("needs_review","provider_response_"+response.status);
       return await mark("accepted",null,result.messageId);
@@ -84,4 +106,16 @@ export async function notifyMembershipMessage(db,messageId) {
     if(error||!data)return {emailStatus:"queue_unavailable"};
     return await sendQueuedGiftEmail(db,data.id);
   }catch{return {emailStatus:"queue_unavailable"};}
+}
+
+export async function sendExpiryEmailBatch(db) {
+  if(!giftEmailEnabled())return {configured:false,processed:0};
+  const {data,error}=await db.from("cedar_email_outbox")
+    .select("notification_id,cedar_notifications!inner(dedupe_key)")
+    .eq("status","queued").like("cedar_notifications.dedupe_key","cedar_entitlement_expiry:%")
+    .or("attempted_at.is.null,attempted_at.lt."+new Date(Date.now()-15*60_000).toISOString())
+    .order("created_at").limit(8);
+  if(error)throw Error("Expiration mail queue unavailable");
+  const results=await Promise.all(data.map(({notification_id})=>sendQueuedGiftEmail(db,notification_id)));
+  return {configured:true,processed:results.length,statuses:results.map(result=>result.emailStatus)};
 }

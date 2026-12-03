@@ -97,6 +97,7 @@ export async function getCoachAccount(db, userId) {
     neuralVoiceReady:Boolean(voice),
     neuralVoiceMode:voice?.mode||null,
     neuralVoiceModes:voiceOptions.map(v=>v.mode),
+    expressivePreparation:voiceOptions.some(v=>v.mode==="expressive")&&process.env.COACH_GPU_BROWSER_PREPARE_ENABLED==="1",
     neuralVoicePreparation:voiceOptions.some(v=>v.mode==='natural')&&process.env.COACH_VOICE_PREPARE_ENABLED==='1',
     tier, displayTier:ownerUltra?"ultra":tier, ownerUltra,
     validUntil: ownerUltra?null:activeEntitlements[0]?.expires_at || null,

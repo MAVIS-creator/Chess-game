@@ -1,8 +1,10 @@
+import {createHash,timingSafeEqual} from "node:crypto";
+import {coachDb} from "../server/cedar/_coachData.js";
 import {adminReadiness} from "../server/cedar/_adminReadiness.js";
 import {pattern as membershipPattern} from "../server/cedar/_membershipRequests.js";
 import { sendJson } from "../server/cedar/_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
-import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail} from "../server/cedar/_membership.js";
+import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail,sendExpiryEmailBatch} from "../server/cedar/_membership.js";
 
 const sections=new Set(["overview","players","player","matches","ai","finance","plans","support","membership",
   "knowledge","security","staff","audit","infrastructure"]);
@@ -37,6 +39,20 @@ async function listUsers(db,page=1){
 }
 
 export default async function handler(req,res) {
+  if(req.method==="POST"&&req.query?.section==="send-expiry-email"){
+    const secret=process.env.CEDAR_MAIL_CRON_SECRET;
+    const supplied=req.headers?.authorization;
+    const digest=value=>createHash("sha256").update(value).digest();
+    if(!secret||secret.length<32||typeof supplied!=="string"||
+      !timingSafeEqual(digest(supplied),digest("Bearer "+secret)))
+      return sendJson(res,403,{error:"Mail runner authorization required"});
+    const db=coachDb();
+    if(!db)return sendJson(res,503,{error:"Mail queue unavailable"});
+    try{
+      const result=await sendExpiryEmailBatch(db);
+      return sendJson(res,result.configured?200:503,result);
+    }catch{return sendJson(res,503,{error:"Mail queue unavailable"});}
+  }
   if(!["GET","POST"].includes(req.method)){
     res.setHeader("Allow","GET, POST");
     return sendJson(res,405,{error:"GET or POST required"});
