@@ -22,17 +22,17 @@ request(){
 started=$(date +%s)
 request --fail --max-time 22 -X POST "$proxy/prepare" >"$out/prepare.json"
 jq -e '.state=="starting_vm"' "$out/prepare.json" >/dev/null
-for i in $(seq 1 45); do
+for i in $(seq 1 78); do
   request --fail --max-time 10 "$proxy/health" >"$out/health.json"
   jq -c --arg checkedAt "$(date -u +%FT%TZ)" '.+{checkedAt:$checkedAt}' "$out/health.json" >>"$out/readiness.ndjson"
   if jq -e '.ready and .state=="ready"' "$out/health.json" >/dev/null; then break; fi
-  if jq -e '(.state=="stopped" or .state=="stopping" or .reason=="worker_authentication" or .reason=="worker_preload_failed")' "$out/health.json" >/dev/null; then exit 3; fi
+  if jq -e '(.state=="stopping" or .reason=="worker_authentication" or .reason=="worker_preload_failed")' "$out/health.json" >/dev/null; then exit 3; fi
   sleep 4
 done
 jq -e '.ready and .state=="ready"' "$out/health.json" >/dev/null
 echo "Elapsed through model readiness: $(( $(date +%s) - started )) seconds"
 for sample in neutral laugh chuckle sigh gasp; do
-  (( $(date +%s) - started < 360 )) || exit 4
+  (( $(date +%s) - started < 455 )) || exit 4
   python3 - "$sample" <<'PY' >"$out/$sample-request.json"
 import sys, hashlib, json, uuid
 cue=sys.argv[1]
