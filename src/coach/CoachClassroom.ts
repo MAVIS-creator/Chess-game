@@ -1,3 +1,4 @@
+import { mountCoachUsageNotice } from "./coachUsageNotice";
 import { supabase } from "../auth/supabase";
 import { NeuralVoiceError, prepareNeural, speakNeural } from "./neuralVoice";
 import { Chess, type Square } from "chess.js";
@@ -117,6 +118,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '</aside></section></main>'
   ].join("");
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
+  const showUsageNotice = mountCoachUsageNotice(root, playerId);
   const notify = (text: string) => { byId("coach-import-status").textContent = text; };
   document.title="Coach Arena | Cedar Chess";
   // Existing account-level match experience is a conservative starting hint,
@@ -484,6 +486,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (readAloudTurn === turn) audioStatus.textContent = "Playback complete";
     }).catch(error => {
       if (turn.signal.aborted || readAloudTurn !== turn) return;
+      if (error instanceof NeuralVoiceError) showUsageNotice(error.code);
       const started = error instanceof NeuralVoiceError && error.played;
       audioStatus.textContent = started ? "Playback stopped" : "Using device speech";
       if (!started) sayOnDevice(text);
@@ -744,7 +747,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (!liveVoice?.active) stopReadAloud();
     const generation=conversationGeneration;
     const context = messages.slice(-8).map(item => ({ role: item.role, text: item.text.slice(0, 400) }));
-    messages.push({ role: "student", text: q });
+    const submitted: Message = { role: "student", text: q };
+    messages.push(submitted);
     renderChat();
     byId<HTMLInputElement>("coach-question").value = "";
     // Identity questions do not require a paid provider call or theory retrieval.
@@ -785,6 +789,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           })
         });
         if (!response.ok && [403, 429, 503].includes(response.status) && !abort.signal.aborted) {
+          const problem = await response.clone().json().catch(() => null);
+          if (!dead && !signal?.aborted && generation === conversationGeneration && showUsageNotice(problem?.code)) {
+            const input = byId<HTMLInputElement>("coach-question");
+            if (!input.value) input.value = q;
+            const index = messages.indexOf(submitted);
+            if (index >= 0) messages.splice(index, 1);
+            renderChat();
+            return;
+          }
           response = await fetch("/api/coach", {
             method: "POST", headers, signal: abort.signal,
             body: JSON.stringify({ action: "theory", question: q })
@@ -831,7 +844,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
     },
-    () => voiceReady ? (text, signal) => speakNeural(text, signal, "auto") : null
+    () => voiceReady ? (text, signal) => speakNeural(text, signal, "auto").catch(error => {
+      if (!signal.aborted && error instanceof NeuralVoiceError) showUsageNotice(error.code);
+      throw error;
+    }) : null
   );
   byId("coach-live-interrupt").addEventListener("click",()=>{ stopReadAloud(); audioStatus.textContent = "Playback stopped"; liveVoice?.interrupt(); });
   byId("coach-live-toggle").addEventListener("click", () => {

@@ -107,7 +107,8 @@ export async function getCoachAccount(db, userId) {
     },
     plans: (plans || []).map(p=>({
       id:p.id,name:p.display_name,enabled:p.enabled,priceMinor:p.price_minor_units,
-      currency:p.currency
+      currency:p.currency,dailyMessages:p.daily_chat_limit,dailyCredits:p.daily_credit_grant,
+      dailyDeepReviews:p.daily_deep_reviews,dailyVoiceSeconds:p.daily_voice_seconds
     })),
     aiEnabled,
     wallet: {available: Number(wallet?.available_credits||0)+bonusCredits,

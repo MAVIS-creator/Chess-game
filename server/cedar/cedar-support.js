@@ -66,16 +66,26 @@ export default async function handler(req,res){
       const plan=planName(body.plan),key=clean(body.requestId,80),note=clean(body.message,1500);
       if(!plan||!UUID.test(key))return sendJson(res,400,{error:"Select a valid membership."});
       const subject=prefix+plan;
+      const membershipPattern=subject.split(" · ")[0]+" · %";
+      const findPending=()=>db.from("coach_support_tickets").select("id")
+        .eq("user_id",player.id).like("subject",membershipPattern).neq("status","resolved").limit(1).maybeSingle();
       const prior=await db.from("coach_support_tickets").select("id,user_id,subject,status").eq("id",key).maybeSingle();
       if(prior.error)throw Error("Request lookup unavailable");
       if(prior.data&&(prior.data.user_id!==player.id||prior.data.subject!==subject))return sendJson(res,409,{error:"Request identifier in use."});
       if(!prior.data){
+        const {data:existing,error:lookupError}=await findPending();
+        if(lookupError)throw Error("Pending request lookup unavailable");
+        if(existing)return sendJson(res,200,{ok:true,ticketId:existing.id,duplicate:true});
         const {count,error}=await db.from("coach_support_tickets").select("*",{head:true,count:"exact"}).eq("user_id",player.id).gte("created_at",new Date(Date.now()-3600000).toISOString());
         if(error)throw Error("Request limit unavailable");
-        if(countError)throw Error("Ticket limit unavailable");
-      if((count||0)>=4)return sendJson(res,429,{error:"Too many new requests this hour."});
+        if((count||0)>=4)return sendJson(res,429,{error:"Too many new requests this hour."});
         const result=await db.from("coach_support_tickets").insert({id:key,user_id:player.id,subject,status:"open"});
         if(result.error){
+          if(result.error.code==="23505"){
+            const duplicate=await findPending();
+            if(!duplicate.error&&duplicate.data&&duplicate.data.id!==key)
+              return sendJson(res,200,{ok:true,ticketId:duplicate.data.id,duplicate:true});
+          }
           const check=await db.from("coach_support_tickets").select("user_id,subject").eq("id",key).maybeSingle();
           if(check.error||check.data?.user_id!==player.id||check.data.subject!==subject)throw Error("Request creation unavailable");
         }

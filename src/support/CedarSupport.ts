@@ -17,10 +17,10 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
   '<p>Questions about payments, missing credits, gameplay or account restrictions? Contact Cedar support privately.</p></section>',
   '<div class="cs-grid"><aside class="cs-sidebar"><div class="cs-side-title"><h2>My conversations</h2>',
   '<button id="cs-reload" type="button">Refresh</button></div><label>Search conversations<input id="cs-search" type="search" placeholder="Search subject"></label><label>Status<select id="cs-filter"><option value="all">All</option><option value="open">Open</option><option value="awaiting_student">Awaiting reply</option><option value="resolved">Resolved</option></select></label><div id="cs-tickets"></div>',
-  '<details id="cs-membership"><summary>＋ Private membership enquiry</summary><form id="cs-membership-form">',
+  '<details id="cs-membership"><summary>＋ Compare memberships and request an upgrade</summary><section id="cs-plan-details" aria-live="polite"></section><form id="cs-membership-form">',
   '<label>Membership<select id="cs-plan"><option value="advanced_daily">Advanced · 24 hours</option><option value="advanced_weekly">Advanced · 7 days</option><option value="master_daily">Master · 24 hours</option><option value="master_weekly">Master · 7 days</option></select></label>',
-  '<p class="cs-muted">Your enquiry goes to the Cedar owner. No payment is collected and no plan is activated. Never send passwords, card details or PINs.</p>',
-  '<label>Message (optional)<textarea id="cs-membership-note" rows="3" maxlength="1500"></textarea></label><button type="submit">Send private request</button></form></details>',
+  '<p class="cs-muted">Cedar reviews membership requests manually. Submitting a request does not charge you or guarantee approval. Any applicable payment instructions will follow the review.</p>',
+  '<label>Reason for requesting this plan<textarea id="cs-membership-note" rows="3" maxlength="1500" required></textarea></label><button type="submit">Send private request</button></form></details>',
   '<details id="cs-new"><summary>＋ New support request</summary><form id="cs-new-form">',
   '<label>Subject<input id="cs-subject" maxlength="140" required minlength="5" placeholder="e.g. Manual payment pending"></label>',
   '<label>What happened?<textarea id="cs-description" rows="4" minlength="2" maxlength="3000" required placeholder="Describe your question or appeal"></textarea></label>',
@@ -79,6 +79,19 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
  const select=get("cs-plan") as HTMLSelectElement,note=get("cs-membership-note") as HTMLTextAreaElement;
  const send=membershipForm.querySelector<HTMLButtonElement>("button")!,details=get("cs-membership") as HTMLDetailsElement;
  if(Array.from(select.options).some(x=>x.value===initialMembership)){select.value=initialMembership;details.open=true;}
+ const planDetails=get("cs-plan-details");
+ void request("/api/coach-account").then(data=>{
+  if(dead)return;
+  const plans=(Array.isArray(data.plans)?data.plans:[]).filter((item:{id:string})=>["lite","advanced","master"].includes(item.id));
+  const currentName=data.displayTier==="ultra"?"Owner membership":plans.find((item:{id:string})=>item.id===data.tier)?.name;
+  if(currentName)planDetails.append(el("p","Current membership: "+currentName));
+  for(const item of plans){
+   const price=item.id==="lite"?"Free":item.priceMinor==null?"Price not configured • gifts may be available":
+     new Intl.NumberFormat(undefined,{style:"currency",currency:item.currency}).format(item.priceMinor/100);
+   planDetails.append(el("h3",item.name+" · "+price));
+   planDetails.append(el("p",item.dailyMessages+" coaching messages · "+item.dailyCredits+" credits · "+item.dailyDeepReviews+" deep reviews · "+Math.floor(item.dailyVoiceSeconds/60)+" min neural voice allowance per day"));
+  }
+ }).catch(()=>{if(!dead)planDetails.textContent="Plan details are temporarily unavailable.";});
  let key="",plan="";
  membershipForm.addEventListener("submit",event=>{
   event.preventDefault();if(send.disabled)return;
@@ -87,7 +100,9 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
   void (async()=>{try{
    const result=await request("/api/cedar-support",{action:"membership_request",plan,requestId:key,message:note.value});
    if(dead)return;key="";note.value="";details.open=false;await load();await open(result.ticketId);
-   notice("Request received. Check this private conversation for replies. Do not send money yet.");
+   notice(result.duplicate
+    ? "You already have a pending request for this membership. Check your private conversation for updates."
+    : "Your upgrade request has been received. We aim to review it within two to three working days. Check this private conversation for updates.");
   }catch(e){if(!dead)notice(e instanceof Error?e.message:"Request unavailable. Retry this request.");}
   finally{send.disabled=false;select.disabled=false;}})();
  });
