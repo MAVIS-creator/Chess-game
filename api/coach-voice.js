@@ -11,7 +11,7 @@ export default async function handler(req,res){
  if(process.env.COACH_NEURAL_VOICE_ENABLED!=='1')return sendJson(res,503,{fallback:true,error:'Enhanced voice is inactive. Browser voice remains available.'});
  let p;try{p=typeof req.body==='string'?JSON.parse(req.body):req.body;}catch{return sendJson(res,400,{error:'Invalid voice turn.'});}
  const gpuAction=p?.action==='prepare_expressive'||p?.action==='expressive_status';
- if(!allowRequest(user.id,gpuAction?'gpu-status':'voice',gpuAction?12:4,60000))
+ if(!allowRequest(user.id,gpuAction?'gpu-status':'voice',gpuAction?12:20,60000))
   return sendJson(res,429,{error:'Please wait before another voice request.'});
  const preparing=p?.action==='prepare';
  if(!preparing&&!gpuAction&&(typeof p?.text!=='string'||!p.text.trim()||p.text.length>600))return sendJson(res,400,{error:'Voice text must be 1–600 characters.'});

@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import { reviewHeaders, type ReviewHeaders } from "./coachReview";
 
 export type CoachMessage = { role: "student" | "coach"; text: string };
 export type SavedCoachChat = {
@@ -10,6 +11,8 @@ export type SavedCoachChat = {
   initialFen: string;
   ply: number;
   gameTitle: string;
+  headers?:ReviewHeaders;
+  studentColour?:"white"|"black"|"unknown";
 };
 
 const MAX_CHATS = 20;
@@ -73,7 +76,9 @@ export class CoachHistoryStore {
           moves,
           initialFen: candidate.initialFen,
           ply: Number.isInteger(candidate.ply) ? Math.max(0, Math.min(candidate.ply!, moves.length)) : moves.length,
-          gameTitle: candidate.gameTitle.slice(0, 100)
+          gameTitle: candidate.gameTitle.slice(0, 100),
+          headers:reviewHeaders(candidate.headers||{}),
+          studentColour:candidate.studentColour==="white"||candidate.studentColour==="black"?candidate.studentColour:"unknown"
         });
       }
       return chats.sort((a, b) => b.updatedAt - a.updatedAt);

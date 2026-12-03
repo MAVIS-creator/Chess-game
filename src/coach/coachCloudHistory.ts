@@ -1,10 +1,11 @@
 import { Chess } from "chess.js";
 import { supabase } from "../auth/supabase";
 import type { SavedCoachChat, CoachMessage } from "./coachHistory";
+import { reviewHeaders } from "./coachReview";
 
 type ConversationRow = {
   id: string; title: string; updated_at: string; initial_fen: string | null;
-  game_title: string; replay_moves: unknown; replay_ply: number;
+  game_title: string; replay_moves: unknown; replay_ply: number; pgn?:string;
 };
 type MessageRow = {
   conversation_id: string; message_seq: number | null;
@@ -24,7 +25,7 @@ export class CoachCloudHistory {
   async list(): Promise<SavedCoachChat[]> {
     if (!supabase) return [];
     const { data, error } = await supabase.from("coach_conversations")
-      .select("id,title,updated_at,initial_fen,game_title,replay_moves,replay_ply")
+      .select("id,title,updated_at,initial_fen,game_title,replay_moves,replay_ply,pgn")
       .eq("user_id", this.userId)
       .order("updated_at", { ascending: false }).limit(20);
     if (error) throw new Error("Cloud chat list unavailable");
@@ -58,12 +59,14 @@ export class CoachCloudHistory {
         catch { valid = false; break; }
       }
       if (!valid) continue;
+      let headers={};let studentColour:"white"|"black"|"unknown"="unknown";
+      if(row.pgn&&row.pgn.length<=200000)try{const imported=new Chess();imported.loadPgn(row.pgn);const h=imported.getHeaders();headers=reviewHeaders(h);studentColour=h.CedarStudySide==="white"||h.CedarStudySide==="black"?h.CedarStudySide:"unknown";}catch{/* Legacy archive. */}
       chats.push({
         id: row.id, label: row.title.slice(0, 55),
         updatedAt: Date.parse(row.updated_at) || 0, initialFen,
         messages: byId.get(row.id) || [], moves,
         ply: Math.min(Math.max(0, row.replay_ply || 0), moves.length),
-        gameTitle: row.game_title || "Exploration board"
+        gameTitle: row.game_title || "Exploration board",headers,studentColour
       });
     }
     return chats;
@@ -76,6 +79,8 @@ export class CoachCloudHistory {
     for (const san of chat.moves.slice(0,chat.ply)) chess.move(san);
     const currentFen=chess.fen();
     for (const san of chat.moves.slice(chat.ply)) chess.move(san);
+    for(const [k,v] of Object.entries(chat.headers||{}))if(typeof v==="string")chess.setHeader(k,v);
+    if(chat.studentColour&&chat.studentColour!=="unknown")chess.setHeader("CedarStudySide",chat.studentColour);
     const { error } = await supabase.from("coach_conversations").upsert({
       id: chat.id, user_id: this.userId, title: chat.label.slice(0, 55),
       mode: "teach", source: "coach_arena",

@@ -17,6 +17,7 @@ import { mountCoachPaymentControls, type CoachPaymentProduct } from "./coachPaym
 import { CoachLiveVoice } from "./coachLiveVoice";
 import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
 import { saveImportedCoachGame, listImportedCoachGames } from "./importedGames";
+import { questionIntent, reviewGame, reviewHeaders, reviewSummary, legalMoveFromUci, type ReviewHeaders, type GameReview } from "./coachReview";
 import "./coach.css";
 
 const PIECE_ROLES: Record<string, PieceRole> = {
@@ -54,6 +55,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
 
   let title = "Exploration board";
   let studentColour: "white" | "black" | "unknown" = "unknown";
+  let importedHeaders:ReviewHeaders={};
+  let reviewCache:{key:string;value:GameReview}|null=null;
+  let activeQuestion:AbortController|null=null;
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
   const cloudHistory = new CoachCloudHistory(playerId);
@@ -63,13 +67,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     text: "Welcome to Coach Arena! Import a PGN or move the pieces. I can explain chess concepts and use Stockfish to suggest a move."
   }];
   const gameAt = () => {
-    // Preserve full history in training games for repetition and draw rules.
-    if(coachedMatch){
-      const game=new Chess(fens[0]);
-      for(const san of moves.slice(0,ply))game.move(san);
-      return game;
-    }
-    return new Chess(fens[ply]);
+    const game=new Chess(fens[0]);
+    for(const san of moves.slice(0,ply))game.move(san);
+    return game;
   };
   root.innerHTML = [
     '<main class="cedar-coach-shell">',
@@ -79,7 +79,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
-    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review game sample</button><button id="coach-batch-cancel" hidden>Cancel review</button></div>',
+    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<div class="coach-moves" id="coach-moves"></div>',
     '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
@@ -110,6 +110,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<label>Which tactic attacks two targets at once?<select id="coach-placement-2"><option value="">Choose</option><option value="0">A pin</option><option value="1">A fork</option></select></label>',
     '<label>What often decides a king-and-pawn ending?<select id="coach-placement-3"><option value="">Choose</option><option value="1">King activity and opposition</option><option value="0">Castling rights</option></select></label></details>',
     '<p id="coach-setup-status" role="status"></p><div class="coach-setup-actions"><button type="button" id="coach-setup-close">Close</button><button type="submit">Save preferences</button></div></form></dialog>',
+    '<p id="coach-turn-status" class="coach-turn-status" role="status" aria-live="polite"></p>',
     '<div id="coach-messages" class="coach-messages" aria-live="polite"></div>',
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
@@ -280,7 +281,6 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (current()) {
       byId("coach-wallet-summary").textContent = "AI credits · checking…";
       byId<HTMLButtonElement>("coach-account-refresh").disabled=true;
-      voiceReady = false;
     }
     try {
       const headers=await getApiAuthHeaders();
@@ -295,6 +295,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         voicePreparation = voice.neuralVoicePreparation === true;
         expressiveReady = voice.neuralVoiceModes?.includes("expressive") === true;
         expressivePreparation = voice.expressivePreparation === true;
+        if(readAloud.checked||liveVoice?.active)startVoicePreparation();
       }
     } catch {
       if (current()) {
@@ -337,7 +338,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     initialFen: fens[0],
     moves: moves.slice(0, 400),
     ply,
-    gameTitle: title
+    gameTitle: title, headers:importedHeaders, studentColour
   } : null;
   const persistSaved = () => {
     if(!savedChatId&&(messages.some(m=>m.role==="student")||moves.length||fens[0]!==START_FEN)){
@@ -386,9 +387,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         persistSaved();
         endPractice();
         stopReadAloud();
-        conversationGeneration++;
+        conversationGeneration++;activeQuestion?.abort();batchAbort?.abort();
         savedChatId = chat.id;
-        studentColour="unknown";
+        studentColour=chat.studentColour||"unknown";importedHeaders=chat.headers||{};reviewCache=null;
         fens = rebuilt;
         moves = chat.moves.slice();
         title = chat.gameTitle;
@@ -409,10 +410,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         if (savedChatId === chat.id) {
           endPractice();
           stopReadAloud();
-          conversationGeneration++;
+          conversationGeneration++;activeQuestion?.abort();batchAbort?.abort();
           savedChatId=null;
           messages.splice(0,messages.length,{role:"coach",text:"Start a new question or practice game."});
-          fens=[START_FEN];moves=[];title="Exploration board";studentColour="unknown";
+          fens=[START_FEN];moves=[];title="Exploration board";studentColour="unknown";importedHeaders={};reviewCache=null;
           goto(0);renderChat();
         }
         historyStore.delete(chat.id);
@@ -454,9 +455,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     persistSaved();
     endPractice();
     stopReadAloud();
-    conversationGeneration++;
+    conversationGeneration++;activeQuestion?.abort();batchAbort?.abort();
     savedChatId = null;
-    studentColour="unknown";
+    studentColour="unknown";importedHeaders={};reviewCache=null;byId("coach-review-results").hidden=true;
     messages.splice(0, messages.length, {
       role: "coach",
       text: "New Coach Arena chat. Let's explore a chess position or review a completed game."
@@ -541,7 +542,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     stopReadAloud();
     delete audioStatus.dataset.firstPlaybackMs;
     delete audioStatus.dataset.voiceMode;
-    if (!voiceReady || neuralPreparation || text.length > 600) {
+    if (!voiceReady) {
       audioStatus.textContent = "Using device speech";
       sayOnDevice(text);
       return;
@@ -558,7 +559,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (readAloudTurn === turn) audioStatus.textContent = "Playback complete";
     }).catch(error => {
       if (turn.signal.aborted || readAloudTurn !== turn) return;
-      if (error instanceof NeuralVoiceError) showUsageNotice(error.code);
+      if (error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       const started = error instanceof NeuralVoiceError && error.played;
       audioStatus.textContent = started ? "Playback stopped" : "Using device speech";
       if (!started) sayOnDevice(text);
@@ -613,28 +614,31 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const reviewPracticeMove = async (before: string, after: string, san: string) => {
     const quiet=()=>!chatBusy&&!liveVoice?.turnInProgress&&!readAloudTurn&&!window.speechSynthesis?.speaking
       &&byId<HTMLInputElement>("coach-practice-commentary").checked;
-    if(busy||!quiet()||performance.now()-lastPracticeEvaluation<18000)return;
-    const snapshot=version;
-    const request={depth:14,multiPv:1,moveTimeMs:850,timeoutMs:3000};
+    if(busy||!byId<HTMLInputElement>("coach-practice-commentary").checked||performance.now()-lastPracticeEvaluation<1500)return;
+    const snapshot=version, generation=matchGeneration;
+    const request={depth:13,multiPv:1,moveTimeMs:500,timeoutMs:2500};
     lastPracticeEvaluation=performance.now();
     busy=true;
     try{
       const initial=await engine.analyzeLocalPosition({...request,fen:before});
-      if(dead||version!==snapshot||!coachedMatch)return;
+      if(dead||generation!==matchGeneration||!coachedMatch)return;
       const played=await engine.analyzeLocalPosition({...request,fen:after});
-      if(dead||version!==snapshot||!coachedMatch||!quiet()||performance.now()-lastCommentary<12000)return;
+      if(dead||generation!==matchGeneration||!coachedMatch)return;
       const best=initial.candidates.find(candidate=>candidate.move===initial.bestMove);
       const replyMove=played.candidates.find(candidate=>candidate.move===played.bestMove);
       if(!best||!replyMove||best.depth<12||replyMove.depth<12||best.mateIn!==null||replyMove.mateIn!==null)return;
       // Scores are measured from the side to move. The second FEN belongs to the opponent.
-      if(best.score+replyMove.score<250)return;
+      const loss=best.score+replyMove.score;
+      if(loss<180)return;
       const board=new Chess(before);
       const uci=initial.bestMove;
       const alternative=board.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
       if(!alternative||alternative.san===san)return;
       lastCommentary=performance.now();
       lastCommentedVersion=snapshot;
-      reply("Stockfish found a large evaluation drop after "+san+". It preferred "+alternative.san+" at this search depth. Think about what changed in the opponent's threats.");
+      const counter=legalMoveFromUci(after,played.bestMove);
+      const teaching="Let’s revisit "+san+". "+(counter?.captured?"The opponent can capture on "+counter.to+" with "+counter.san+". ":counter?"The opponent has "+counter.san+" available. ":"")+"What changed in your position? Stockfish preferred "+alternative.san+". "+(loss>=250?"That is worth reviewing before your next move.":"It may be a better plan.");
+      if(quiet()&&version===snapshot)reply(teaching);else {messages.push({role:"coach",text:teaching});renderChat();}
     }catch{ /* A missing or expired search is not grounds for a move verdict. */ }
     finally{busy=false;}
   };
@@ -696,7 +700,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
               moves.push(m.san); fens.push(now.fen());
               if(!coachedMatch)title = "Exploration board";
               goto(ply + 1);
-              if(coachedMatch){commentOnPracticeMove(m,now);void playOpponent();}
+              if(coachedMatch){if(now.isGameOver())commentOnPracticeMove(m,now);void playOpponent();}else if(importedHeaders.Result){importedHeaders={};reviewCache=null;byId("coach-review-results").hidden=true;}
               return;
             }
           } catch { /* Keep board unchanged for illegal moves. */ }
@@ -754,7 +758,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       game.move({from:move.from,to:move.to,promotion:move.promotion});
       moves.push(move.san);fens.push(game.fen());
       goto(moves.length);
-      commentOnPracticeMove(move,game);
+      if(game.isGameOver())commentOnPracticeMove(move,game);
       if(!game.isGameOver()){
         byId("coach-match-status").textContent="Your turn · ask Cedar for a hint or play a move.";
         const previousPly=moves.length-2;
@@ -801,17 +805,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         nextMoves.push(played.san);
         nextFens.push(replay.fen());
       }
-      if (!nextMoves.length) throw Error("No moves");
-      persistSaved();endPractice();stopReadAloud();conversationGeneration++;savedChatId=null;
+      if (!nextMoves.length||nextMoves.length>400) throw Error("Game must contain 1–400 legal plies");
+      persistSaved();endPractice();stopReadAloud();conversationGeneration++;activeQuestion?.abort();batchAbort?.abort();savedChatId=null;
       messages.splice(0,messages.length,{role:"coach",text:"Let's review this completed game."});
       moves = nextMoves; fens = nextFens;
-      studentColour = colour;
+      studentColour = colour;importedHeaders=reviewHeaders(headers);reviewCache=null;byId("coach-review-results").hidden=true;
       title = [headers.White, headers.Black].filter(Boolean).join(" vs ") || "Imported game";
       goto(moves.length);
       notify("Loaded " + moves.length + " plies. " + title);
-      reply(colour === "unknown"
-        ? "Your game is loaded. Which player were you, White or Black?"
-        : "Your game is loaded. You played " + colour + ". Let's review your key decisions.");
+      const recorded=importedHeaders.Result==="1/2-1/2"?" The recorded result is a draw.":importedHeaders.Result==="1-0"?" White won the recorded game.":importedHeaders.Result==="0-1"?" Black won the recorded game.":"";
+      reply("Game loaded."+recorded+(colour==="unknown"?" Which side would you like to study, White or Black?":" We’ll study "+colour+"’s decisions."));
     } catch { notify("Could not parse PGN. Check its format and try again."); }
   };
   // A game opened from the Cedar Account Hub is passed once through session
@@ -831,7 +834,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   } catch { /* Continue with the normal study board when session storage is blocked. */ }
 
   const analyze = async (signal?:AbortSignal) => {
-    if (busy) return;
+    if (busy) {reply("I’m checking another position. I can review this position after that search.");return;}
     const game = gameAt();
     if (game.isGameOver()) { reply("This game has finished. Rewind to a position you'd like to analyze."); return; }
     busy = true;
@@ -840,7 +843,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     byId("coach-engine-status").textContent = "♟ Stockfish 19 • analyzing…";
     try {
       const result = await engine.analyzePosition({ fen, depth: 14, multiPv: 3, moveTimeMs: 1100, timeoutMs: 4200 });
-      if (dead || v !== version) return;
+      if (dead || signal?.aborted || v !== version) return;
       const uci = result.bestMove;
       const proof = new Chess(fen);
       const legalMove = proof.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
@@ -848,7 +851,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       best = { from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, san: legalMove.san };
       byId("coach-engine-status").textContent = "♟ " + (result.source || "Stockfish 19") + " • " + legalMove.san;
       renderBoard();
-      reply("Stockfish suggests " + legalMove.san + ". The green highlighted squares show the proposed move. Try exploring the continuation on the board.");
+      const candidate=result.candidates.find(x=>x.move===uci);
+      const next=new Chess(fen);next.move(legalMove.san);
+      const counter=candidate?.pv[1]&&legalMoveFromUci(next.fen(),candidate.pv[1]);
+      reply("Try "+legalMove.san+". "+(legalMove.captured?"It captures on "+legalMove.to+". ":next.isCheck()?"It gives check. ":"Look at what the piece on "+legalMove.to+" controls. ")+(counter?"One possible reply is "+counter.san+". ":"")+"Can you see what that changes? Stockfish’s recommendation is highlighted on the board.");
     } catch {
       if (!dead && !signal?.aborted && v === version) reply("The engine is unavailable right now. Try again or continue studying the moves locally.");
     } finally {
@@ -863,19 +869,40 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (/opening|center|develop/.test(lower)) return "In the opening, control the center, develop your minor pieces, and keep your king safe. Your plan should fit the current position.";
     if (/castle/.test(lower)) return "Castling protects your king and helps connect the rooks. You cannot castle out of, through, or into check.";
     if (/stalemate/.test(lower)) return "Stalemate means a player has no legal move but their king is not in check, so the result is a draw.";
-    return "I can offer local chess explanations and Stockfish move suggestions. Open-ended conversations require the optional, authenticated AI service.";
+    return "The online coach couldn’t complete this reply. I can still help with the board: ask for a hint, a position review or a chess concept.";
+  };
+  const turnStatus=()=>byId("coach-turn-status");
+  const showReview=(review:GameReview)=>{
+    const pane=byId("coach-review-results");pane.replaceChildren();pane.hidden=false;
+    const summary=document.createElement("p");summary.textContent=reviewSummary(review,importedHeaders.Result);pane.append(summary);
+    for(const point of review.points){const button=document.createElement("button");button.type="button";button.textContent="Move "+Math.ceil(point.ply/2)+(point.ply%2?" White: ":" Black: ")+point.san+" → "+point.alternative;
+      button.onclick=()=>{if(coachedMatch)return;goto(point.ply-1);const legal=gameAt().move(point.alternative);best={from:legal.from,to:legal.to,san:legal.san};renderBoard();};pane.append(button);}
+  };
+  const getReview=async(signal:AbortSignal)=>{
+    if(coachedMatch||!moves.length) return null;
+    const key=JSON.stringify([fens[0],moves]);
+    if(reviewCache?.key===key)return reviewCache.value;
+    const generation=conversationGeneration;
+    const result=await reviewGame(fens[0],moves.slice(),signal,(n,total)=>{if(!dead&&!signal.aborted&&generation===conversationGeneration)turnStatus().textContent="Reviewing game: "+n+" / "+total+" moves…";});
+    if(signal.aborted||dead||generation!==conversationGeneration)return null;
+    if(result.complete)reviewCache={key,value:result};showReview(result);return result;
   };
   const ask = async (question: string, signal?:AbortSignal) => {
     const requestedAt = performance.now();
     const q = question.trim().slice(0, 500);
-    if (!q || chatBusy || dead) return;
+    if (!q || dead || signal?.aborted) return;
+    if(chatBusy){byId<HTMLInputElement>("coach-question").value=q;turnStatus().textContent="Cedar is finishing your previous question. Your next question is kept in the input.";return;}
     if (!liveVoice?.active) stopReadAloud();
+    const side=/^(?:i(?:[’\x27]m| am)|i (?:played|play|was)|study)\s+(?:as\s+)?(white|black)[.! ]*$/i.exec(q);
+    if(side&&!coachedMatch)studentColour=side[1].toLowerCase() as "white"|"black";
     const generation=conversationGeneration;
     const context = messages.slice(-8).map(item => ({ role: item.role, text: item.text.slice(0, 400) }));
     const submitted: Message = { role: "student", text: q };
     messages.push(submitted);
     renderChat();
     byId<HTMLInputElement>("coach-question").value = "";
+    if(side&&!coachedMatch){reply("Got it. We’ll look at the game from "+studentColour+"’s perspective."+(importedHeaders.Result==="1/2-1/2"?" The game is recorded as a draw.":"")+" Which moment would you like to understand?");return;}
+    const intent=questionIntent(q,Boolean(importedHeaders.Result&&importedHeaders.Result!=="*"));
     // Identity questions do not require a paid provider call or theory retrieval.
     if (/^(?:(?:hi|hello|hey)[,!. ]+)?(?:what(?: is|'s) your name|who are you|what are you called|tell me your name|introduce yourself|are you cedar(?: ai)?)[?.! ]*$/i.test(q)) {
       reply("I'm Cedar AI, your personal AI chess coach. I can help you understand positions, review games, and improve your chess skills. What would you like to work on?");
@@ -889,76 +916,90 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const queryVersion = version;
     chatBusy = true;
     byId<HTMLButtonElement>("coach-send").disabled = true;
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => abort.abort(), 18_000);
+    const abort=new AbortController();activeQuestion=abort;
     const cancel=()=>abort.abort();signal?.addEventListener("abort",cancel,{once:true});
+    if(signal?.aborted)abort.abort();
+    const current=()=>!dead&&!abort.signal.aborted&&generation===conversationGeneration;
+    let timer:number|undefined,review:GameReview|null=null;
+    const fallback=async()=>{
+      if(!current())return;
+      if(review){reply(reviewSummary(review,importedHeaders.Result),requestedAt);return;}
+      if(intent==="position"){
+        if(queryVersion!==version){turnStatus().textContent="The board changed. I’ll use the current position.";}
+        await analyze(abort.signal);return;
+      }
+      reply(offlineExplanation(q),requestedAt);
+    };
     try {
-      const headers = await getApiAuthHeaders();
-      if (headers.Authorization) {
-        let response = await fetch("/api/coach", {
-          method: "POST", headers, signal: abort.signal,
-          body: JSON.stringify({
-            question: q,
-            fen: queryFen, focus,
-            historyStartFen: fens[Math.max(0, ply - 24)],
-            level:automaticLevel?estimatedLevel:level,
-            style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
-            assistedPractice:coachedMatch,
-            autoCoaching:automaticLevel||automaticStyle,
-            expressiveVoice: Boolean(wantsExpressive() && (liveVoice?.active || readAloud.checked) && voiceReady && expressiveReady),
-            studentColour,
-            modelKey: routeModel(),
-            reasoningEffort: reasoningFor(q),
-            requestKey: crypto.randomUUID(),
-            recentMoves: moves.slice(Math.max(0, ply - 24), ply),
-            bestMove: best ? best.from + best.to : null,
-            dialogue: context
-          })
-        });
-        if (!response.ok && [403, 429, 503].includes(response.status) && !abort.signal.aborted) {
-          const problem = await response.clone().json().catch(() => null);
-          if (!dead && !signal?.aborted && generation === conversationGeneration && showUsageNotice(problem?.code)) {
-            const input = byId<HTMLInputElement>("coach-question");
-            if (!input.value) input.value = q;
-            const index = messages.indexOf(submitted);
-            if (index >= 0) messages.splice(index, 1);
-            renderChat();
-            return;
-          }
-          response = await fetch("/api/coach", {
-            method: "POST", headers, signal: abort.signal,
-            body: JSON.stringify({ action: "theory", question: q })
-          });
-        }
-        if (dead || signal?.aborted || generation!==conversationGeneration) return;
-        if (response.ok) {
-          const result = await response.json() as { answer?: string };
-          if (generation===conversationGeneration&&typeof result.answer === "string" && result.answer.trim()) {
-            if(queryVersion!==version){
-              notify("The board changed while Cedar was analyzing. Ask again for the current position.");
-              return;
-            }
-            reply(result.answer.trim().slice(0, 1800), requestedAt);
-            void refreshAccount();
-            return;
-          }
-        }
+      turnStatus().textContent=intent==="game"?"Reviewing your game…":intent==="position"?"Looking at the board…":"Thinking…";
+      if(intent==="game"&&!coachedMatch&&moves.length){
+        if(batchAbort){reply("I’m already reviewing this game. The turning points will appear above the board.");return;}
+        batchAbort=abort;byId("coach-batch-cancel").hidden=false;
+        review=await getReview(abort.signal);
+        if(batchAbort===abort){batchAbort=null;byId("coach-batch-cancel").hidden=true;}
+        if(!current())return;
       }
-      if (!dead && !signal?.aborted && generation===conversationGeneration) reply(offlineExplanation(q));
-    } catch {
-      if (!dead && !signal?.aborted && generation===conversationGeneration) reply(offlineExplanation(q));
-    } finally {
-      window.clearTimeout(timer);
+      timer=window.setTimeout(()=>abort.abort(),26000);
+      const headers=await getApiAuthHeaders();
+      if(!current())return;
+      if(!headers.Authorization){turnStatus().textContent="Session unavailable · local coaching";await fallback();return;}
+      const response=await fetch("/api/coach",{
+        method:"POST",headers,signal:abort.signal,
+        body:JSON.stringify({
+          question:q,fen:queryFen,focus,
+          historyStartFen:fens[Math.max(0,ply-24)],
+          level:automaticLevel?estimatedLevel:level,style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
+          assistedPractice:coachedMatch,autoCoaching:automaticLevel||automaticStyle,
+          expressiveVoice:Boolean(wantsExpressive()&&(liveVoice?.active||readAloud.checked)&&voiceReady&&expressiveReady),
+          voiceConversation:Boolean(liveVoice?.active||readAloud.checked),
+          studentColour,modelKey:routeModel(),reasoningEffort:reasoningFor(q),requestKey:crypto.randomUUID(),
+          recentMoves:moves.slice(Math.max(0,ply-24),ply),bestMove:best?best.from+best.to:null,dialogue:context,
+          gameContext:{initialFen:fens[0],moves:moves.slice(0,400),ply,headers:importedHeaders},
+          reviewPlies:review?.points.slice(0,2).map(p=>p.ply)||[]
+        })
+      });
+      if(!current())return;
+      if(response.ok){
+        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string};
+        if(!current())return;
+        if(typeof result.answer==="string"&&result.answer.trim()){
+          if(queryVersion!==version&&intent==="position"){
+            reply("About the position you asked about before the board changed: "+result.answer.trim().slice(0,1650),requestedAt);
+          }else reply(result.answer.trim().slice(0,1800),requestedAt);
+          turnStatus().textContent=result.engineVerified?"Online coach · Stockfish evidence":"Online coach";
+          return;
+        }
+      }else{
+        const problem=await response.json().catch(()=>null);
+        if(!current())return;
+        const code=problem?.code;
+        if(["daily_chat_limit","daily_deep_review_limit","insufficient_credits"].includes(code)&&showUsageNotice(code)){
+          const input=byId<HTMLInputElement>("coach-question");if(!input.value)input.value=q;
+          const index=messages.indexOf(submitted);if(index>=0)messages.splice(index,1);renderChat();
+          turnStatus().textContent="Plan allowance reached";return;
+        }
+        turnStatus().textContent=code==="temporarily_busy"?"Another service turn is finishing · local coaching":
+          code==="provider_rate_limit"?"AI provider at capacity · local coaching":
+          code==="request_rate_limit"?"Request limit · local coaching":
+          code==="settlement_pending"?"Previous turn accounting pending · local coaching":
+          response.status===401?"Session expired · local coaching":"Online coach unavailable · local coaching";
+      }
+      await fallback();
+    }catch{
+      if(!dead&&generation===conversationGeneration&&!signal?.aborted){
+        // A timed-out online response must not be silently dropped.
+        if(abort.signal.aborted){turnStatus().textContent="Online request timed out. Your question remains in the chat.";reply("I couldn’t finish the online response in time. Ask again, or select a local position review.",requestedAt);}
+        else{turnStatus().textContent="Connection interrupted · local coaching";await fallback();}
+      }
+    }finally{
+      if(timer!==undefined)window.clearTimeout(timer);
       signal?.removeEventListener("abort",cancel);
-      chatBusy = false;
-      if (!dead) {
-        byId<HTMLButtonElement>("coach-send").disabled = false;
-        void refreshAccount();
-      }
+      if(batchAbort===abort){batchAbort=null;if(!dead)byId("coach-batch-cancel").hidden=true;}
+      if(activeQuestion===abort){activeQuestion=null;chatBusy=false;if(!dead){byId<HTMLButtonElement>("coach-send").disabled=false;void refreshAccount();}}
     }
   };
 
- 
+
   liveVoice = new CoachLiveVoice(
     async (spokenText,signal) => {
       const repliesBefore = messages.filter(m => m.role === "coach").length;
@@ -975,12 +1016,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
     },
-    () => voiceReady ? (text, signal) => speakNeural(text, signal, voicePreference()).catch(error => {
-      if (!signal.aborted && error instanceof NeuralVoiceError) showUsageNotice(error.code);
+    () => voiceReady ? (text, signal) => speakNeural(text, signal, voicePreference(),mode=>{
+      if(!signal.aborted){byId("coach-live-status").textContent=mode==="expressive"?"Speaking · Chatterbox":"Speaking · Kokoro";audioStatus.dataset.voiceMode=mode;}
+    }).catch(error => {
+      if (!signal.aborted && error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       throw error;
     }) : null
   );
-  byId("coach-live-interrupt").addEventListener("click",()=>{ stopReadAloud(); audioStatus.textContent = "Playback stopped"; liveVoice?.interrupt(); });
+  byId("coach-live-interrupt").addEventListener("click",()=>{ activeQuestion?.abort();stopReadAloud(); audioStatus.textContent = "Playback stopped"; liveVoice?.interrupt(); });
   byId("coach-live-toggle").addEventListener("click", () => {
     if (liveVoice?.active) {liveVoice.stop();if(!readAloud.checked)expressiveTurn?.abort();}
     else {
@@ -1130,19 +1173,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
   byId('coach-batch-cancel').addEventListener('click',()=>batchAbort?.abort());
   byId('coach-batch').addEventListener('click',async()=>{
-    if(batchAbort)return;batchAbort=new AbortController();byId('coach-batch-cancel').hidden=false;
-    const game=new Chess(fens[0]);for(const san of moves)game.move(san);const before=version;let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
-    try{const headers=await getApiAuthHeaders();const response=await fetch('/api/coach-batch',{method:'POST',headers,signal:batchAbort.signal,body:JSON.stringify({pgn:game.pgn(),requestKey:crypto.randomUUID()})});
-      if(!response.ok||!response.body)throw Error('Bounded review unavailable; single-position study remains available.');reader=response.body.getReader();const decoder=new TextDecoder();let pending='';
-      while(true){const part=await reader.read();if(part.done)break;pending+=decoder.decode(part.value,{stream:true});let end;
-        while((end=pending.indexOf('\n'))>=0){const row=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);if(dead||before!==version)continue;
-          if(row.type==='position')reply('Sampled ply '+row.ply+' ('+row.played+'): Stockfish19 suggests '+String(row.evidence.best_move_uci)+'. Search-limited evidence; not a blunder verdict.');
-          else notify(row.notice||'Review stopped.');
-        }
-      }
-    }catch(e){if(!dead)notify(batchAbort.signal.aborted?'Review cancelled.':e instanceof Error?e.message:'Review stopped');}
-    finally{await reader?.cancel().catch(()=>{});batchAbort=null;byId('coach-batch-cancel').hidden=true;}
+    if(batchAbort||chatBusy)return;
+    if(coachedMatch){turnStatus().textContent="Finish practice or select Explore before reviewing the game.";return;}
+    if(!moves.length){turnStatus().textContent="Import or play a game first.";return;}
+    const controller=new AbortController();batchAbort=controller;byId('coach-batch-cancel').hidden=false;
+    try{const result=await getReview(controller.signal);if(result&&!dead&&!controller.signal.aborted){turnStatus().textContent="Game review complete";reply(reviewSummary(result,importedHeaders.Result));}}
+    catch{if(!dead)turnStatus().textContent="Review stopped. Try again when ready.";}
+    finally{if(batchAbort===controller){batchAbort=null;if(!dead)byId('coach-batch-cancel').hidden=true;}}
   });
+
 
   byId("coach-find-videos").addEventListener("click", async () => {
     const button = byId<HTMLButtonElement>("coach-find-videos");
@@ -1364,7 +1403,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(cloudHistory.available)queue.put(finalChat);
     }
     window.removeEventListener("online",onOnline);
-    endPractice();stopReadAloud();conversationGeneration++;
+    endPractice();stopReadAloud();conversationGeneration++;activeQuestion?.abort();batchAbort?.abort();
     if(cloudHistory.available)void flushCloud();
     batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
     setup.close();

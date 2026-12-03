@@ -103,7 +103,7 @@ export class CoachLiveVoice {
     const signal=this.turn.signal;const epoch=++this.epoch;
     const synth=this.neural?.();
     if(synth){
-      this.speaking=true;this.onStatus("Cedar enhanced voice · Interrupt or End to stop",true);
+      this.speaking=true;this.onStatus("Preparing Cedar voice · Interrupt or End to stop",true);
       const current=()=>this.enabled&&epoch===this.epoch&&!signal.aborted;
       const done=()=>{if(current()){this.speaking=false;this.queueListen();}};
       void synth(text,signal).then(done,error=>{
@@ -130,7 +130,7 @@ export class CoachLiveVoice {
       /samantha|jenny|aria|zira|victoria|female|ava/i.test(v.name));
     utterance.voice = preferred || voices.find(v => /^en/i.test(v.lang)) || null;
     this.speaking = true;
-    this.onStatus("Cedar is speaking · tap End to interrupt", true);
+    this.onStatus("Speaking · device speech fallback", true);
     const done = () => {
       if (!this.enabled || epoch!==this.epoch) return;
       this.speaking = false;
@@ -169,6 +169,7 @@ export class CoachLiveVoice {
         if (result && result.isFinal !== false) {
           const spoken = result[0]?.transcript?.trim();
           if (!spoken) continue;
+          this.failures=0;
           this.thinking = true;
           this.listening = false;
           this.onStatus("Thinking about your question…", true);
@@ -185,6 +186,7 @@ export class CoachLiveVoice {
       }
     };
     r.onerror = event => {
+      if(this.recognition!==r)return;
       this.listening = false;
       if (!this.enabled) return;
       const error = event?.error || "";
@@ -200,6 +202,7 @@ export class CoachLiveVoice {
       }
     };
     r.onend = () => {
+      if(this.recognition!==r)return;
       this.listening = false;
       if (this.enabled && !this.thinking && !this.speaking) this.queueListen();
     };
