@@ -22,16 +22,36 @@ if BACKEND == 'kokoro':
 elif BACKEND != 'chatterbox':
     raise ValueError('Unsupported Cedar voice backend')
 
+async def preload_gpu():
+    global preload_failed
+    try:
+        await asyncio.to_thread(load_model)
+    except Exception:
+        preload_failed = True
+        logger.exception("Chatterbox initialization failed")
+
+
 @asynccontextmanager
 async def lifespan(_app):
-    if BACKEND in ("kokoro", "chatterbox") and os.getenv("CEDAR_VOICE_SKIP_PRELOAD") != "1":
-        await asyncio.to_thread(load_model)
-    yield
+    preloading = None
+    if os.getenv("CEDAR_VOICE_SKIP_PRELOAD") != "1":
+        if BACKEND == "chatterbox" and os.getenv("CEDAR_VOICE_ASYNC_PRELOAD") == "1":
+            # The durable VM worker owns this task. Health remains available
+            # during loading, and synthesis never waits for cold initialization.
+            preloading = asyncio.create_task(preload_gpu())
+        else:
+            await asyncio.to_thread(load_model)
+    try:
+        yield
+    finally:
+        if preloading and not preloading.done():
+            preloading.cancel()
 
 
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 lock=asyncio.Lock()
 model=None
+preload_failed=False
 _conditionals_prepared=False
 _wav_cache=OrderedDict()
 _WAV_CACHE_MAX=16
@@ -60,7 +80,7 @@ def readiness():
     return Response(status_code=204 if model is not None else 503)
 
 @app.get('/health',dependencies=[Depends(authorized)])
-def health():return {'model':MODEL,'revision':REVISION,'ready':model is not None,'download_at_runtime':False}
+def health():return {'model':MODEL,'revision':REVISION,'ready':model is not None,'busy':lock.locked(),'failed':preload_failed,'download_at_runtime':False}
 
 def load_model():
     global model, _conditionals_prepared
@@ -135,6 +155,8 @@ def synthesize(text):
 @app.post('/synthesize',dependencies=[Depends(authorized)])
 async def speak(turn:Turn,request:Request):
     if hashlib.sha256(turn.text.encode()).hexdigest()!=turn.text_sha256:raise HTTPException(422,'Text identity mismatch')
+    if BACKEND == 'chatterbox' and model is None and os.getenv('CEDAR_VOICE_ASYNC_PRELOAD') == '1' and os.getenv('CEDAR_VOICE_SKIP_PRELOAD') != '1':
+        raise HTTPException(503,'Voice worker is initializing or unavailable')
     if lock.locked():raise HTTPException(429,'Voice worker busy')
     await lock.acquire()
     owned=True

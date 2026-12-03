@@ -16,5 +16,5 @@ COPY NOTICE.md /licenses/CEDAR-NOTICE.md
 COPY licenses/ /licenses/
 RUN useradd --uid 10001 --create-home cedar && chmod -R a+rX /models /service /licenses
 USER cedar
-ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CEDAR_VOICE_BACKEND=chatterbox CEDAR_MODEL_DIR=/models/chatterbox-turbo CEDAR_FEMALE_REFERENCE=/models/chatterbox-reference/af_heart_ref.wav CEDAR_VOICE_RIGHTS=/models/chatterbox-reference/voice-rights.json PYTHONDONTWRITEBYTECODE=1
+ENV CEDAR_VOICE_ASYNC_PRELOAD=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CEDAR_VOICE_BACKEND=chatterbox CEDAR_MODEL_DIR=/models/chatterbox-turbo CEDAR_FEMALE_REFERENCE=/models/chatterbox-reference/af_heart_ref.wav CEDAR_VOICE_RIGHTS=/models/chatterbox-reference/voice-rights.json PYTHONDONTWRITEBYTECODE=1
 CMD ["uvicorn","service:app","--host","0.0.0.0","--port","8080","--workers","1"]
