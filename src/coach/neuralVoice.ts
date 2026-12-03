@@ -42,7 +42,7 @@ function measure(name: string, start: number) {
 }
 
 // No cross-user audio cache or public audio URL. Playback is short WAV chunks.
-export async function speakNeural(text:string,callerSignal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
+async function speakNeuralChunk(text:string,callerSignal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
  let played=false;
  let code: string | undefined;
  const deadline = new AbortController();
@@ -96,4 +96,22 @@ export async function speakNeural(text:string,callerSignal:AbortSignal,preferenc
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
  }catch(error){throw new NeuralVoiceError(played,error,code);}
  finally{window.clearTimeout(firstAudioLimit);}
+}
+
+/** Long replies are played in order, with no repeated already-played segment. */
+export async function speakNeural(text:string,signal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
+  const chunks:string[]=[];let remaining=text.trim();
+  while(remaining.length>580){
+    let cut=remaining.lastIndexOf(". ",580);
+    if(cut<120)cut=remaining.lastIndexOf(" ",580);
+    if(cut<1)cut=580;else cut++;
+    chunks.push(remaining.slice(0,cut).trim());remaining=remaining.slice(cut).trim();
+  }
+  if(remaining)chunks.push(remaining);
+  let played=false;const started=performance.now();
+  for(const chunk of chunks){
+    if(signal.aborted)throw new NeuralVoiceError(played,new DOMException("Stopped","AbortError"));
+    try{await speakNeuralChunk(chunk,signal,preference,(mode)=>{if(!played)onPlayback?.(mode,performance.now()-started);played=true;});}
+    catch(error){throw new NeuralVoiceError(played||(error instanceof NeuralVoiceError&&error.played),error,error instanceof NeuralVoiceError?error.code:undefined);}
+  }
 }

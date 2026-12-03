@@ -60,8 +60,10 @@ export default async function handler(req,res) {
     const db=coachDb();
     if(!db)return sendJson(res,503,{error:"Mail queue unavailable"});
     try{
+      const {data:published,error:publishError}=await db.rpc("cedar_publish_expiration_reminders");
+      if(publishError)return sendJson(res,503,{error:"Expiration reminder publication unavailable"});
       const result=await sendExpiryEmailBatch(db);
-      return sendJson(res,result.configured?200:503,result);
+      return sendJson(res,result.configured?200:503,{...result,published});
     }catch{return sendJson(res,503,{error:"Mail queue unavailable"});}
   }
   if(!["GET","POST"].includes(req.method)){

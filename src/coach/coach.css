@@ -1186,3 +1186,5 @@ body.coach-mode summary:focus-visible {
   overflow-wrap: anywhere;
 }
 #coach-audio-status:empty, #coach-expressive-status:empty { display: none; }
+
+.coach-turn-status{font-size:12px;color:#315c53;margin:4px 0;min-height:1.2em;line-height:1.4}.coach-turn-status:empty{display:none}.coach-review-results{display:grid;gap:8px;padding:12px;background:#edf7f2;border:1px solid #b9d9ca;border-radius:10px;color:#143f55;font-size:13px;line-height:1.5}.coach-review-results[hidden]{display:none}.coach-review-results p{margin:0}.coach-review-results button{border:1px solid #b9d9ca;border-radius:8px;background:#fff;color:#14694c;padding:9px;text-align:left;font:inherit}.coach-bubble p{white-space:pre-wrap;overflow-wrap:anywhere}
