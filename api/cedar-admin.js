@@ -1,4 +1,5 @@
 import {createHash,timingSafeEqual} from "node:crypto";
+import {OAuth2Client} from "google-auth-library";
 import {coachDb} from "../server/cedar/_coachData.js";
 import {adminReadiness} from "../server/cedar/_adminReadiness.js";
 import {pattern as membershipPattern} from "../server/cedar/_membershipRequests.js";
@@ -17,6 +18,20 @@ const jsonBody=req=>{
   }
   return req.body && typeof req.body==="object" && !Array.isArray(req.body) ? req.body:null;
 };
+const mailOidc=new OAuth2Client();
+const mailAudience="https://chess.klyvex-studios.tech/api/cedar-admin";
+async function authorizeMailRunner(req){
+  const supplied=req.headers?.authorization;
+  if(typeof supplied!=="string"||!supplied.startsWith("Bearer ")||supplied.length>8192)return false;
+  const secret=process.env.CEDAR_MAIL_CRON_SECRET;
+  const digest=value=>createHash("sha256").update(value).digest();
+  if(secret?.length>=32&&timingSafeEqual(digest(supplied),digest("Bearer "+secret)))return true;
+  try{
+    const ticket=await mailOidc.verifyIdToken({idToken:supplied.slice(7),audience:mailAudience});
+    const claims=ticket.getPayload();
+    return claims?.email_verified===true&&claims.email==="cedar-mail-scheduler@joint-inspection-510310.iam.gserviceaccount.com";
+  }catch{return false;}
+}
 async function records(db,table,fields,limit=40){
   const {data,error}=await db.from(table).select(fields)
     .order("created_at",{ascending:false}).limit(limit);
@@ -40,11 +55,7 @@ async function listUsers(db,page=1){
 
 export default async function handler(req,res) {
   if(req.method==="POST"&&req.query?.section==="send-expiry-email"){
-    const secret=process.env.CEDAR_MAIL_CRON_SECRET;
-    const supplied=req.headers?.authorization;
-    const digest=value=>createHash("sha256").update(value).digest();
-    if(!secret||secret.length<32||typeof supplied!=="string"||
-      !timingSafeEqual(digest(supplied),digest("Bearer "+secret)))
+    if(!await authorizeMailRunner(req))
       return sendJson(res,403,{error:"Mail runner authorization required"});
     const db=coachDb();
     if(!db)return sendJson(res,503,{error:"Mail queue unavailable"});
