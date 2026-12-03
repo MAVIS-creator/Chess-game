@@ -1158,3 +1158,31 @@ body.coach-mode summary:focus-visible {
   border-radius: .65rem;
   font-weight: 700;
 }
+
+/* Voice controls: match the Coach Arena action system on desktop and mobile. */
+#coach-replay-voice {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: .65rem .9rem;
+  border: 1px solid #13795b;
+  border-radius: .65rem;
+  background: #fff;
+  color: #12694e;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+#coach-replay-voice:hover { background: #edf8f3; }
+#coach-replay-voice:focus-visible { outline: 2px solid #176ba0; outline-offset: 3px; }
+#coach-replay-voice:disabled { opacity: .6; cursor: not-allowed; }
+#coach-audio-status, #coach-expressive-status {
+  display: block;
+  padding: .35rem .5rem;
+  color: #435f70;
+  font-size: .8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#coach-audio-status:empty, #coach-expressive-status:empty { display: none; }

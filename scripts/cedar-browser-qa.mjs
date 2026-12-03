@@ -7,6 +7,10 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTA
 try{
  for(const width of [360,390,430,768,1280]){
   const page=await browser.newPage({viewport:{width,height:950}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  await page.route('**/rest/v1/coach_profiles*',async route=>{
+   if(route.request().method()==='GET')return route.fulfill({json:[]});
+   return route.fulfill({status:201,json:[]});
+  });
   await page.route('**/api/**',async route=>{
    const url=new URL(route.request().url());const path=url.pathname;
    if(path==='/api/cedar-access')return route.fulfill({json:{siteRestricted:false,coachRestricted:false,adminRole:null}});
@@ -40,11 +44,22 @@ try{
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
     const setup=page.getByRole('dialog',{name:'Set up your coach'});
-    if(!await setup.isVisible())await page.getByRole('button',{name:'Coaching preferences'}).click();
+    await setup.waitFor({timeout:10000});
+    if(await page.locator('#coach-model').count())throw Error('Manual AI model selector is still exposed');
+    if((await page.locator('#coach-reasoning option').allTextContents()).join(',')!=='Automatic,Light')throw Error('Lite reasoning choices must be restricted');
+    if((await page.locator('#coach-voice-style option').allTextContents()).join(',')!=='Natural conversation')throw Error('Lite must not expose expressive voice');
+    if(!await page.locator('#coach-game-title').textContent().then(t=>t.includes('Assisted practice')))throw Error('Coach Arena did not start in interactive practice');
     await setup.getByRole('radio',{name:/Tactics/}).check();
     const fits=await setup.evaluate(dialog=>{const rect=dialog.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1;});
     if(!fits)throw Error('Coaching setup exceeds viewport');
-    await setup.getByRole('button',{name:'Close'}).click();
+    await setup.getByRole('button',{name:'Save preferences'}).click();
+    await setup.waitFor({state:'hidden'});
+    if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar:coach-practice-preferences:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'null')?.focus==='tactics'))throw Error('Coach preferences were not saved locally');
+    await page.locator('#coach-board [data-square="e2"]').click();
+    await page.locator('#coach-board [data-square="e4"]').click();
+    await page.waitForFunction(()=>document.querySelector('#coach-ply')?.textContent==='2 / 2 plies',undefined,{timeout:15000});
+    if(await page.locator('#coach-turn').textContent()!=='White to move')throw Error('Cedar did not return the turn to the player');
+    await page.locator('#coach-reset').click();
 
     const labels=async()=>page.locator('#coach-board .coach-coordinate').allTextContents();
     const first=await labels();

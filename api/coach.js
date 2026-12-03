@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { permittedModel, beginOperation, settleOperation, inputBound } from "../server/cedar/_coachCost.js";
 import { engineEvidence,legalPv } from "../server/cedar/_coachEngine.js";
 import { voiceRoute } from "../server/cedar/_voiceRoute.js";
-import {coachProviderConfig,freeCoachProviderReady,freeCoachBody} from "../server/cedar/_coachProviders.js";
+import {coachProviderConfig,freeCoachProviderReady,freeCoachBody,coachReasoningEffort} from "../server/cedar/_coachProviders.js";
 
 const MAX_QUESTION = 500;
 const MODES = new Set(["teach", "analyze"]);
@@ -238,7 +238,7 @@ export default async function handler(req, res) {
   let errorCode = 503;
   let errorMessage = "Coach temporarily unavailable.";
   try {
-    const body=freeCoachBody(provider,configuredModel,system,context,maxOutputTokens);
+    const body=freeCoachBody(provider,configuredModel,system,context,maxOutputTokens,coachReasoningEffort(data.reasoningEffort,reservation.tier));
     providerSent=true;
     const response=await fetch(config.url,{
       method:"POST",

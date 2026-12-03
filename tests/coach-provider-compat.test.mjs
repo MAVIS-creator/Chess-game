@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {coachProviderConfig,coachProviderConfigured,vertexRequest,freeCoachProviderReady,freeCoachBody} from "../server/cedar/_coachProviders.js";
+import {coachProviderConfig,coachProviderConfigured,vertexRequest,freeCoachProviderReady,freeCoachBody,coachReasoningEffort} from "../server/cedar/_coachProviders.js";
 import {permittedModel} from "../server/cedar/_coachCost.js";
 test("existing server-side VITE credentials remain compatible, optional overrides win",()=>{
  const env={VITE_GROQ_API_KEY:"legacy-groq",VITE_OPENROUTER_API_KEY:"legacy-router",VITE_GEMINI_API_KEY:"legacy-gemini",VITE_GROQ_MODEL:"unmetered-model"};
@@ -51,4 +51,24 @@ test("free-only routes require Groq account confirmation and reject all paid mod
  assert.throws(()=>freeCoachBody("openrouter","openrouter/auto","sys",{},240),/Non-free/);
  assert.throws(()=>freeCoachBody("openrouter","openai/gpt-4.1","sys",{},240),/Non-free/);
  assert.throws(()=>freeCoachBody("gemini","gemini-2.5-flash","sys",{},240),/Non-free/);
+});
+
+test("reasoning effort is clamped to the server-verified subscription and supported by GPT-OSS",()=>{
+ assert.equal(coachReasoningEffort("high","lite"),"low");
+ assert.equal(coachReasoningEffort("high","advanced"),"medium");
+ assert.equal(coachReasoningEffort("high","master"),"high");
+ assert.equal(coachReasoningEffort("medium","ultra"),"medium");
+ assert.equal(coachReasoningEffort("high",undefined),"low");
+ assert.equal(coachReasoningEffort("invalid","ultra"),"low");
+ for(const model of ["openai/gpt-oss-20b","openai/gpt-oss-120b"]){
+  for(const effort of ["low","medium","high"]){
+   const body=freeCoachBody("groq",model,"sys",{},240,effort);
+   assert.equal(body.model,model);assert.equal(body.reasoning_effort,effort);
+   assert.equal(body.max_tokens,240);
+  }
+ }
+ assert.equal(freeCoachBody("groq","openai/gpt-oss-20b","sys",{},240).reasoning_effort,"low");
+ const router=freeCoachBody("openrouter","openrouter/free","sys",{},240,"high");
+ assert.equal(router.reasoning_effort,undefined);
+ assert.deepEqual(router.provider.max_price,{prompt:0,completion:0});
 });
