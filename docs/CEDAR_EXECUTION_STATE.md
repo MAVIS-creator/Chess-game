@@ -47,3 +47,11 @@ Based on production merge `89021e55a2306f1e1e0074dabd2ad9ef4d7431b1`. Lite remai
 Added allowance-specific Coach Arena dialogs, with draft recovery, daily deduplication and a link to plan comparison. Provider and platform failures do not show an upgrade action. Updated signed-in membership enquiries to show the hosted allowance and pricing fields, explain manual review, and continue in the user's private support thread. Fixed an undefined request-limit variable. Hosted PostgreSQL now enforces one unresolved membership request per tier for each player, including concurrent submissions.
 
 The existing request inbox, thread replies and timed grants remain in use. Automatic membership approvals, richer status transitions, notification acknowledgments, email delivery retries and scheduled reminders still require implementation. Chatterbox remains gated while private worker access and lifecycle accounting are verified.
+
+## Membership review continuation after PR #21
+
+Main baseline: `8bbd333faaa83729cb194ac8be41fb085433b500`. Added a dedicated owner review tab, pending count, complimentary timed approval, decline, and requests for information. Final decisions, existing entitlement grants, player-visible thread messages and audit events are written within one database transaction. Existing grant email behavior is reused.
+
+Supabase applied the additive membership decisions migration. The local PGlite rehearsal used a fixture grant RPC to verify owner authorization, information state, single approval, audit and blocked direct authenticated execution. No real membership or payment was created. Paid approval workflows, notification center, scheduled announcements and signed-in production verification remain open.
+
+The T4 remained terminated. The existing instance metadata includes a Docker GPU boot script with health and shutdown commands. The SSH diagnostic enabled Network Management but the immediate connectivity check returned SERVICE_DISABLED during propagation. Next, retry the diagnostic with an ephemeral workspace key, inspect guest diagnostics, and validate the existing startup path before a billed test. No GPU runtime expenditure was incurred in this continuation.

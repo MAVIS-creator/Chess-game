@@ -3,7 +3,7 @@ import "./cedarAdmin.css";
 
 type Role = "owner" | "moderator" | "support";
 type Section = "overview" | "players" | "matches" | "ai" | "plans" |
- "finance" | "support" | "knowledge" | "security" | "staff" | "audit" | "infrastructure";
+ "finance" | "membership" | "support" | "knowledge" | "security" | "staff" | "audit" | "infrastructure";
 type Data = Record<string, any>;
 const sections: Array<{key:Section;label:string;roles:Role[]}> = [
  {key:"overview",label:"Overview",roles:["owner","moderator","support"]},
@@ -13,6 +13,7 @@ const sections: Array<{key:Section;label:string;roles:Role[]}> = [
  {key:"infrastructure",label:"Infrastructure",roles:["owner"]},
  {key:"plans",label:"Plans & limits",roles:["owner"]},
  {key:"finance",label:"Payments & credits",roles:["owner"]},
+ {key:"membership",label:"Membership requests",roles:["owner"]},
  {key:"support",label:"Support inbox",roles:["owner","moderator","support"]},
  {key:"knowledge",label:"Chess knowledge",roles:["owner"]},
  {key:"security",label:"Security",roles:["owner","moderator"]},
@@ -466,15 +467,17 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void,onLogout:()=>vo
   if(!matching.length)list.append(el("p","No matching support tickets.","ca-muted"));
   for(const ticket of matching){const row=add(list,val(ticket.subject),val(ticket.user_id)+" · "+when(ticket.updated_at),val(ticket.status));row.append(button("Open chat",()=>{void openTicket(ticket.id);}));}};
   search.input.addEventListener("input",render);filter.menu.addEventListener("change",render);render();
-  const membership=(t:Data)=>String(t.subject||"").toLowerCase().startsWith("[membership request]");
-  if(role==="owner"){
-   const requests=card("Membership requests","Private enquiries, not payment confirmations. Reply here. Do not grant paid access until availability and lawful payment are verified.");
-   for(const t of tickets.filter(membership))add(requests,val(t.subject),val(t.user_id)+" · "+when(t.updated_at),val(t.status)).append(button("Open private chat",()=>{void openTicket(t.id);}));
-   if(!tickets.some(membership))requests.append(el("p","No membership requests yet.","ca-muted"));
-  }
-
  }
- async function openTicket(id:string){
+ function renderMembership(d:Data){
+  const c=card("Membership requests",String(d.pending??0)+" requests awaiting a decision.");
+  const decisions=new Map((d.decisions||[]).map((x:Data)=>[x.ticket_id,x.decision]));
+  for(const ticket of d.tickets||[]){
+   add(c,val(ticket.subject),val(ticket.user_id)+" · "+when(ticket.created_at),
+    val(decisions.get(ticket.id)||ticket.status)).append(button("Review request",()=>{void openTicket(ticket.id,true);}));
+  }
+  if(!d.tickets?.length)c.append(el("p","No membership requests yet.","ca-muted"));
+ }
+ async function openTicket(id:string,membership=false){
   const request=++serial;notice("Loading support conversation…");content.replaceChildren();
   try{
    const d=await fetchJson("/api/cedar-support?ticketId="+encodeURIComponent(id));
@@ -490,10 +493,26 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void,onLogout:()=>vo
    const reply=label("Support reply");
    const send=button("Send reply",()=>{void (async()=>{
     if(send.disabled||!window.confirm("Send private reply?"))return;send.disabled=true;
-    try{await supportPost({action:"reply",ticketId:id,message:reply.input.value});await openTicket(id);}
+    try{await supportPost({action:"reply",ticketId:id,message:reply.input.value});await openTicket(id,membership);}
     catch(e){notice(e instanceof Error?e.message:"Reply unavailable");}finally{send.disabled=false;}
    })();});
    c.append(reply.field,send);
+   if(membership){
+    if(d.ticket?.status!=="resolved"){
+     const duration=label("Validity in hours","24","number");
+     const response=label("Response visible to the player");
+     c.append(duration.field,response.field);
+     for(const [decision,title] of [
+      ["approved","Approve complimentary membership"],["declined","Decline request"],["information","Request more information"]
+     ]){
+      c.append(button(title,()=>{void change(()=>post({
+       action:"review_membership",ticketId:id,decision,hours:Number(duration.input.value),message:response.input.value
+      }),title+"?");}));
+     }
+    }
+    c.append(button("Back to membership requests",()=>{void load("membership");}));
+    return;
+   }
    const actions=el("div","","ca-actions");
    actions.append(button("Mark resolved",()=>{void change(()=>supportPost({
     action:"set_status",ticketId:id,status:"resolved"}));}),
@@ -524,6 +543,7 @@ export function mountCedarAdmin(root:HTMLElement,onBack:()=>void,onLogout:()=>vo
     case "plans":renderPlans(d);break;
     case "finance":renderFinance(d);break;
     case "support":renderSupport(d);break;
+    case "membership":renderMembership(d);break;
     case "knowledge":renderKnowledge(d);break;
     case "security":renderSecurity(d);break;
     case "staff":renderStaff(d);break;

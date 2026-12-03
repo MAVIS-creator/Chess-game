@@ -4,9 +4,9 @@ import { sendJson } from "../server/cedar/_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
 import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail} from "../server/cedar/_membership.js";
 
-const sections=new Set(["overview","players","player","matches","ai","finance","plans","support",
+const sections=new Set(["overview","players","player","matches","ai","finance","plans","support","membership",
   "knowledge","security","staff","audit","infrastructure"]);
-const ownerOnly=new Set(["ai","finance","plans","knowledge","staff","audit","infrastructure"]);
+const ownerOnly=new Set(["membership","ai","finance","plans","knowledge","staff","audit","infrastructure"]);
 const norm=(s,max=500)=>typeof s==="string"?s.trim().slice(0,max):"";
 const jsonBody=req=>{
   if(typeof req.body==="string") {
@@ -173,6 +173,18 @@ export default async function handler(req,res) {
           products:products.data||[],budget:budget.data,promotions,mailQueue,promotionsReady,emailQueueReady,
           writesEnabled:process.env.CEDAR_ADMIN_CONFIG_WRITES_ENABLED==="1"});
       }
+      if(section==="membership"){
+        const base=()=>db.from("coach_support_tickets").select("id,user_id,subject,status,created_at,updated_at").ilike("subject",membershipPattern);
+        const [recent,pending]=await Promise.all([
+          base().order("updated_at",{ascending:false}).limit(100),
+          db.from("coach_support_tickets").select("id",{head:true,count:"exact"}).ilike("subject",membershipPattern).neq("status","resolved")
+        ]);
+        if(recent.error||pending.error)throw Error("Membership requests unavailable");
+        const tickets=recent.data||[];
+        const decisions=tickets.length?await db.from("cedar_membership_decisions").select("ticket_id,decision").in("ticket_id",tickets.map(t=>t.id)):{data:[]};
+        if(decisions.error)throw Error("Membership decisions unavailable");
+        return sendJson(res,200,{section,tickets,decisions:decisions.data,pending:pending.count});
+      }
       if(section==="support"){
         let q=db.from("coach_support_tickets").select("id,user_id,subject,status,created_at,updated_at").order("updated_at",{ascending:false}).limit(60);
         if(role!=="owner")q=q.not("subject","ilike",membershipPattern);
@@ -270,6 +282,24 @@ export default async function handler(req,res) {
       });
       if(error)throw Error("Could not update Cedar staff role");
       return sendJson(res,data?.ok?200:409,data?.ok?data:{error:data?.reason||"Staff change denied"});
+    }
+    if(action==="review_membership"){
+      if(role!=="owner")return sendJson(res,403,{error:"Owner access required"});
+      const ticketId=norm(body.ticketId,80);
+      const hours=body.decision==="approved"?Number(body.hours):null;
+      if(!UUID.test(ticketId)||!["approved","declined","information"].includes(body.decision)||
+        (hours!==null&&(!Number.isInteger(hours)||hours<1||hours>8760)))
+        return sendJson(res,400,{error:"Invalid membership decision or duration"});
+      const {data,error}=await db.rpc("cedar_review_membership",{
+        p_actor:player.id,p_ticket:ticketId,p_decision:body.decision,p_hours:hours,p_message:norm(body.message,1500)
+      });
+      if(error)throw Error("Membership review failed");
+      if(!data?.ok)return sendJson(res,409,{error:data?.reason||"Membership review declined"});
+      if(data.reference){
+        const email=await notifyGiftByReference(db,"plan",data.reference);
+        return sendJson(res,200,{...data,...email});
+      }
+      return sendJson(res,200,data);
     }
     if(["gift_credits","grant_plan","revoke_plan"].includes(action)){
       if(!UUID.test(target)||reason.length<10)

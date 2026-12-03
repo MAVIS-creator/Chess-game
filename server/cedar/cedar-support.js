@@ -131,10 +131,11 @@ export default async function handler(req,res){
     const {data:ticket,error}=await query.maybeSingle();
     if(error||!ticket||!mayRead(ticket,player.id,role))return sendJson(res,404,{error:"Ticket not found"});
     const canHandle=isStaff&&(!membershipSubject(ticket.subject)||role==="owner")&&ticket.user_id!==player.id;
+    const isMembership=membershipSubject(ticket.subject);
     if(body.action==="reply"){
       const message=clean(body.message,3000);
       if(message.length<2)return sendJson(res,400,{error:"Message required"});
-      if(ticket.status==="resolved"&&!canHandle)
+      if(ticket.status==="resolved"&&(!canHandle||isMembership))
         return sendJson(res,409,{error:"Open a new ticket if the issue persists"});
       const since=new Date(Date.now()-60000).toISOString();
       const {count,error:countError}=await db.from("coach_support_messages")
@@ -147,9 +148,12 @@ export default async function handler(req,res){
         author_role:canHandle?"staff":"student",message
       });
       if(writeError)throw Error("Could not send support reply");
-      await db.from("coach_support_tickets").update({
+      let update=db.from("coach_support_tickets").update({
         status:canHandle?"awaiting_student":"open",updated_at:new Date().toISOString()
       }).eq("id",ticketId);
+      if(isMembership)update=update.neq("status","resolved");
+      const {error:statusError}=await update;
+      if(statusError)throw Error("Could not update support status");
       if(canHandle)await cedarAudit(db,player.id,ticket.user_id,"support_reply","Support reply sent",{ticketId});
       else if(membershipSubject(ticket.subject)){
         const status=await alertOwner(db);if(status!=="accepted")console.warn("Cedar membership alert:",status);
@@ -157,6 +161,7 @@ export default async function handler(req,res){
       return sendJson(res,200,{ok:true});
     }
     if(body.action==="set_status"&&canHandle){
+      if(isMembership)return sendJson(res,409,{error:"Use the membership review controls."});
       const status=clean(body.status,35);
       if(!["open","awaiting_student","resolved"].includes(status))
         return sendJson(res,400,{error:"Invalid support status"});
