@@ -39,10 +39,17 @@ export function freeCoachProviderReady(provider,env=process.env){
  if(provider==="openrouter")return coachProviderConfigured(provider,env);
  return false;
 }
-export function freeCoachBody(provider,model,system,context,maxTokens){
+// Only the server-verified reservation tier can raise reasoning effort.
+export function coachReasoningEffort(requested,tier){
+ const levels=["low","medium","high"];
+ const cap=tier==="master"||tier==="ultra"?2:tier==="advanced"?1:0;
+ const index=levels.indexOf(requested);
+ return levels[Math.min(cap,Math.max(0,index))];
+}
+export function freeCoachBody(provider,model,system,context,maxTokens,reasoningEffort="low"){
  const allowed=provider==="groq"&&["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(model)||provider==="openrouter"&&model==="openrouter/free";
  if(!allowed)throw Error("Non-free chat route rejected");
  return {model,temperature:0.45,max_tokens:maxTokens,
-  ...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}},usage:{include:true}}:{reasoning_effort:"low"}),
+  ...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}},usage:{include:true}}:{reasoning_effort:["low","medium","high"].includes(reasoningEffort)?reasoningEffort:"low"}),
   messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(context)}]};
 }
