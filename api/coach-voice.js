@@ -43,7 +43,9 @@ export default async function handler(req,res){
     return sendJson(res,503,{state:'unavailable',fallback:true});
    const state=['stopped','starting_vm','starting_container','loading_model','ready','busy','stopping'].includes(status.state)
     ?status.state:'unavailable';
-   return sendJson(res,200,{state,ready:state==='ready'&&status.ready===true,fallback:state!=='ready'});
+   const retryable=state==='unavailable'&&status.vm_status==='RUNNING'&&
+     ['network_timeout','network_error'].includes(status.reason);
+   return sendJson(res,200,{state,ready:state==='ready'&&status.ready===true,retryable,fallback:state!=='ready'});
   }catch{return sendJson(res,503,{state:'unavailable',fallback:true});}
  }
  const preference=preparing?'natural':['auto','natural','expressive','browser'].includes(p?.preference)?p.preference:'auto';
@@ -95,13 +97,22 @@ export default async function handler(req,res){
   if(!res.destroyed)return sendJson(res,outcome==='success'?200:503,{ready:outcome==='success',fallback:outcome!=='success'});
   return;
  }
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),125000);let sent=false,success=false,runtime=null,audio=0,bytes=0;
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),125000);let sent=false,success=false,runtime=null,audio=0,bytes=0,retryNatural=false;
  const close=()=>{if(!res.writableEnded)controller.abort();};res.once?.('close',close);
  const upstreamStarted=performance.now();
  try{
   sent=true;
   const response=await fetch(target+'/synthesize',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({text:synthesisText,request_id:operation.operation_id,text_sha256:createHash('sha256').update(synthesisText).digest('hex')}),signal:controller.signal});
-  if(!response.ok)throw Error('Voice synthesis unavailable');
+  if(!response.ok){
+   const failure=voice.mode==='expressive'&&(response.status===429||response.status===503)
+     ?await response.json().catch(()=>null):null;
+   // A busy worker refuses before inference. A proxy readiness rejection
+   // contains a state and also occurs before forwarding the request.
+   if(failure?.fallback===true&&(response.status===429||typeof failure.state==='string')){
+    sent=false;retryNatural=true;
+   }
+   throw Error('Voice synthesis unavailable');
+  }
   res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson');res.setHeader('Cache-Control','no-store');res.setHeader('X-Cedar-Voice-Mode',voice.mode);
   const reader=response.body.getReader();let pending='';const decoder=new TextDecoder();
   try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>5000000)throw Error('Audio response exceeds limit');pending+=decoder.decode(value,{stream:true});
@@ -124,8 +135,8 @@ export default async function handler(req,res){
     ? Math.max(runtime,(performance.now()-upstreamStarted)/1000)
     : runtime;
   try{await settleOperation(db,operation.operation_id,{outcome:success?'success':sent?'uncertain':'not_sent',inputTokens:0,outputTokens:0,seconds:billableSeconds,audioSeconds:audio});}
-  catch{success=false;}
+  catch{success=false;retryNatural=false;}
  }
  if(res.headersSent){if(!res.destroyed)res.end(JSON.stringify({type:success?'done':'error',message:success?'Voice turn complete.':'Voice stopped; financial accounting retained conservatively.'})+'\n');}
- else return sendJson(res,503,{fallback:true,error:'Enhanced voice unavailable; use browser voice.'});
+ else return sendJson(res,503,{fallback:true,...(retryNatural?{fallbackMode:'natural'}:{}),error:'Enhanced voice unavailable; use browser voice.'});
 }

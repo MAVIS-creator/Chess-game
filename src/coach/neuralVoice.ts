@@ -17,14 +17,16 @@ export async function prepareExpressive(signal: AbortSignal, onState: (state: st
  const request=async(action:string)=>{
   const response=await fetch('/api/coach-voice',{method:'POST',headers,signal,body:JSON.stringify({action})});
   if(!response.ok)throw Error('Enhanced preparation unavailable');
-  return await response.json() as {state:string;ready:boolean};
+  return await response.json() as {state:string;ready:boolean;retryable?:boolean};
  };
  let status=await request('prepare_expressive');
- const deadline=performance.now()+4*60_000;
+ const started=performance.now();
+ const deadline=started+7*60_000;
  while(!signal.aborted){
   onState(status.state);
   if(status.ready)return;
-  if(['stopped','stopping','unavailable'].includes(status.state)||performance.now()>=deadline)
+  if((['stopped','stopping'].includes(status.state)&&performance.now()>started+25_000)||
+    (status.state==='unavailable'&&!status.retryable)||performance.now()>=deadline)
    throw Error('Enhanced preparation unavailable');
   await new Promise<void>(resolve=>window.setTimeout(resolve,6000));
   if(signal.aborted)return;
@@ -50,11 +52,21 @@ export async function speakNeural(text:string,callerSignal:AbortSignal,preferenc
  if(text.length>600)throw Error("Enhanced voice supports short replies; use browser voice for this response.");
  const headers=await getApiAuthHeaders();
  const sent=performance.now();
- const response=await fetch('/api/coach-voice',{method:'POST',headers,signal,body:JSON.stringify({text,preference,requestKey:crypto.randomUUID()})});
+ const begin=(mode:string)=>fetch('/api/coach-voice',{method:'POST',headers,signal,
+  body:JSON.stringify({text,preference:mode,requestKey:crypto.randomUUID()})});
+ let response=await begin(preference);
  if(!response.ok){
-  const problem=await response.json().catch(()=>null);
-  if(typeof problem?.code==='string')code=problem.code;
-  throw Error('Enhanced voice unavailable');
+  let problem=await response.json().catch(()=>null);
+  // Only retry if the gateway verified that the expressive worker declined
+  // before inference. No response body has been played at this point.
+  if(preference!=="natural"&&problem?.fallbackMode==="natural"&&!signal.aborted){
+   response=await begin("natural");
+   problem=response.ok?null:await response.json().catch(()=>null);
+  }
+  if(!response.ok){
+   if(typeof problem?.code==='string')code=problem.code;
+   throw Error('Enhanced voice unavailable');
+  }
  }
  if(!response.body)throw Error('Enhanced voice unavailable');
  const mode=response.headers.get('X-Cedar-Voice-Mode')||'natural';

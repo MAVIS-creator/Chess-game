@@ -609,6 +609,35 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     lastCommentedVersion=version;
     reply(message);
   };
+  let lastPracticeEvaluation = -Infinity;
+  const reviewPracticeMove = async (before: string, after: string, san: string) => {
+    const quiet=()=>!chatBusy&&!liveVoice?.turnInProgress&&!readAloudTurn&&!window.speechSynthesis?.speaking
+      &&byId<HTMLInputElement>("coach-practice-commentary").checked;
+    if(busy||!quiet()||performance.now()-lastPracticeEvaluation<18000)return;
+    const snapshot=version;
+    const request={depth:14,multiPv:1,moveTimeMs:850,timeoutMs:3000};
+    lastPracticeEvaluation=performance.now();
+    busy=true;
+    try{
+      const initial=await engine.analyzeLocalPosition({...request,fen:before});
+      if(dead||version!==snapshot||!coachedMatch)return;
+      const played=await engine.analyzeLocalPosition({...request,fen:after});
+      if(dead||version!==snapshot||!coachedMatch||!quiet()||performance.now()-lastCommentary<12000)return;
+      const best=initial.candidates.find(candidate=>candidate.move===initial.bestMove);
+      const replyMove=played.candidates.find(candidate=>candidate.move===played.bestMove);
+      if(!best||!replyMove||best.depth<12||replyMove.depth<12||best.mateIn!==null||replyMove.mateIn!==null)return;
+      // Scores are measured from the side to move. The second FEN belongs to the opponent.
+      if(best.score+replyMove.score<250)return;
+      const board=new Chess(before);
+      const uci=initial.bestMove;
+      const alternative=board.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
+      if(!alternative||alternative.san===san)return;
+      lastCommentary=performance.now();
+      lastCommentedVersion=snapshot;
+      reply("Stockfish found a large evaluation drop after "+san+". It preferred "+alternative.san+" at this search depth. Think about what changed in the opponent's threats.");
+    }catch{ /* A missing or expired search is not grounds for a move verdict. */ }
+    finally{busy=false;}
+  };
   const renderBoard = () => {
     const game = gameAt();
     const {ranks,files}=boardOrientation(flipped?"black":"white");
@@ -726,7 +755,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       moves.push(move.san);fens.push(game.fen());
       goto(moves.length);
       commentOnPracticeMove(move,game);
-      if(!game.isGameOver())byId("coach-match-status").textContent="Your turn · ask Cedar for a hint or play a move.";
+      if(!game.isGameOver()){
+        byId("coach-match-status").textContent="Your turn · ask Cedar for a hint or play a move.";
+        const previousPly=moves.length-2;
+        if(previousPly>=0)void reviewPracticeMove(fens[previousPly],fens[previousPly+1],moves[previousPly]);
+      }
     }catch{
       if(!dead&&generation===matchGeneration){
         byId("coach-match-status").textContent="Opponent engine unavailable. Retry or switch to position study.";
