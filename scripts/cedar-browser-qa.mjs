@@ -46,6 +46,8 @@ try{
     const setup=page.getByRole('dialog',{name:'Set up your coach'});
     await setup.waitFor({timeout:10000});
     if(await page.locator('#coach-model').count())throw Error('Manual AI model selector is still exposed');
+    if((await page.locator('#coach-reasoning option').allTextContents()).join(',')!=='Automatic,Light')throw Error('Lite reasoning choices must be restricted');
+    if((await page.locator('#coach-voice-style option').allTextContents()).join(',')!=='Natural conversation')throw Error('Lite must not expose expressive voice');
     if(!await page.locator('#coach-game-title').textContent().then(t=>t.includes('Assisted practice')))throw Error('Coach Arena did not start in interactive practice');
     await setup.getByRole('radio',{name:/Tactics/}).check();
     const fits=await setup.evaluate(dialog=>{const rect=dialog.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1;});
