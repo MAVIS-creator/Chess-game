@@ -97,3 +97,13 @@ Synchronized to main `e4baba9` in a new worktree. Earlier dirty worktrees were p
 Updated the benchmark poll window, and kept transient RUNNING networking errors distinct from fatal authentication errors. Kokoro retry is limited to a known pre-inference rejection and occurs before any playback. Added practice-only automatic Stockfish feedback for a large search-depth-limited evaluation drop, rejecting stale positions and observing the existing speech/cooldown limits.
 
 Hosted accounting inspection found no stuck reserved operations. Two uncertain operations (chat and Kokoro preparation) were left intact for reconciliation. No new GPU boot was needed or issued. The available Supabase Vault and earlier Google Secret Manager inventory did not establish an authorized Brevo credential. Production mail scheduler remains paused, pending configured sender, verified provider secret and approved test recipient. Signed-in integrated playback and full GPU session settlement remain outstanding.
+
+## GPU runtime reconciliation and repository cleanup
+
+Closed redundant PR #27 after confirming its files were incorporated into merged PR #29. Reused the completed private-proxy T4 benchmark rather than incurring another cold boot.
+
+The private proxy now reports observed start and stop timestamps only for a stopped VM. The service-only settlement RPC uses those timestamps, associates the stop with a recent GPU reservation, and records provision-to-stop duration. It retains unmatched or over-bound holds and refuses another start while an older hold cannot be verified. Timing fixtures covered overrun, idempotency, charge calculation and authorization. Reconciliation occurs when an eligible browser checks a stopped worker or requests another start. An independent scheduled reconciliation and signed-in acceptance still need verification.
+
+Google's public Iowa Spot price snapshot was USD 0.102045/hour for n1-standard-4 plus USD 0.21/hour for one T4. Rounded upward, the VM reservation rate is 87 micro-USD per second. This is infrastructure list pricing, excluding disk, egress, proxy and taxes, and it expires in 24 hours because Spot rates can change. It does not establish invoice spend. Premium GPU activation remains pending the separate synthesis rate and an integrated entitlement, switching and settlement test.
+
+Supabase Auth custom SMTP delivers authentication messages. An app mail worker needs an authorized transactional credential from the same provider to reuse it, even if hosted as an Edge Function. No working auth SMTP settings were modified. The scheduler remains paused pending an approved sender credential and mailbox delivery.
