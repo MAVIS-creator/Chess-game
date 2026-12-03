@@ -140,7 +140,7 @@ export default async function handler(req,res){
   clearTimeout(timer);res.off?.('close',close);
   // Cloud Run charges for request wall time, including startup and streaming.
   // If the request exceeds its reservation, settlement keeps the full hold.
-  const billableSeconds = voice.mode === 'natural' && runtime !== null
+  const billableSeconds = runtime !== null
     ? Math.max(runtime,(performance.now()-upstreamStarted)/1000)
     : runtime;
   try{await settleOperation(db,operation.operation_id,{outcome:success?'success':sent?'uncertain':'not_sent',inputTokens:0,outputTokens:0,seconds:billableSeconds,audioSeconds:audio});}
