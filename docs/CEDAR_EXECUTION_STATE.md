@@ -83,3 +83,9 @@ Premium voice routing tries a genuinely ready expressive worker at each utteranc
 The expiry job now includes membership name and UTC expiration time and queues independent Brevo delivery records. The sender revalidates the entitlement and renewal before delivery, retries a rejected rate-limit response at most once, and retains unknown outcomes for review. The private scheduler endpoint reuses the admin function and requires a server-only `CEDAR_MAIL_CRON_SECRET` of at least 32 characters. A production scheduler and approved test mailbox delivery are pending.
 
 Benchmark readiness remains blocked by the absence of a bounded shared GPU-session reservation and settlement contract, durable lease/heartbeat and emergency stop controls, browser start orchestration, and proxy/image cutover. The existing voice preparation ledger permits only Kokoro with a 45-second reservation. Do not repurpose those reservations for GPU VM runtime. The `$50` cumulative setup ceiling has not been reset.
+
+### Browser-triggered expressive preparation workaround
+
+An explicit Read aloud or Live Talk opt-in can request expressive preparation for a server-verified Master or Ultra account. Eligibility, a current infrastructure rate and a shared cost reservation are checked before posting a private start request. Readiness polling is bounded and runs alongside the existing Kokoro path. The fixture database verified Master and Ultra sharing one full-session hold, Lite denial, missing rate denial, daily limit enforcement and the policy kill switch.
+
+`COACH_GPU_BROWSER_PREPARE_ENABLED` remains off. The GPU reservation migration is prepared for review, not applied. Holds are conservative and need a controller to reconcile against trusted VM runtime. The host must enforce a hard maximum within the 600-second reservation even on startup or worker failure before enabling the route. The existing model and proxy have not been cut over, and no GPU was started for this change.

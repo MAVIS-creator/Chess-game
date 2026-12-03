@@ -9,13 +9,43 @@ export default async function handler(req,res){
  if(req.method!=='POST')return sendJson(res,405,{error:'POST required.'});
  const user=await requirePlayer(req,res);if(!user)return;
  if(process.env.COACH_NEURAL_VOICE_ENABLED!=='1')return sendJson(res,503,{fallback:true,error:'Enhanced voice is inactive. Browser voice remains available.'});
- if(!allowRequest(user.id,'voice',4,60000))return sendJson(res,429,{error:'Please wait before another voice turn.'});
  let p;try{p=typeof req.body==='string'?JSON.parse(req.body):req.body;}catch{return sendJson(res,400,{error:'Invalid voice turn.'});}
+ const gpuAction=p?.action==='prepare_expressive'||p?.action==='expressive_status';
+ if(!allowRequest(user.id,gpuAction?'gpu-status':'voice',gpuAction?12:4,60000))
+  return sendJson(res,429,{error:'Please wait before another voice request.'});
  const preparing=p?.action==='prepare';
- if(!preparing&&(typeof p?.text!=='string'||!p.text.trim()||p.text.length>600))return sendJson(res,400,{error:'Voice text must be 1–600 characters.'});
+ if(!preparing&&!gpuAction&&(typeof p?.text!=='string'||!p.text.trim()||p.text.length>600))return sendJson(res,400,{error:'Voice text must be 1–600 characters.'});
  const db=coachDb();if(!db)return sendJson(res,503,{fallback:true,error:'Voice accounting unavailable.'});
  let account;
  try{account=await getCoachAccount(db,user.id);}catch{return sendJson(res,503,{fallback:true,error:'Voice entitlement unavailable.'});}
+ if(gpuAction){
+  const available=process.env.COACH_GPU_BROWSER_PREPARE_ENABLED==='1' &&
+   ['master','ultra'].includes(account.tier) && account.neuralVoiceModes?.includes('expressive');
+  const route=available&&voiceRoutes(process.env,{tier:account.tier,preference:'expressive'}).find(item=>item.mode==='expressive');
+  if(!route)return sendJson(res,403,{state:'unavailable',fallback:true});
+  try{
+   const headers=await privateCloudHeaders(route.target,{oidcToken:req.headers?.['x-vercel-oidc-token']||process.env.VERCEL_OIDC_TOKEN});
+   const getStatus=async()=>{
+    const result=await fetch(route.target+'/health',{headers,signal:AbortSignal.timeout(4500),cache:'no-store'});
+    return result.ok?result.json():null;
+   };
+   let status=await getStatus();
+   if(p.action==='prepare_expressive'&&status?.state==='stopped'){
+    const {data:reserve,error}=await db.rpc('cedar_reserve_gpu_boot',{p_user:user.id,p_key:randomUUID()});
+    if(error||reserve?.allowed!==true)return sendJson(res,503,{state:'unavailable',fallback:true});
+    if(reserve.shared)status={model:route.model,revision:route.revision,state:'starting_vm'};
+    else {
+     const response=await fetch(route.target+'/prepare',{method:'POST',headers,signal:AbortSignal.timeout(12000)});
+     status=response.ok?await response.json():null;
+    }
+   }
+   if(status?.model!==route.model||status?.revision!==route.revision)
+    return sendJson(res,503,{state:'unavailable',fallback:true});
+   const state=['stopped','starting_vm','starting_container','loading_model','ready','busy','stopping'].includes(status.state)
+    ?status.state:'unavailable';
+   return sendJson(res,200,{state,ready:state==='ready'&&status.ready===true,fallback:state!=='ready'});
+  }catch{return sendJson(res,503,{state:'unavailable',fallback:true});}
+ }
  const preference=preparing?'natural':['auto','natural','expressive','browser'].includes(p?.preference)?p.preference:'auto';
  if(preparing&&process.env.COACH_VOICE_PREPARE_ENABLED!=='1')return sendJson(res,503,{fallback:true});
  // Availability from the server account is rate- and entitlement-gated.

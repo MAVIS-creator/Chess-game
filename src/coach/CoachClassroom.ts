@@ -1,6 +1,6 @@
 import { mountCoachUsageNotice } from "./coachUsageNotice";
 import { supabase } from "../auth/supabase";
-import { NeuralVoiceError, prepareNeural, speakNeural } from "./neuralVoice";
+import { NeuralVoiceError, prepareNeural, prepareExpressive, speakNeural } from "./neuralVoice";
 import { Chess, type Square } from "chess.js";
 import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
@@ -97,6 +97,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
+    '<small id="coach-expressive-status" role="status"></small>',
     '<label class="coach-read-aloud"><input id="coach-practice-commentary" type="checkbox" checked> Practice commentary</label>',
     '<button type="button" id="coach-setup">Coaching preferences</button>',
     '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
@@ -129,6 +130,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   }).catch(()=>{});
 
   let voiceReady = false, voicePreparation = false, expressiveReady = false;
+  let expressivePreparation = false;
+  let expressiveTurn: AbortController|null = null;
   let readAloudTurn: AbortController | null = null;
   let neuralPreparation: AbortController | null = null;
   let preparationAttempted = false;
@@ -235,16 +238,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (!response.ok) throw Error("Account service unavailable");
       const details=await response.json() as CoachAccountState;
       if (current()) {updateAccountDisplay(details);
-        const voice = details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean;neuralVoiceModes?:string[]};
+        const voice = details as CoachAccountState & {neuralVoiceReady?:boolean;neuralVoicePreparation?:boolean;neuralVoiceModes?:string[];expressivePreparation?:boolean};
         voiceReady = voice.neuralVoiceReady === true;
         voicePreparation = voice.neuralVoicePreparation === true;
         expressiveReady = voice.neuralVoiceModes?.includes("expressive") === true;
+        expressivePreparation = voice.expressivePreparation === true;
       }
     } catch {
       if (current()) {
         byId("coach-wallet-summary").textContent = "AI credits · unavailable";
         byId<HTMLSelectElement>("coach-model").disabled=true;
-        voiceReady = voicePreparation = expressiveReady = false;
+        voiceReady = voicePreparation = expressiveReady = expressivePreparation = false;
         byId("coach-account-status").textContent =
           "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
       }
@@ -441,7 +445,25 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   const readAloud = byId<HTMLInputElement>("coach-read-aloud");
   const audioStatus = byId("coach-audio-status");
+  const startExpressivePreparation = () => {
+    if (!expressivePreparation || expressiveTurn) return;
+    const turn=new AbortController();
+    expressiveTurn=turn;
+    const statuses:Record<string,string>={
+      starting_vm:"Preparing enhanced voice",
+      starting_container:"Preparing enhanced voice",
+      loading_model:"Loading enhanced voice",
+      ready:"Enhanced voice ready",
+      busy:"Enhanced voice busy · standard voice available"
+    };
+    void prepareExpressive(turn.signal,state=>{
+      if(!dead&&!turn.signal.aborted)byId("coach-expressive-status").textContent=statuses[state]||"Standard voice available";
+    }).catch(()=>{
+      if(!dead&&!turn.signal.aborted)byId("coach-expressive-status").textContent="Standard voice temporarily active";
+    }).finally(()=>{if(expressiveTurn===turn)expressiveTurn=null;});
+  };
   const startVoicePreparation = () => {
+    startExpressivePreparation();
     if (!voiceReady || !voicePreparation || preparationAttempted) return;
     preparationAttempted = true;
     const preparation = new AbortController();
@@ -459,7 +481,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (readAloud.checked) startVoicePreparation();
     else {
       stopReadAloud();
-      if (!liveVoice?.active) neuralPreparation?.abort();
+      if (!liveVoice?.active) {neuralPreparation?.abort();expressiveTurn?.abort();}
       audioStatus.textContent = "";
     }
   });
@@ -874,7 +896,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   );
   byId("coach-live-interrupt").addEventListener("click",()=>{ stopReadAloud(); audioStatus.textContent = "Playback stopped"; liveVoice?.interrupt(); });
   byId("coach-live-toggle").addEventListener("click", () => {
-    if (liveVoice?.active) liveVoice.stop();
+    if (liveVoice?.active) {liveVoice.stop();if(!readAloud.checked)expressiveTurn?.abort();}
     else {
       window.speechSynthesis?.cancel();
  
@@ -1229,7 +1251,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if(cloudHistory.available)void flushCloud();
     batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
     setup.close();
-    neuralPreparation?.abort();
+    neuralPreparation?.abort();expressiveTurn?.abort();
     dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
