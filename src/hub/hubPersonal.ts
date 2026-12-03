@@ -42,10 +42,12 @@ export function privacy(hub:Hub,data:Row){
     },"small outline"));
   }
   const note=h("textarea");note.maxLength=600;note.setAttribute("aria-label","Learning note to remember");note.placeholder="An optional learning observation; not an engine verdict";
-  memories.append(note,button("Save my learning note",()=>{
+  const memActions=h("div","","ch-actions");
+  memActions.append(button("Save my learning note",()=>{
     if(!prefs.rememberCoaching){hub.announce("Enable and save Remember coaching notes first.");return;}
     void hub.mutate(()=>hub.post({action:"memory_create",category:"habit",topic:"My study observation",summary:note.value}),"Learning note saved.");
   },"outline"));
+  memories.append(note,memActions);
   const dataCard=card(hub.pane,"Review and export your data",
     "You can download a bounded recent account snapshot. For a complete access request, contact Cedar support.");
   line(dataCard,"Cloud chats",val(data.conversations?.length||0)+" recent saved conversations");
@@ -66,7 +68,7 @@ export function privacy(hub:Hub,data:Row){
     ["memories","Saved coaching memories"],
     ["imports","Imported games (PGNs)"],
     ["cedar_archives","Completed Cedar AI PGNs"],
-    ["training_goals","Personal practice goals"]
+    ["training_goals","Personal practice goals"],["connections","Saved public chess usernames"]
   ]);
   deletion.append(selected.label);
   deletion.append(button("Permanently delete selected data",()=>{
@@ -83,8 +85,10 @@ export function privacy(hub:Hub,data:Row){
   },"danger"));
   const account=card(hub.pane,"Account closure and data requests",
     "For full account deletion, payment-data correction or a complete personal-data export, open a support request. This page does not imply that a formal request was filed automatically.");
-  account.append(button("Contact privacy support",hub.onSupport,"outline"),
-    button("Change login email or password",hub.onAccount,"outline"));
+  const accActions=h("div","","ch-actions");
+  accActions.append(button("Contact privacy support",hub.onSupport,"outline"),
+    button("Manage sign-in settings",hub.onAccount,"outline"));
+  account.append(accActions);
 }
 export function notifications(hub:Hub,data:Row){
   const items=Array.isArray(data.notifications)?data.notifications:[];

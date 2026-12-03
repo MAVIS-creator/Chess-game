@@ -1,6 +1,7 @@
 import {directCheckoutEnabled} from "./_membershipRequests.js";
-import { voiceRoute } from './_voiceRoute.js';
+import { voiceRoutes } from './_voiceRoute.js';
 import { permittedModel } from "./_coachCost.js";
+import {freeCoachProviderReady} from "./_coachProviders.js";
 import { createClient } from "@supabase/supabase-js";
 
 /**
@@ -40,12 +41,7 @@ export async function getManualBankDetails(db) {
   };
 }
 
-export const isProviderReady = provider => {
-  if (provider === "groq") return Boolean(process.env.COACH_GROQ_API_KEY);
-  if (provider === "gemini") return Boolean(process.env.COACH_GEMINI_API_KEY);
-  if (provider === "openrouter") return Boolean(process.env.COACH_OPENROUTER_API_KEY);
-  return false;
-};
+export const isProviderReady = provider => freeCoachProviderReady(provider);
 export async function getCoachAccount(db, userId) {
   const now = new Date();
   const today = now.toISOString().slice(0,10);
@@ -70,7 +66,7 @@ export async function getCoachAccount(db, userId) {
       .eq("user_id",userId).eq("day_utc",today).maybeSingle(),
     db.from("coach_credit_ledger").select("id")
       .eq("user_id",userId).eq("event_type","daily_grant")
-      .like("idempotency_key","daily:"+userId+":"+today+":%").limit(1),
+      .or("idempotency_key.eq.daily:"+userId+":"+today+",idempotency_key.like.daily:"+userId+":"+today+":%").limit(1),
     db.from("coach_payment_products").select("id,name,purpose,plan_id,credits,duration_hours,amount_minor_units,currency,enabled").eq("enabled",true),
     db.from("coach_bonus_credits").select("credits_remaining,expires_at").eq("user_id",userId)
       .gt("expires_at",now.toISOString()).gt("credits_remaining",0).limit(100),
@@ -82,20 +78,33 @@ export async function getCoachAccount(db, userId) {
   const activePlans = (plans || []).filter(x => x.enabled);
   const activeEntitlements = (entitlements || []).filter(x => activePlans.some(p=>p.id===x.plan_id))
     .sort((a,b)=>tierRank(b.plan_id)-tierRank(a.plan_id));
-  const tier = activeEntitlements[0]?.plan_id || "lite";
+  // Optional, service-only entitlement helper. Until the approved SQL is
+  // deployed, keep legacy plans and never display a fictitious owner benefit.
+  const ultra = await db.rpc("coach_owner_ultra",{p_user:userId});
+  const ownerUltra = !ultra.error && ultra.data === true && (plans || []).some(p=>p.id==="master");
+  const tier = ownerUltra ? "master" : activeEntitlements[0]?.plan_id || "lite";
   const config = (plans || []).find(x=>x.id===tier);
   const paidConfigured=process.env.COACH_AI_ENABLED==='1'||process.env.COACH_NEURAL_VOICE_ENABLED==='1';
   const control=paidConfigured?await db.rpc('coach_cost_overview'):{data:null,error:null};
   const costReady=!control.error&&control.data?.policy?.enabled===true;
   const rates=new Set((control.data?.rates||[]).filter(r=>r.enabled&&Date.parse(r.validUntil)>Date.now()).map(r=>r.model));
-  const voice = voiceRoute();
+  const voiceOptions=costReady&&config?.daily_voice_seconds>0?voiceRoutes(process.env,{tier,rates}):[];
+  const voice=voiceOptions[0]||null;
   const aiEnabled = process.env.COACH_AI_ENABLED === "1" && costReady;
   const bonusCredits=(bonuses||[]).reduce((sum,item)=>sum+Number(item.credits_remaining||0),0);
   const firstBonusExpiry=(bonuses||[]).map(item=>item.expires_at).sort()[0]||null;
   return {
-    neuralVoiceReady:Boolean(voice && costReady && rates.has(voice.key)) && tier!=='lite' && config?.daily_voice_seconds>0,
-    neuralVoicePreparation:voice?.key==='cedar-kokoro' && process.env.COACH_VOICE_PREPARE_ENABLED==='1',
-    tier, validUntil: activeEntitlements[0]?.expires_at || null,
+    neuralVoiceReady:Boolean(voice),
+    neuralVoiceMode:voice?.mode||null,
+    neuralVoiceModes:voiceOptions.map(v=>v.mode),
+    neuralVoicePreparation:voiceOptions.some(v=>v.mode==='natural')&&process.env.COACH_VOICE_PREPARE_ENABLED==='1',
+    tier, displayTier:ownerUltra?"ultra":tier, ownerUltra,
+    validUntil: ownerUltra?null:activeEntitlements[0]?.expires_at || null,
+    serviceStatus:{
+      accounting:!paidConfigured?"not_activated":control.error?"unavailable":!costReady?"disabled":rates.size===0?"rates_missing":"ready",
+      ai:process.env.COACH_AI_ENABLED!=="1"?"disabled":!costReady?"accounting_blocked":rates.size===0?"rates_missing":"configured",
+      ownerEntitlement:ultra.error?"unavailable":ownerUltra?"active":"not_assigned"
+    },
     plans: (plans || []).map(p=>({
       id:p.id,name:p.display_name,enabled:p.enabled,priceMinor:p.price_minor_units,
       currency:p.currency

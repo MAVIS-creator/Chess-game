@@ -1,105 +1,493 @@
-/* Cedar unified public presentation — professional green, navy and white.
-   Scoped to landing, sign-in, settings and home. Play board stays untouched. */
-:root { --cedar-spruce:#137955; --cedar-sky:#166fb9; --cedar-navy:#173e59; }
-body:not(.game-mode):has(.menu-shell){background:#f5f9fc!important;color:#173e59!important;color-scheme:light}
-body:not(.game-mode):has(.menu-shell) #app{background:radial-gradient(circle at 15% 2%,#e5f4ee,transparent 43%),linear-gradient(#f1f8fc,#fff)!important;min-height:100dvh}
+/* Cedar unified presentation — white, emerald green (#13795B), and sapphire blue (#176DA5).
+   Scoped to landing, sign-in, settings, home, and gameplay HUD chrome.
+   Chessboard squares, 3D GLB pieces, and 2D SVG pieces stay intact. */
+:root {
+  --cedar-spruce: #13795B;
+  --cedar-spruce-dark: #0D6148;
+  --cedar-sky: #176DA5;
+  --cedar-navy: #183747;
+  --cedar-canvas: #F5F8FA;
+  --cedar-surface: #FFFFFF;
+  --cedar-border: #DCE6ED;
+  --cedar-muted: #4A6575;
+  --cedar-green-soft: #E6F4EF;
+  --cedar-blue-soft: #E7F2F9;
+  --cedar-ui-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cedar-mono-font: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+/* Signed-in home & account settings */
+body:not(.game-mode):has(.menu-shell) {
+  background: #F5F8FA !important;
+  color: #183747 !important;
+  color-scheme: light;
+}
+body:not(.game-mode):has(.menu-shell) #app {
+  background: #F5F8FA !important;
+  min-height: 100dvh;
+}
 body:not(.game-mode):has(.menu-shell) .menu-shell,
-body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"]{
-  width:min(1390px,100%);margin:0 auto;min-height:100dvh;gap:clamp(12px,2vw,22px);
-  padding:clamp(12px,2vw,30px);color:#183e57;
-  grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr);align-items:stretch;
+body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"] {
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  min-height: 100dvh;
+  gap: 18px;
+  padding: clamp(12px, 2vw, 24px);
+  color: #183747;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.85fr);
+  align-items: stretch;
+  font-family: var(--cedar-ui-font);
+}
+body:not(.game-mode):has(.menu-shell) .menu-shell :is(h1, h2, h3, p, strong, button, input, select, legend, label) {
+  font-family: var(--cedar-ui-font);
 }
 body:not(.game-mode):has(.menu-shell) .menu-hero,
 body:not(.game-mode):has(.menu-shell) .menu-panel,
-body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"]>.menu-hero,
-body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"]>.menu-panel{
-  background:#fff!important;border:1px solid #dce8ed!important;border-radius:20px!important;
-  color:#234b5b!important;box-shadow:0 14px 46px #17466c14!important;backdrop-filter:none!important;
-  min-height:0;
+body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"] > .menu-hero,
+body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"] > .menu-panel {
+  background: #FFFFFF !important;
+  border: 1px solid #DCE6ED !important;
+  border-radius: 14px !important;
+  color: #183747 !important;
+  box-shadow: 0 1px 3px rgba(24, 55, 71, 0.06) !important;
+  backdrop-filter: none !important;
+  min-height: 0;
 }
-body:not(.game-mode):has(.menu-shell) .menu-hero{padding:clamp(24px,4vw,55px);background:linear-gradient(143deg,#eff8f5,#f6fbff 69%,#fff)!important}
-body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"]>.menu-hero{
-  background:linear-gradient(143deg,#eff8f5,#f6fbff 69%,#fff)!important;
+body:not(.game-mode):has(.menu-shell) .menu-hero {
+  padding: clamp(22px, 3vw, 38px);
+  background: #FFFFFF !important;
 }
-body:not(.game-mode):has(.menu-shell) .menu-panel{padding:clamp(18px,2.5vw,32px);gap:13px}
-body:not(.game-mode):has(.menu-shell) .menu-hero h1{font-family:Inter,system-ui,sans-serif!important;
- font-size:clamp(30px,3.3vw,49px)!important;line-height:1.13!important;letter-spacing:-.04em!important;
- font-weight:850!important;color:#144b58!important;max-width:670px;margin:12px 0!important}
+body:not(.game-mode):has(.menu-shell) .menu-panel {
+  padding: clamp(18px, 2.2vw, 28px);
+  gap: 12px;
+}
+body:not(.game-mode):has(.menu-shell) .menu-hero h1 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem) !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.02em !important;
+  font-weight: 700 !important;
+  color: #183747 !important;
+  max-width: 24ch;
+  margin: 10px 0 !important;
+}
 body:not(.game-mode):has(.menu-shell) .menu-hero .lede,
 body:not(.game-mode):has(.menu-shell) .menu-hero p:not(.eyebrow),
-body:not(.game-mode):has(.menu-shell) .menu-panel p{
-  color:#5d7987!important;line-height:1.6!important
+body:not(.game-mode):has(.menu-shell) .menu-panel p {
+  color: #4A6575 !important;
+  line-height: 1.6 !important;
+  font-size: 14.5px;
 }
-body:not(.game-mode):has(.menu-shell) .brand-copy strong{color:#134c5b!important;font-weight:800}
-body:not(.game-mode):has(.menu-shell) .brand-copy .eyebrow{color:#117c56!important;letter-spacing:.12em}
-body:not(.game-mode):has(.menu-shell) .brand-emblem{background:linear-gradient(145deg,#d8f3e4,#e9f4fd)!important;border-color:#c4e5da!important;box-shadow:none!important}
-body:not(.game-mode):has(.menu-shell) .brand-emblem span{background:linear-gradient(145deg,#187d58,#2b8bb9)!important}
+body:not(.game-mode):has(.menu-shell) .brand-copy strong {
+  color: #183747 !important;
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+body:not(.game-mode):has(.menu-shell) .brand-copy .eyebrow {
+  color: #13795B !important;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+body:not(.game-mode):has(.menu-shell) .brand-emblem {
+  width: 3.5rem;
+  height: 3.5rem;
+  background: #E6F4EF !important;
+  border-color: #C7E4D8 !important;
+  box-shadow: none !important;
+}
+body:not(.game-mode):has(.menu-shell) .brand-emblem span {
+  background: #13795B !important;
+}
 body:not(.game-mode):has(.menu-shell) .menu-chip,
 body:not(.game-mode):has(.menu-shell) .hero-status,
-body:not(.game-mode):has(.menu-shell) .difficulty-note{
-  background:#f4f9fb!important;border:1px solid #dfe9ee!important;
-  box-shadow:none!important;border-radius:12px!important;color:#264d62!important;
+body:not(.game-mode):has(.menu-shell) .difficulty-note {
+  background: #F5F8FA !important;
+  border: 1px solid #DCE6ED !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  color: #183747 !important;
+  padding: 13px 14px;
 }
-body:not(.game-mode):has(.menu-shell) .menu-chip>span,
+body:not(.game-mode):has(.menu-shell) .menu-chip > span,
 body:not(.game-mode):has(.menu-shell) .hero-label,
-body:not(.game-mode):has(.menu-shell) .difficulty-note>span{color:#34856b!important}
+body:not(.game-mode):has(.menu-shell) .difficulty-note > span {
+  color: #13795B !important;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
 body:not(.game-mode):has(.menu-shell) .menu-chip strong,
 body:not(.game-mode):has(.menu-shell) .hero-status strong,
-body:not(.game-mode):has(.menu-shell) .difficulty-note strong{color:#1b4e5e!important}
-body:not(.game-mode):has(.menu-shell) .select-block,
-body:not(.game-mode):has(.menu-shell) .select-block legend{color:#1c4b61!important}
-body:not(.game-mode):has(.menu-shell) .select-block>span{color:#2a6978!important;font-weight:750}
+body:not(.game-mode):has(.menu-shell) .difficulty-note strong {
+  color: #183747 !important;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+body:not(.game-mode):has(.menu-shell) .select-block {
+  color: var(--cedar-navy) !important;
+  background: var(--cedar-canvas) !important;
+  border: 1px solid var(--cedar-border) !important;
+  border-radius: 10px;
+  box-shadow: none;
+  backdrop-filter: none;
+  min-width: 0;
+  padding: 12px 14px;
+}
+body:not(.game-mode):has(.menu-shell) .select-block legend {
+  color: var(--cedar-navy) !important;
+}
+body:not(.game-mode):has(.menu-shell) .select-block > span {
+  color: var(--cedar-muted) !important;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 600;
+}
 body:not(.game-mode):has(.menu-shell) .menu-input,
 body:not(.game-mode):has(.menu-shell) .select-block select,
 body:not(.game-mode):has(.menu-shell) .select-block input,
-body:not(.game-mode):has(.menu-shell) .account-form input{
-  border:1px solid #bdd3e1!important;border-radius:10px!important;background:#fff!important;
-  color:#143c54!important;box-shadow:none!important;outline-offset:2px
+body:not(.game-mode):has(.menu-shell) .account-form input {
+  border: 1px solid #C3D5E1 !important;
+  border-radius: 8px !important;
+  background: #FFFFFF !important;
+  color: #183747 !important;
+  box-shadow: none !important;
+  min-height: 42px;
+  font-size: 14px;
+  padding: 9px 12px;
+}
+body:not(.game-mode):has(.menu-shell) .select-block select {
+  appearance: auto;
 }
 body:not(.game-mode):has(.menu-shell) .select-block input:focus-visible,
-body:not(.game-mode):has(.menu-shell) button:focus-visible{
-  outline:2px solid #117bc8!important;outline-offset:3px
+body:not(.game-mode):has(.menu-shell) .select-block select:focus-visible,
+body:not(.game-mode):has(.menu-shell) button:focus-visible,
+body:not(.game-mode):has(.menu-shell) a:focus-visible {
+  outline: 2px solid #176DA5 !important;
+  outline-offset: 2px;
 }
-body:not(.game-mode):has(.menu-shell) .start-button{
-  background:linear-gradient(115deg,#117e55,#169365)!important;
-  color:#fff!important;border:1px solid #117a50!important;border-radius:11px!important;
-  box-shadow:0 8px 18px #0f7d5020!important;font-weight:800!important;min-height:45px
+body:not(.game-mode):has(.menu-shell) .start-button {
+  background: #13795B !important;
+  color: #FFFFFF !important;
+  border: 1px solid #13795B !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 10px 16px;
 }
-body:not(.game-mode):has(.menu-shell) .account-link-button{
-  background:#edf6fc!important;color:#1a5c88!important;
-  border:1px solid #c7dfed!important;border-radius:10px!important;
-  text-decoration:none!important;min-height:40px;font-weight:750!important;
+body:not(.game-mode):has(.menu-shell) .start-button:hover:not(:disabled) {
+  background: #0D6148 !important;
+  border-color: #0D6148 !important;
 }
-body:not(.game-mode):has(.menu-shell) .account-link-button:hover{background:#dceffd!important}
-body:not(.game-mode):has(.menu-shell) .auth-switch{border:1px solid #cfdee8!important;background:#f1f7fa!important;border-radius:11px}
-body:not(.game-mode):has(.menu-shell) .auth-switch-button{color:#31596e!important;border-radius:9px}
-body:not(.game-mode):has(.menu-shell) .auth-switch-button.is-active{
-  color:#fff!important;background:#146db0!important;box-shadow:0 3px 10px #145d9930!important
+body:not(.game-mode):has(.menu-shell) .account-link-button {
+  background: #FFFFFF !important;
+  color: #176DA5 !important;
+  border: 1px solid #C3D5E1 !important;
+  border-radius: 8px !important;
+  text-decoration: none !important;
+  min-height: 40px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  font-weight: 600 !important;
 }
-.cedar-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.cedar-home-actions .account-link-button{width:100%;margin:0;min-width:0;padding:10px 9px!important;text-align:center}
-body:not(.game-mode):has(.menu-shell) .auth-panel .account-note{color:#678091!important}
-body:not(.game-mode):has(.menu-shell) .account-message.is-success{color:#147b53!important;background:#effaf3;border:1px solid #c8e7d2}
-body:not(.game-mode):has(.menu-shell) .auth-error{background:#fff1f1;color:#a02b37!important;border:1px solid #ecc0c0;border-radius:9px}
-@media(max-width:860px){
- body:not(.game-mode):has(.menu-shell) .menu-shell,
- body:not(.game-mode):has(.menu-shell) .menu-shell[data-landing-enhanced="true"]{
-  display:grid!important;grid-template-columns:1fr!important;grid-template-rows:auto auto!important;
-  gap:13px!important;padding:12px!important
- }
- body:not(.game-mode):has(.menu-shell) .menu-shell>.menu-hero,
- body:not(.game-mode):has(.menu-shell) .menu-shell>.menu-panel{grid-column:1!important;grid-row:auto!important}
- body:not(.game-mode):has(.menu-shell) .menu-hero{padding:25px!important}
- body:not(.game-mode):has(.menu-shell) .menu-panel{padding:18px!important}
+body:not(.game-mode):has(.menu-shell) .account-link-button:hover {
+  background: #E7F2F9 !important;
+  border-color: #176DA5 !important;
 }
-@media(max-width:430px){
- body:not(.game-mode):has(.menu-shell) .menu-hero h1{font-size:30px!important}
- .cedar-home-actions{grid-template-columns:1fr}
- body:not(.game-mode):has(.menu-shell) .menu-hero{padding:19px!important}
+.cedar-home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cedar-home-actions .account-link-button {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+}
+body:not(.game-mode):has(.menu-shell) .auth-panel .account-note,
+body:not(.game-mode):has(.menu-shell) .account-note {
+  color: #425f6f !important;
+  font-size: 13px;
+  line-height: 1.5;
+}
+body:not(.game-mode):has(.menu-shell) .account-message {
+  background: #FEF2F2;
+  color: #991B1B !important;
+  border: 1px solid #FECACA;
+  border-radius: 8px;
+  font-size: 13px;
+}
+body:not(.game-mode):has(.menu-shell) .account-message.is-success {
+  color: #0B4A37 !important;
+  background: #E6F4EF;
+  border: 1px solid #B6DFCE;
 }
 
-/* CEDAR PLAY CONTROL SKIN — consistent surface chrome, original chess set unchanged.
-   All selectors are limited to UI/HUD. Board squares and 3D piece materials stay intact. */
+/* Side selector */
+body:not(.game-mode):has(.menu-shell) .cedar-side-fieldset {
+  margin: 0;
+  padding: 12px 14px 14px;
+}
+.cedar-side-fieldset legend {
+  font-weight: 600;
+  padding: 0 5px;
+  font-size: 13px;
+}
+.cedar-side-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cedar-side-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  min-height: 42px;
+  border: 1px solid var(--cedar-border);
+  border-radius: 8px;
+  background: var(--cedar-surface);
+  color: var(--cedar-navy);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.cedar-side-option:has(input:checked) {
+  background: var(--cedar-green-soft);
+  border-color: var(--cedar-spruce);
+  color: #0B4A37;
+}
+body:not(.game-mode):has(.menu-shell) .cedar-side-option input[type="radio"] {
+  appearance: auto;
+  accent-color: var(--cedar-spruce);
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+}
+.cedar-side-option:focus-within {
+  outline: 2px solid var(--cedar-sky);
+  outline-offset: 2px;
+}
+
+/* Signed-in home header */
+body:not(.game-mode) .menu-shell.cedar-public-home {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  align-items: stretch;
+  max-width: 1240px;
+}
+.cedar-public-home .cedar-signed-in-header {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px;
+  background: #FFFFFF;
+  border: 1px solid #DCE6ED;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(24, 55, 71, 0.05);
+}
+.cedar-signed-in-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.cedar-signed-in-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  font-size: 22px;
+  color: #13795B;
+  background: #E6F4EF;
+  border: 1px solid #C7E4D8;
+  border-radius: 9px;
+}
+.cedar-signed-in-brand > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.cedar-signed-in-brand strong {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #183747;
+}
+.cedar-signed-in-brand small {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: #425f6f !important;
+}
+.cedar-signed-in-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cedar-signed-in-links a,
+.cedar-signed-in-links button {
+  padding: 8px 12px;
+  min-height: 38px;
+  font: 600 13px var(--cedar-ui-font);
+  color: #176DA5;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cedar-signed-in-links a:hover,
+.cedar-signed-in-links button:hover {
+  background: #E7F2F9;
+  color: #0E476E;
+}
+.cedar-signed-in-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.cedar-signed-in-player > span {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #E6F4EF;
+  color: #0B4A37;
+  font-weight: 700;
+  font-size: 14px;
+}
+.cedar-signed-in-player strong {
+  display: block;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #425f6f !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+body:not(.game-mode):has(.menu-shell) .cedar-public-home > .menu-hero,
+body:not(.game-mode):has(.menu-shell) .cedar-public-home > .menu-panel {
+  grid-row: 2 !important;
+  grid-column: auto;
+  min-height: 0 !important;
+  justify-content: flex-start;
+  padding: clamp(18px, 2.2vw, 28px);
+}
+.cedar-public-home > .menu-hero { gap: 10px; }
+.cedar-public-home > .menu-hero .brand-mark { margin-bottom: 0.25rem; }
+.cedar-public-home .menu-notes { margin-top: 8px; }
+.cedar-home-chess-preview {
+  margin-top: 10px;
+  padding: 14px;
+  background: #F5F8FA;
+  border: 1px solid #DCE6ED;
+  border-radius: 12px;
+  max-width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.cedar-home-preview-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+  color: #183747;
+}
+.cedar-home-preview-head strong { font-size: 13px; font-weight: 700; }
+.cedar-home-preview-head span { font-size: 12px; color: #425f6f !important; }
+.cedar-home-preview-board {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  border: 5px solid #496050;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #b3cbbd;
+}
+.cedar-home-preview-board .cedar-public-board-square {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+.cedar-public-home > .menu-panel #start-match {
+  background: #13795B !important;
+  color: #FFFFFF !important;
+}
+.cedar-public-home > .menu-panel #start-coach {
+  background: #176DA5 !important;
+  border-color: #176DA5 !important;
+  color: #FFFFFF !important;
+}
+.cedar-public-home > .menu-panel #start-coach:hover {
+  background: #115380 !important;
+  border-color: #115380 !important;
+}
+
+@media (max-width: 920px) {
+  .cedar-public-home .cedar-signed-in-header { flex-wrap: wrap; }
+  .cedar-signed-in-links {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  body:not(.game-mode) .menu-shell.cedar-public-home {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto auto auto !important;
+  }
+  body:not(.game-mode):has(.menu-shell) .cedar-public-home > .menu-hero,
+  body:not(.game-mode):has(.menu-shell) .cedar-public-home > .menu-panel {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+}
+@media (max-width: 500px) {
+  .cedar-public-home .cedar-signed-in-header { padding: 10px 12px; gap: 8px; }
+  .cedar-signed-in-brand small { display: none; }
+  .cedar-signed-in-links a,
+  .cedar-signed-in-links button { padding: 7px 10px; font-size: 12.5px; }
+  .cedar-signed-in-player strong { display: none; }
+  .cedar-home-actions { grid-template-columns: 1fr; }
+}
+@media (max-width: 350px) {
+  .cedar-side-options { grid-template-columns: 1fr; }
+}
+
+/* =====================================================================
+   CEDAR PLAY CONTROL SKIN — consistent white/green/blue HUD chrome.
+   Original 3D GLB wood set and 2D flat board squares & pieces unchanged.
+   ===================================================================== */
+body.game-mode {
+  font-family: var(--cedar-ui-font);
+}
+body.game-mode .play-hud {
+  font-family: var(--cedar-ui-font);
+}
 body.game-mode .timer-bar,
 body.game-mode .info-bar,
 body.game-mode .info-note,
@@ -114,141 +502,419 @@ body.game-mode .meta-toggle-button,
 body.game-mode .zoom-controls,
 body.game-mode .mobile-meta-panel .mini-card,
 body.game-mode .cedar-settings,
-body.game-mode .cedar-history-panel{
-  background:rgba(250,253,255,.95);
-  border-color:rgba(160,194,208,.75);
-  color:#16435a;
-  box-shadow:0 10px 30px rgba(19,57,77,.15);
+body.game-mode .cedar-history-panel {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #C3D5E1;
+  color: #183747;
+  box-shadow: 0 6px 20px rgba(24, 55, 71, 0.12);
+  backdrop-filter: blur(10px);
+}
+body.game-mode .timer-bar {
+  padding: 0.55rem 0.95rem;
+}
+body.game-mode .timer-bar-bottom {
+  bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 4.1rem);
+}
+body.game-mode .info-bar {
+  top: calc(max(0.6rem, env(safe-area-inset-top)) + 3.25rem);
+  padding: 0.38rem 0.5rem;
+  gap: 0.35rem;
+}
+body.game-mode .info-note {
+  top: calc(max(0.6rem, env(safe-area-inset-top)) + 6.4rem);
+  padding: 0.5rem 0.85rem;
+}
+body.game-mode .info-note strong {
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 body.game-mode .timer-bar.is-active,
-body.game-mode .top-hud.is-thinking .turn-badge{border-color:#18865e;box-shadow:0 0 0 1px #b6e8d0,0 10px 25px #114f6c18}
+body.game-mode .top-hud.is-thinking .turn-badge {
+  border-color: #13795B;
+  box-shadow: 0 0 0 2px #C7E4D8, 0 6px 20px rgba(19, 121, 91, 0.14);
+}
 body.game-mode .timer-side,
 body.game-mode .mini-card span,
 body.game-mode .turn-badge p,
 body.game-mode .match-alert p,
-body.game-mode .promotion-panel span{color:#577584}
-body.game-mode .timer-bar strong,
+body.game-mode .promotion-panel span {
+  color: #4A6575;
+}
+body.game-mode .timer-bar strong {
+  color: #183747;
+  font-family: var(--cedar-mono-font);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+}
 body.game-mode .mini-card strong,
 body.game-mode .turn-badge strong,
 body.game-mode .info-note strong,
-body.game-mode .match-alert strong{color:#154b62}
-body.game-mode .info-pill{
-  color:#1d667d;background:#edf7fa;border-color:#c8dfe9;
+body.game-mode .match-alert strong {
+  color: #183747;
+}
+body.game-mode .info-pill {
+  color: #183747;
+  background: #F5F8FA;
+  border-color: #DCE6ED;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.65rem;
 }
 body.game-mode .icon-button,
-body.game-mode .zoom-button{
-  color:#14648b;background:#eaf4fb;border:1px solid #c7ddeb;
+body.game-mode .zoom-button {
+  color: #176DA5;
+  background: #E7F2F9;
+  border: 1px solid #B8D2E2;
 }
 body.game-mode .icon-button:hover,
-body.game-mode .zoom-button:hover{background:#d9eef9}
+body.game-mode .zoom-button:hover {
+  background: #D5E9F6;
+}
 body.game-mode .pill-button.secondary,
 body.game-mode .drawer-button,
-body.game-mode .promotion-options button{
-  background:#147f58;color:#fff;border:1px solid #147f58;box-shadow:none;
+body.game-mode .promotion-options button {
+  background: #13795B;
+  color: #FFFFFF;
+  border: 1px solid #13795B;
+  box-shadow: none;
+  font-weight: 600;
 }
-body.game-mode .drawer-button.danger{background:#b33b47;color:#fff;border-color:#b33b47}
-body.game-mode .meta-toggle-button{color:#175477;font-weight:750}
-body.game-mode .meta-toggle-button.is-open{background:#e6f5ee;border-color:#a9dbc0}
+body.game-mode .pill-button.secondary:hover,
+body.game-mode .drawer-button:hover,
+body.game-mode .promotion-options button:hover {
+  background: #0D6148;
+  border-color: #0D6148;
+}
+body.game-mode .drawer-button.danger {
+  background: #B91C1C;
+  color: #FFFFFF;
+  border-color: #B91C1C;
+}
 body.game-mode .play-hud button:focus-visible,
-body.game-mode .play-hud [role="button"]:focus-visible{
-  outline:3px solid #1683cd;outline-offset:2px;
+body.game-mode .play-hud [role="button"]:focus-visible {
+  outline: 2px solid #176DA5;
+  outline-offset: 2px;
 }
-body.game-mode .zoom-controls{border-radius:999px}
-body.game-mode .match-alert-check{border-color:#d3958e;background:#fff2f0;color:#9f3e38}
-body.game-mode .match-alert-end{border-color:#b7dacc;background:#f0f9f5}
-@media(max-width:640px){
- body.game-mode{background:#eaf5ef}
- body.game-mode .space-stage{
-   background:radial-gradient(circle at 50% 18%,rgba(255,255,255,.78),transparent 30%),
-     linear-gradient(155deg,#e5f3ed 0%,#bad8cb 60%,#90bcae 100%);
- }
- body.game-mode .space-stage::before{background:none}
+body.game-mode .match-alert-check {
+  border-color: #FECACA;
+  background: #FEF2F2;
+  color: #991B1B;
 }
-
-/* CEDAR SIGNED-IN HOME NAV — regular header instead of decorative floating menu */
-body:not(.game-mode) .menu-shell.cedar-public-home{
-  display:grid!important;
-  grid-template-columns:minmax(0,1.15fr) minmax(310px,.85fr);
-  grid-template-rows:auto minmax(0,1fr)!important;
-  align-items:stretch;
-  max-width:1440px;
+body.game-mode .match-alert-check strong {
+  color: #991B1B;
 }
-.cedar-public-home .cedar-signed-in-header{
-  grid-column:1/-1;grid-row:1;
-  min-width:0;display:flex;align-items:center;justify-content:space-between;
-  gap:17px;padding:14px clamp(16px,2vw,26px);
-  background:#fff;border:1px solid #dce7ee;border-radius:15px;
-  box-shadow:0 5px 20px #19567612;
-}
-.cedar-signed-in-brand{display:flex;align-items:center;gap:11px;min-width:0;flex-shrink:0}
-.cedar-signed-in-mark{display:grid;place-items:center;width:40px;height:40px;font-size:26px;
-  color:#147e58;background:#ddf4e6;border-radius:11px}
-.cedar-signed-in-brand>span:last-child{display:grid;gap:4px}
-.cedar-signed-in-brand strong{font-size:15px;font-weight:850;letter-spacing:-.025em;color:#155660}
-.cedar-signed-in-brand small{font-size:9px;letter-spacing:.1em;font-weight:800;color:#658394}
-.cedar-signed-in-links{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
-.cedar-signed-in-links a,.cedar-signed-in-links button{
-  padding:10px 13px;font:750 12px Inter,system-ui,sans-serif;
-  color:#256985;background:transparent;border:1px solid transparent;border-radius:9px;
-  text-decoration:none;cursor:pointer;white-space:nowrap;
-}
-.cedar-signed-in-links a:hover,.cedar-signed-in-links button:hover{background:#ecf6fb;color:#0b7b5c}
-.cedar-signed-in-player{display:flex;align-items:center;gap:8px;min-width:0}
-.cedar-signed-in-player>span{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;
-  border-radius:50%;background:#e7f5ec;color:#10764e;font-weight:800}
-.cedar-signed-in-player strong{display:block;max-width:125px;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;color:#24596c;font-size:12px;font-weight:800}
-body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-hero,
-body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-panel{
-  grid-row:2!important;grid-column:auto;min-height:0!important;
-  justify-content:flex-start;padding:clamp(17px,2.2vw,32px);
-}
-.cedar-public-home>.menu-hero{gap:10px}
-.cedar-public-home>.menu-hero .brand-mark{margin-bottom:0.4rem}
-.cedar-public-home .menu-notes{margin-top:9px}
-.cedar-home-chess-preview{
-  margin-top:12px;padding:13px;background:linear-gradient(135deg,#f6fbff,#edf8f2);
-  border:1px solid #d5e8df;border-radius:15px;max-width:100%;display:grid;justify-items:center;gap:12px;
-}
-.cedar-home-preview-head{display:flex;gap:10px;align-items:center;justify-content:space-between;
-  flex-wrap:wrap;width:100%;color:#1c566c}
-.cedar-home-preview-head strong{font-size:12px;font-weight:800}
-.cedar-home-preview-head span{font-size:10px;color:#4c806e}
-.cedar-home-preview-board{
-  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
-  width:min(100%,255px);aspect-ratio:1;border:6px solid #4b6254;border-radius:9px;
-  overflow:hidden;background:#b3cbbd;box-shadow:0 7px 21px #234e6729;
-}
-.cedar-home-preview-board .cedar-public-board-square{min-width:0;display:grid;place-items:center}
-.cedar-public-home>.menu-panel .start-button{margin-top:4px}
-.cedar-public-home>.menu-panel #start-match{background:#127d55!important;color:#fff!important}
-.cedar-public-home>.menu-panel #start-coach{background:#186fa8!important;border-color:#186fa8!important;color:#fff!important}
-.cedar-public-home>.menu-panel .cedar-home-actions{margin-top:2px}
-@media(max-width:920px){
- .cedar-public-home .cedar-signed-in-header{flex-wrap:wrap}
- .cedar-signed-in-links{order:3;flex:1 1 100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}
- body:not(.game-mode) .menu-shell.cedar-public-home{grid-template-columns:1fr!important;grid-template-rows:auto auto auto!important}
- body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-hero,
- body:not(.game-mode):has(.menu-shell) .cedar-public-home>.menu-panel{grid-column:1!important;grid-row:auto!important}
-}
-@media(max-width:500px){
- .cedar-public-home .cedar-signed-in-header{padding:11px;gap:10px}
- .cedar-signed-in-brand strong{font-size:12px}
- .cedar-signed-in-brand small{font-size:8px}
- .cedar-signed-in-links{gap:2px}
- .cedar-signed-in-links a,.cedar-signed-in-links button{padding:9px 10px;font-size:11px}
- .cedar-signed-in-player strong{display:none}
- .cedar-home-preview-board{width:min(100%,245px)}
+body.game-mode .match-alert-end {
+  border-color: #B6DFCE;
+  background: #E6F4EF;
 }
 
+/* Desktop card row: sit neatly in the bottom-right corner clear of the 3D board */
+@media (min-width: 1120px) {
+  body.game-mode .desktop-card-row {
+    right: 1rem;
+    bottom: 0.9rem;
+    width: min(19rem, calc(50vw - 17.5rem));
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+  body.game-mode .desktop-card-row .mini-card {
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+  }
+  body.game-mode .desktop-card-row .mini-card strong {
+    margin-top: 0.2rem;
+    font-size: 0.82rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 1119px) {
+  body.game-mode .desktop-card-row {
+    display: none;
+  }
+}
 
-/* Public-home and account recovery small-text contrast on light surfaces. */
-body:not(.game-mode):has(.menu-shell) .auth-panel .account-note,
-body:not(.game-mode):has(.menu-shell) .menu-chip>span,
-body:not(.game-mode):has(.menu-shell) .difficulty-note>span,
-.cedar-signed-in-brand small,
-.cedar-home-preview-head span,
-.cedar-signed-in-player strong{color:#425f6f!important}
-.cedar-signed-in-brand small{font-size:11px;letter-spacing:.08em}
-.cedar-home-preview-head span{font-size:11px}
-body:not(.game-mode):has(.menu-shell) .account-note{font-size:12px;line-height:1.5}
+/* Mobile compact info bar: wrap cleanly so zero pills clip at 360px/390px/430px */
+@media (max-width: 640px) {
+  body.game-mode { background: #E9F3EE; }
+  body.game-mode .space-stage {
+    background: linear-gradient(160deg, #EDF7F2 0%, #D7EAE2 55%, #C1DFD3 100%);
+  }
+  body.game-mode .space-stage::before { background: none; }
+  body.game-mode .timer-bar {
+    padding: 0.48rem 0.85rem;
+  }
+  body.game-mode .info-bar.compact-info-bar {
+    top: calc(max(0.45rem, env(safe-area-inset-top)) + 3rem);
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
+    border-radius: 14px;
+    padding: 0.34rem 0.45rem;
+    gap: 0.28rem;
+  }
+  body.game-mode .compact-info-bar .info-pill {
+    font-size: 0.72rem;
+    padding: 0.26rem 0.52rem;
+  }
+}
+
+/* Settings drawer, Replay history panel, Promotion & Game Over modals */
+body.game-mode .cedar-settings,
+body.game-mode .cedar-history-panel {
+  background: #FFFFFF;
+  color: #183747;
+  border: 1px solid #DCE6ED;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(24, 55, 71, 0.16);
+  backdrop-filter: none;
+}
+body.game-mode .cedar-settings-title strong,
+body.game-mode .cedar-history-heading strong {
+  color: #183747;
+  font-size: 1rem;
+  font-weight: 700;
+}
+body.game-mode .cedar-settings-title button,
+body.game-mode .cedar-history-heading button {
+  background: #F5F8FA;
+  border: 1px solid #DCE6ED;
+  color: #183747;
+  border-radius: 8px;
+}
+body.game-mode .cedar-settings-title button:hover,
+body.game-mode .cedar-history-heading button:hover {
+  background: #E7F2F9;
+  border-color: #176DA5;
+}
+body.game-mode .cedar-settings p,
+body.game-mode .cedar-history-panel p {
+  color: #4A6575;
+  font-size: 0.82rem;
+}
+body.game-mode .cedar-settings-toggles button,
+body.game-mode .cedar-settings-actions button,
+body.game-mode .cedar-replay-controls button {
+  background: #FFFFFF;
+  color: #183747;
+  border: 1px solid #C3D5E1;
+  border-radius: 8px;
+  font-weight: 600;
+}
+body.game-mode .cedar-settings-toggles button:hover,
+body.game-mode .cedar-settings-actions button:hover,
+body.game-mode .cedar-replay-controls button:hover {
+  background: #E7F2F9;
+  border-color: #176DA5;
+}
+body.game-mode .cedar-settings-toggles strong {
+  color: #4A6575;
+  font-weight: 700;
+}
+body.game-mode .cedar-settings-toggles button[aria-pressed="true"] {
+  background: #E6F4EF;
+  border-color: #13795B;
+  color: #0B4A37;
+}
+body.game-mode .cedar-settings-toggles button[aria-pressed="true"] strong {
+  color: #13795B;
+}
+body.game-mode .cedar-replay-controls button:last-child {
+  background: #13795B;
+  border-color: #13795B;
+  color: #FFFFFF;
+}
+body.game-mode .cedar-replay-controls button:last-child:hover {
+  background: #0D6148;
+}
+body.game-mode .cedar-settings .is-danger,
+body.game-mode .cedar-modal-actions .is-danger {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-color: #FECACA;
+}
+body.game-mode .cedar-settings .is-danger:hover,
+body.game-mode .cedar-modal-actions .is-danger:hover {
+  background: #B91C1C;
+  color: #FFFFFF;
+  border-color: #B91C1C;
+}
+body.game-mode .cedar-moves-list {
+  background: #F5F8FA;
+  border: 1px solid #DCE6ED;
+}
+body.game-mode .cedar-moves-list button {
+  background: #FFFFFF;
+  color: #183747;
+  border: 1px solid #DCE6ED;
+  border-radius: 6px;
+  font-family: var(--cedar-mono-font);
+}
+body.game-mode .cedar-moves-list button.is-current {
+  background: #13795B;
+  color: #FFFFFF;
+  border-color: #13795B;
+}
+body.game-mode .cedar-moves-list span {
+  color: #4A6575;
+}
+
+/* Modals */
+body.game-mode .cedar-modal-backdrop {
+  background: rgba(24, 55, 71, 0.45);
+}
+body.game-mode .cedar-result-backdrop {
+  background: transparent;
+}
+body.game-mode .cedar-game-modal {
+  background: #FFFFFF;
+  color: #183747;
+  border: 1px solid #DCE6ED;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(24, 55, 71, 0.22);
+}
+body.game-mode .cedar-game-modal .hero-label {
+  color: #13795B;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+body.game-mode .cedar-game-modal h2 {
+  color: #183747;
+  font-weight: 700;
+}
+body.game-mode .cedar-game-modal p {
+  color: #4A6575;
+}
+body.game-mode .cedar-modal-actions button {
+  background: #FFFFFF;
+  color: #176DA5;
+  border: 1px solid #C3D5E1;
+  border-radius: 8px;
+  font-weight: 600;
+}
+body.game-mode .cedar-modal-actions button:first-child {
+  background: #13795B;
+  border-color: #13795B;
+  color: #FFFFFF;
+}
+body.game-mode .cedar-modal-actions button:hover {
+  background: #E7F2F9;
+  border-color: #176DA5;
+}
+body.game-mode .cedar-modal-actions button:first-child:hover {
+  background: #0D6148;
+  border-color: #0D6148;
+}
+
+/* Shared logout button styling across authenticated workspaces */
+#app button[data-cedar-logout] {
+  font: 600 13px/1.2 var(--cedar-ui-font, system-ui, sans-serif);
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid #C3D5E1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #183747;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#app button[data-cedar-logout]:hover {
+  border-color: #176DA5;
+  color: #176DA5;
+  background: #E7F2F9;
+}
+#app button[data-cedar-logout]:focus-visible {
+  outline: 2px solid #176DA5;
+  outline-offset: 2px;
+}
+#app button[data-cedar-logout]:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.cs-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.coach-top nav, .ch-header-actions, .ca-header-actions { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  #app button[data-cedar-logout] {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+}
+
+
+/* Unified desktop and mobile 2D match. Every board/control occupies its own
+   layout cell; no floating match result, no projected camera coordinates. */
+body.game-mode { overflow-y:auto; overflow-x:hidden; background:#F5F8FA; color:#183747; }
+body.game-mode .cedar-2d-match {
+ display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,390px); align-items:start;
+ gap:clamp(16px,3vw,36px); width:min(100%,1260px); margin:0 auto;
+ padding:clamp(12px,2vw,28px); height:auto; min-height:100dvh; overflow:visible;
+}
+body.game-mode .cedar-2d-match .space-stage.flat-board-host {
+ position:static; min-height:0; height:auto; min-width:0; width:100%; padding:0;
+ background:none; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:start; align-self:start;
+}
+body.game-mode .cedar-2d-match .space-stage::before {display:none;}
+body.game-mode .cedar-2d-match .flat-board-shell {
+ display:grid; grid-template-columns:22px minmax(0,1fr); grid-template-rows:minmax(0,1fr) 22px;
+ width:min(100%,740px,max(320px,calc(100dvh - 56px))); aspect-ratio:1; padding:8px;
+ border:1px solid #C3D5E1; border-radius:12px; background:#FFFFFF;
+ box-shadow:0 6px 24px #18374712; overflow:hidden; min-width:0;
+}
+body.game-mode .cedar-2d-match .flat-board {
+ grid-column:2; grid-row:1; grid-template-columns:repeat(8,minmax(0,1fr));
+ grid-template-rows:repeat(8,minmax(0,1fr)); width:100%; height:100%; min-height:0;
+ border-radius:5px; box-shadow:none;
+}
+.flat-rank-rail,.flat-file-rail {display:grid; min-width:0; min-height:0; align-items:center; justify-items:center;}
+.flat-rank-rail {grid-column:1;grid-row:1;grid-template-rows:repeat(8,minmax(0,1fr));}
+.flat-file-rail {grid-column:2;grid-row:2;grid-template-columns:repeat(8,minmax(0,1fr));}
+.flat-rank-rail .flat-coordinate,.flat-file-rail .flat-coordinate {position:static;transform:none;color:#36596B;opacity:1;font:700 12px/1 system-ui,sans-serif;}
+body.game-mode .cedar-2d-match .flat-square {border-radius:0;box-shadow:none;}
+body.game-mode .cedar-2d-match .flat-square.is-light {background:#F1EBD7;}
+body.game-mode .cedar-2d-match .flat-square.is-dark {background:#78947D;}
+body.game-mode .cedar-2d-match .flat-piece-slot {inset:0;}
+.flat-piece-svg.is-black {--piece-main:#263B32;--piece-outline:#F4EBD5;--piece-detail:#C6D5C4;--piece-base-fill:#20322A;}
+.flat-piece-svg.is-white {--piece-main:#FFFBED;--piece-outline:#38483D;--piece-detail:#897A60;--piece-base-fill:#E8D9B9;}
+.flat-piece-svg .piece-body,.flat-piece-svg .piece-base {stroke-width:2.8;}
+.flat-piece-svg .piece-detail,.flat-piece-svg .piece-base-detail {stroke-width:2.4;}
+body.game-mode .cedar-2d-match .play-hud {position:static;inset:auto;min-width:0;pointer-events:auto;display:grid;gap:12px;align-content:start;}
+body.game-mode .cedar-2d-match .hud-frame {display:grid;gap:10px;min-width:0;align-content:start;}
+body.game-mode .cedar-2d-match :is(.timer-bar,.info-bar,.info-note,.action-strip,.desktop-card-row,.cedar-settings,.cedar-history-panel,.match-alert,.promotion-panel) {
+ position:static;inset:auto;left:auto;right:auto;top:auto;bottom:auto;transform:none;
+ width:100%;max-width:100%;min-width:0;margin:0;border-radius:12px;box-shadow:none;
+}
+body.game-mode .cedar-2d-match .info-bar {flex-wrap:wrap;justify-content:flex-start;overflow:visible;}
+body.game-mode .cedar-2d-match .timer-bar {min-height:48px;}
+body.game-mode .cedar-2d-match .desktop-card-row {display:grid;grid-template-columns:1fr;gap:8px;}
+body.game-mode .cedar-2d-match .mini-card {min-width:0;overflow-wrap:anywhere;}
+body.game-mode .cedar-2d-match .info-note {text-align:left;}
+body.game-mode .cedar-2d-match .action-strip {display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+body.game-mode .cedar-2d-match .action-strip .pill-button {flex:1 1 auto;min-width:80px;}
+body.game-mode .cedar-2d-match .cedar-settings,body.game-mode .cedar-2d-match .cedar-history-panel {max-height:none;overflow:visible;}
+body.game-mode .cedar-2d-match .cedar-moves-list {max-height:240px;overflow:auto;}
+body.game-mode .cedar-2d-match .cedar-match-result {min-width:0;}
+body.game-mode .cedar-2d-match .cedar-match-result .cedar-game-modal {width:100%;max-height:none;padding:18px;overflow:visible;box-shadow:none;text-align:left;justify-items:start;}
+body.game-mode .cedar-2d-match .cedar-match-result h2 {font-size:clamp(1.2rem,2vw,1.6rem);}
+body.game-mode .cedar-2d-match .cedar-match-result p {margin:0 0 14px;}
+body.game-mode .cedar-2d-match .cedar-modal-actions button {font-size:.85rem;overflow-wrap:anywhere;}
+@media(min-width:901px){
+ body.game-mode .cedar-2d-match .space-stage.flat-board-host {position:sticky;top:18px;}
+}
+@media(max-width:900px){
+ body.game-mode .cedar-2d-match {display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(100%,660px);}
+ body.game-mode .cedar-2d-match .play-hud,body.game-mode .cedar-2d-match .hud-frame {display:contents;}
+ body.game-mode .cedar-2d-match .timer-bar-top {order:1;}
+ body.game-mode .cedar-2d-match .info-bar {order:2;}
+ body.game-mode .cedar-2d-match .space-stage.flat-board-host {order:3;}
+ body.game-mode .cedar-2d-match .timer-bar-bottom {order:4;}
+ body.game-mode .cedar-2d-match .action-strip {order:5;}
+ body.game-mode .cedar-2d-match .cedar-match-result {order:6;}
+ body.game-mode .cedar-2d-match .promotion-panel {order:6;}
+ body.game-mode .cedar-2d-match .cedar-settings,body.game-mode .cedar-2d-match .cedar-history-panel {order:7;}
+ body.game-mode .cedar-2d-match .match-alert {order:8;}
+ body.game-mode .cedar-2d-match .info-note {order:9;}
+ body.game-mode .cedar-2d-match .desktop-card-row {order:10;}
+ body.game-mode .cedar-2d-match .flat-board-shell {width:min(100%,620px);padding:5px;grid-template-columns:18px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 18px;}
+ .flat-rank-rail .flat-coordinate,.flat-file-rail .flat-coordinate {font-size:10px;}
+}
+.cedar-home-preview-board {grid-template-rows:repeat(8,minmax(0,1fr));width:min(100%,360px);}
+.cedar-home-preview-board .cedar-public-board-square {min-height:0;overflow:hidden;}

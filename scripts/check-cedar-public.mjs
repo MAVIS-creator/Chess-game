@@ -30,6 +30,41 @@ console.log(`Verified ${pages.length} static Cedar pages, sitemap, metadata and 
 const plansHtml=await readFile('dist/plans.html','utf8');
 assert.match(plansHtml,/Proposed membership prices/);
 assert.equal((plansHtml.match(/class="cedar-plan-card"/g)||[]).length,3);
-assert.match(plansHtml,/Paid passes are not currently offered/);
-for(const page of pages.slice(1)){const html=await readFile('dist/'+page[0]+'.html','utf8');assert.match(html,/class="cedar-mobile-menu"/);assert.match(html,/href="\/admin"/);}
+assert.doesNotMatch(plansHtml,/Illustrative launch pricing only/);
+assert.match(plansHtml,/checkout is not yet open/);
+for(const page of pages.slice(1)){const html=await readFile('dist/'+page[0]+'.html','utf8');assert.match(html,/class="cedar-mobile-menu"/);assert.doesNotMatch(html,/href="\/admin"/);}
 
+
+const changes=await readFile('dist/changelog.html','utf8');
+assert.match(changes,/2026-05-11/);
+assert.match(changes,/2026-11-30/);
+assert.match(changes,/15\+0 rapid/);
+assert.match(changes,/In development · December 2026/);
+assert.match(changes,/github\.com\/MAVIS-creator\/Chess-game\/pull\/17/);
+assert.equal((changes.match(/class="cedar-release-entry"/g)||[]).length,9);
+assert.match(await readFile('dist/roadmap.html','utf8'),/not released features/);
+
+for(const slug of ['status','feedback','calculation'])assert.ok(pages.some(p=>p[0]===slug));
+assert.match(changes,/data-release-filters/);assert.match(changes,/data-category=/);
+assert.match(await readFile('dist/503.html','utf8'),/noindex,nofollow/);assert.ok(!siteMap.includes('/503<'));
+assert.match(await readFile('dist/learn.html','utf8'),/href="\/calculation"/);
+assert.match(await readFile('dist/coach.html','utf8'),/mode=coach-arena/);
+assert.ok(!siteMap.includes('/reset-password'));
+const config=JSON.parse(await readFile('vercel.json','utf8'));assert.ok(config.rewrites.some(r=>r.source==='/reset-password'&&r.destination==='/app-shell'));
+
+const sharedFooter=(await readFile('src/public/footer.html','utf8')).trim();
+for(const slug of [...pages.map(p=>p[0]),'404','503']){
+ const html=await readFile(slug?'dist/'+slug+'.html':'dist/index.html','utf8');
+ assert.ok(html.includes(sharedFooter),slug+' shared footer');
+ assert.equal((html.match(/data-cookie-preferences/g)||[]).length,1,slug+' cookie control');
+ assert.match(html,/href="\/cedar-site-shell\.css"/);
+ assert.match(html,/src="\/cedar-consent\.js"/);
+}
+const consent=await readFile('dist/cedar-consent.js','utf8');
+assert.match(consent,/if \(consentSurfaceReady\(\) && !preference\(\)\)/);
+assert.match(consent,/if \(!eligible \|\|/);
+assert.match(consent,/Accept optional cookies/);assert.match(consent,/Reject optional cookies/);
+assert.match(await readFile('src/public/PublicPages.ts','utf8'),/import siteFooter from "\.\/footer\.html\?raw"/);
+
+for(const [slug] of pages){const html=await readFile(slug?'dist/'+slug+'.html':'dist/index.html','utf8');assert.match(html,/class="cedar-editorial"/,slug+' distinct editorial content');}
+assert.doesNotMatch(await readFile('src/public/PublicPages.ts','utf8'),/protected by Supabase Authentication/);

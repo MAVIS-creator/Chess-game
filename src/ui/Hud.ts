@@ -50,6 +50,7 @@ export class Hud {
   private onZoomIn: (() => void) | null = null;
   private onZoomOut: (() => void) | null = null;
   private onBackToMenu: (() => void) | null = null;
+  private onLogout:(()=>void)|null=null;
   private onResign: (() => void) | null = null;
   private onReplay: ((ply: number | null) => void) | null = null;
   private onUndo: (() => void) | null = null;
@@ -83,6 +84,7 @@ export class Hud {
   bindZoomIn(fn: () => void) { this.onZoomIn = fn; }
   bindZoomOut(fn: () => void) { this.onZoomOut = fn; }
   bindBackToMenu(fn: () => void) { this.onBackToMenu = fn; }
+  bindLogout(fn:()=>void){this.onLogout=fn;}
   bindResign(fn: () => void) { this.onResign = fn; }
   bindReplay(fn: (ply: number | null) => void) { this.onReplay = fn; }
   bindUndo(fn: () => void) { this.onUndo = fn; }
@@ -123,10 +125,11 @@ export class Hud {
       botState.thinking ? botState.thinkingStage ?? "AI is thinking" : "AI to move";
     const result = escapeHtml(details.externalResult ??
       (timeoutWinner ? `${timeoutWinner} wins on time.` : snapshot.statusText));
-    const humanInCheck = snapshot.inCheck && snapshot.currentTurn === botState.playerColor;
-    const aiInCheck = snapshot.inCheck && snapshot.currentTurn === botState.botColor;
+    const humanInCheck = !ended && snapshot.inCheck && snapshot.currentTurn === botState.playerColor;
+    const aiInCheck = !ended && snapshot.inCheck && snapshot.currentTurn === botState.botColor;
     const turnNotes = details.reviewPly !== null
-      ? `Reviewing move ${details.reviewPly}/${details.history.length} · clocks keep running during a live game.`
+      ? `Reviewing position ${details.reviewPly}/${details.history.length}${ended ? " · Match complete." : " · Clocks continue during a live game."}`
+      : ended ? "Match complete. Review the final position or start another game."
       : details.premove
         ? `Premove queued: ${details.premove.from.toUpperCase()} → ${details.premove.to.toUpperCase()}`
         : details.selectingPremove
@@ -162,17 +165,17 @@ export class Hud {
           </div>
         </div></div>`
       : ended && !this.endDismissed
-        ? `<div class="cedar-modal-backdrop cedar-result-backdrop"><div class="cedar-game-modal" role="dialog" aria-modal="true" aria-label="Match complete">
+        ? `<section class="cedar-match-result" aria-label="Match complete"><div class="cedar-game-modal" role="status">
             <span class="hero-label">Game over</span>
             <h2>${result}</h2>
-            <p>${details.history.length} moves played · 15+0 rapid</p>
+            <p>${details.history.length} half-moves played · 15+0 rapid</p>
             <div class="cedar-modal-actions">
               <button type="button" data-action="reset">Play again</button>
-              <button type="button" data-action="review-end">Replay game</button>
+              <button type="button" data-action="review-start">Replay game</button>
               <button type="button" data-action="back-to-menu">Match menu</button>
               <button type="button" data-action="download-pgn">Save PGN</button>
             </div>
-          </div></div>` : "";
+          </div></section>` : "";
 
     const compactInfo = `
       <div class="info-bar ${compactLayout ? "compact-info-bar" : ""}">
@@ -202,11 +205,6 @@ export class Hud {
         </div>
         <div class="cedar-settings-actions">
           <button type="button" data-action="cycle-camera">↻ Flip board</button>
-          ${!compactLayout ? `
-            <button type="button" data-action="view-perspective">3D view</button>
-            <button type="button" data-action="view-top-down">Top view</button>
-            <button type="button" data-action="zoom-in">Zoom +</button>
-            <button type="button" data-action="zoom-out">Zoom −</button>` : ""}
           <button type="button" data-action="open-history">↶ Replay board positions</button>
           <button type="button" data-action="copy-pgn">Copy PGN</button>
           <button type="button" data-action="download-pgn">Download PGN</button>
@@ -214,6 +212,7 @@ export class Hud {
           ${ended ? '<button type="button" data-action="reset">Play again</button>' :
             '<button type="button" data-action="ask-resign" class="is-danger">Resign game</button>'}
           <button type="button" data-action="${ended ? "back-to-menu" : "ask-leave"}">Match menu</button>
+          <button type="button" data-action="logout" data-cedar-logout>Sign out</button>
         </div>
       </section>`;
 
@@ -225,7 +224,9 @@ export class Hud {
         </div>
         <p>${details.reviewPly === null ? "Live position" : `Position ${details.reviewPly} of ${details.history.length}`}
         · ${ended ? "Review this finished game." : "Your game clock continues while reviewing."}</p>
-        <!-- Replay controls step through positions without obstructing the board with move notation. -->
+        <div class="cedar-moves-list" aria-label="Move notation">
+          ${details.history.length?details.history.map((move,index)=>`<button type="button" data-action="replay-ply" data-ply="${index+1}" class="${details.reviewPly===index+1?"is-current":""}" aria-current="${details.reviewPly===index+1?"step":"false"}">${Math.floor(index/2)+1}${index%2?"...":"."} ${escapeHtml(move.san)}</button>`).join(""):"<span>No moves yet.</span>"}
+        </div>
         <div class="cedar-replay-controls">
           <button type="button" data-action="review-start" title="Rewind to opening">⏮ Start</button>
           <button type="button" data-action="review-prev" title="Step back one move">← Back</button>
@@ -250,7 +251,7 @@ export class Hud {
               <strong>White ${snapshot.pieces.filter(p => p.captured && p.color === "white").length}
               · Black ${snapshot.pieces.filter(p => p.captured && p.color === "black").length}</strong></div>
           </div>` : ""}
-        ${!compactLayout || details.premove || details.selectingPremove || details.reviewPly !== null
+        ${ended || !compactLayout || details.premove || details.selectingPremove || details.reviewPly !== null
           ? `<div class="info-note cedar-play-hint"><strong>${escapeHtml(turnNotes)}</strong></div>`
           : ""}
         ${clocks.bottom}
@@ -305,6 +306,7 @@ export class Hud {
     if (action === "undo-move") { this.onUndo?.(); return; }
     if (action === "reset") { this.resetForNewMatch(); this.onReset?.(); return; }
     if (action === "back-to-menu") { this.onBackToMenu?.(); return; }
+    if(action==="logout"){this.onLogout?.();return;}
     if (action === "cycle-camera") { this.onCycleCamera?.(); return; }
     if (action === "view-perspective" || action === "view-top-down") {
       this.cameraView = action === "view-top-down" ? "top-down" : "perspective";
@@ -317,7 +319,7 @@ export class Hud {
     if (action === "download-pgn") { this.onDownloadPgn?.(); return; }
     if (action === "cancel-premove") { this.onCancelPremove?.(); return; }
     if (action?.startsWith("review-") || action === "replay-ply") {
-      if (action === "review-end") this.endDismissed = true;
+      if (action === "review-end" || action === "review-start") this.endDismissed = true;
       const size = this.previous?.extras.history.length ?? 0;
       const current = this.previous?.extras.reviewPly ?? size;
       const ply = action === "review-start" ? 0 : action === "review-end" ? size :

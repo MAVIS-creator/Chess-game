@@ -72,7 +72,8 @@ export default async function handler(req,res){
       if(!prior.data){
         const {count,error}=await db.from("coach_support_tickets").select("*",{head:true,count:"exact"}).eq("user_id",player.id).gte("created_at",new Date(Date.now()-3600000).toISOString());
         if(error)throw Error("Request limit unavailable");
-        if((count||0)>=4)return sendJson(res,429,{error:"Too many new requests this hour."});
+        if(countError)throw Error("Ticket limit unavailable");
+      if((count||0)>=4)return sendJson(res,429,{error:"Too many new requests this hour."});
         const result=await db.from("coach_support_tickets").insert({id:key,user_id:player.id,subject,status:"open"});
         if(result.error){
           const check=await db.from("coach_support_tickets").select("user_id,subject").eq("id",key).maybeSingle();
@@ -98,7 +99,7 @@ export default async function handler(req,res){
       const subject=clean(body.subject,140),message=clean(body.message,3000);
       if(subject.length<5||message.length<2||membershipSubject(subject))return sendJson(res,400,{error:"Subject and message required"});
       const since=new Date(Date.now()-3600000).toISOString();
-      const {count}=await db.from("coach_support_tickets")
+      const {count,error:countError}=await db.from("coach_support_tickets")
         .select("*",{head:true,count:"exact"})
         .eq("user_id",player.id).gte("created_at",since);
       if((count||0)>=4)return sendJson(res,429,{error:"Too many new tickets this hour"});
@@ -126,9 +127,10 @@ export default async function handler(req,res){
       if(ticket.status==="resolved"&&!canHandle)
         return sendJson(res,409,{error:"Open a new ticket if the issue persists"});
       const since=new Date(Date.now()-60000).toISOString();
-      const {count}=await db.from("coach_support_messages")
+      const {count,error:countError}=await db.from("coach_support_messages")
         .select("*",{head:true,count:"exact"}).eq("ticket_id",ticketId)
         .eq("author_id",player.id).gte("created_at",since);
+      if(countError)throw Error("Reply limit unavailable");
       if((count||0)>=10)return sendJson(res,429,{error:"Too many support messages"});
       const {error:writeError}=await db.from("coach_support_messages").insert({
         ticket_id:ticketId,author_id:player.id,

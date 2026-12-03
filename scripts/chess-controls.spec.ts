@@ -95,3 +95,52 @@ for (const san of ["f3","e5","g4","Qh4#"]) fool.move(san);
 assert.equal(fool.isCheckmate(),true);
 
 console.log("Chess control regression tests: castling, en passant, promotions, premoves, replay, checkmate passed.");
+
+// Shared algebraic orientation and PGN numbering across renderers.
+import { boardOrientation,boardEdgeLabels,moveNotationLabel } from "../src/render/boardCoordinates";
+assert.deepEqual(boardOrientation("white").files,["a","b","c","d","e","f","g","h"]);
+assert.deepEqual(boardOrientation("white").ranks,["8","7","6","5","4","3","2","1"]);
+assert.deepEqual(boardOrientation("black").files,["h","g","f","e","d","c","b","a"]);
+assert.deepEqual(boardOrientation("black").ranks,["1","2","3","4","5","6","7","8"]);
+assert.equal(boardEdgeLabels("white").length,16);
+assert.equal(boardEdgeLabels("black").length,16);
+assert.deepEqual(boardEdgeLabels("white").filter(x=>x.axis==="file").map(x=>x.square),["a1","b1","c1","d1","e1","f1","g1","h1"]);
+assert.deepEqual(boardEdgeLabels("black").filter(x=>x.axis==="file").map(x=>x.square),["h8","g8","f8","e8","d8","c8","b8","a8"]);
+assert.deepEqual(boardEdgeLabels("black").filter(x=>x.axis==="rank").map(x=>x.square),["h1","h2","h3","h4","h5","h6","h7","h8"]);
+assert.equal(moveNotationLabel(new Chess().fen(),1,"e5"),"1... e5");
+assert.equal(moveNotationLabel("8/8/8/8/8/8/4k3/6K1 b - - 0 42",0,"Kf3"),"42... Kf3");
+assert.equal(moveNotationLabel("8/8/8/8/8/8/4k3/6K1 b - - 0 42",1,"Kh2"),"43. Kh2");
+
+import { practiceMove } from "../src/coach/coachedPlay";
+import { CoachSaveQueue } from "../src/coach/coachSaveQueue";
+const candidateResult={bestMove:"e2e4",candidates:[{move:"e2e4",score:25,depth:8,label:"best",pv:["e2e4"],mateIn:null},{move:"d2d4",score:15,depth:8,label:"solid",pv:["d2d4"],mateIn:null}]};
+assert.equal(practiceMove(new Chess().fen(),candidateResult,"Impossible")?.san,"e4");
+assert.equal(practiceMove(new Chess().fen(),candidateResult,"Easy",()=>.99)?.san,"d4");
+assert.equal(practiceMove(new Chess().fen(),{bestMove:"e2e5",candidates:[]},"Normal"),null);
+const writes:string[]=[];let release!:()=>void;
+const gate=new Promise<void>(resolve=>{release=resolve;});
+const queue=new CoachSaveQueue(async chat=>{writes.push(chat.label);if(chat.label==="first")await gate;},async id=>{writes.push("delete:"+id);});
+const snap={id:"test",label:"first",updatedAt:1,messages:[],moves:[],initialFen:new Chess().fen(),ply:0,gameTitle:"Test"};
+queue.put(snap);const pending=queue.flush();queue.put({...snap,label:"latest"});release();await pending;
+assert.deepEqual(writes,["first","latest"]);
+queue.delete("test");queue.put({...snap,label:"must not resurrect"});await queue.flush();
+assert.deepEqual(writes,["first","latest","delete:test"]);
+
+import "../tests/cedar-training.spec";
+
+import {selectCandidateByDifficulty} from "../src/ai/selectCandidateByDifficulty";
+const four=[...candidateResult.candidates,{...candidateResult.candidates[1],move:"g1f3"},{...candidateResult.candidates[1],move:"c2c4"}];
+for(const difficulty of ["Easy","Normal","Hard","Boss Mode","Nightmare Mode","Impossible"] as const)assert.equal(selectCandidateByDifficulty(difficulty,four,()=>0)?.move,"e2e4");
+assert.equal(selectCandidateByDifficulty("Easy",four,()=>.99)?.move,"c2c4");
+assert.equal(selectCandidateByDifficulty("Normal",four,()=>.99)?.move,"g1f3");
+for(const difficulty of ["Hard","Boss Mode"] as const)assert.equal(selectCandidateByDifficulty(difficulty,four,()=>.99)?.move,"d2d4");
+for(const difficulty of ["Nightmare Mode","Impossible"] as const)assert.equal(selectCandidateByDifficulty(difficulty,four,()=>.99)?.move,"e2e4");
+let tombstones="[]";
+const durableStorage={read:()=>tombstones,write:(ids:string[])=>{tombstones=JSON.stringify(ids);}};
+const offline=new CoachSaveQueue(async()=>{},async()=>{throw Error("offline");},durableStorage);
+assert.equal(offline.delete("offline-chat"),true);assert.equal(await offline.flush(),false);
+let removed="";
+const reopened=new CoachSaveQueue(async()=>{},async id=>{removed=id;},durableStorage);
+assert.equal(reopened.isDeleted("offline-chat"),true);assert.equal(await reopened.flush(),true);assert.equal(removed,"offline-chat");assert.equal(tombstones,"[]");
+const blockedStorageQueue=new CoachSaveQueue(async()=>{},async()=>{}, {read:()=>null,write:()=>{throw Error("storage blocked");}});
+assert.equal(blockedStorageQueue.delete("blocked"),false);assert.equal(blockedStorageQueue.isDeleted("blocked"),false);

@@ -1,0 +1,22 @@
+steps:
+- id: fetch-chatterbox-weights
+  name: gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:934bb306bc5a5e103baaf1f95d39d2ccc7e8bf0c778f6450ad7574783203df3b
+  entrypoint: bash
+  args:
+  - -ceu
+  - |
+    mkdir -p models/chatterbox-turbo models/chatterbox-reference
+    gcloud storage cp "gs://joint-inspection-510310-cedar-phase8-artifacts/chatterbox-turbo/749d1c1a46eb10492095d68fbcf55691ccf137cd/*" models/chatterbox-turbo/
+    gcloud storage cp "gs://joint-inspection-510310-cedar-phase8-artifacts/chatterbox-turbo/reference/*" models/chatterbox-reference/
+- id: build-chatterbox-image
+  name: gcr.io/cloud-builders/docker@sha256:9204cf318cf3f461092572b5d92b0f9876cfcf681046352f8c086652836e3482
+  args:
+  - build
+  - -t
+  - us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cedar-chatterbox-turbo:staged
+  - .
+images:
+- us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cedar-chatterbox-turbo:staged
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY

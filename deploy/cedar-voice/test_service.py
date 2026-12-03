@@ -78,3 +78,90 @@ def test_kokoro_preloads_before_authorized_health(monkeypatch):
             assert client.get("/health").json()["ready"] is True
     finally:
         service.app.dependency_overrides.clear()
+
+
+def test_chatterbox_validates_rights_caches_conditionals_and_preloads(tmp_path, monkeypatch):
+    import sys as _sys, types
+    import numpy as np
+
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    weights = model_dir / "conds.pt"
+    weights.write_bytes(b"weights")
+    manifest = {
+        "model": "ResembleAI/chatterbox-turbo",
+        "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+        "sha256": {"conds.pt": hashlib.sha256(b"weights").hexdigest()},
+    }
+    (model_dir / "artifact.json").write_text(json.dumps(manifest))
+
+    ref_wav = tmp_path / "af_heart_ref.wav"
+    ref_wav.write_bytes(b"RIFFfakewav")
+    rights_file = tmp_path / "voice-rights.json"
+    rights_file.write_text(json.dumps({
+        "consent_verified": True,
+        "declared_voice": "female",
+        "permission_reference": "Kokoro af_heart Apache-2.0 synthetic reference",
+        "sha256": hashlib.sha256(b"RIFFfakewav").hexdigest(),
+    }))
+
+    prep_calls = []
+    gen_calls = []
+
+    class FakeTensor:
+        def __init__(self, arr): self._arr = arr
+        def detach(self): return self
+        def cpu(self): return self
+        def numpy(self): return self._arr
+
+    class FakeChatterbox:
+        sr = 24000
+        @classmethod
+        def from_local(cls, root, device="cuda"):
+            assert device == "cuda"
+            return cls()
+        def prepare_conditionals(self, path):
+            prep_calls.append(path)
+        def generate(self, text, **kwargs):
+            gen_calls.append((text, kwargs))
+            return FakeTensor(np.ones(2400, dtype=np.float32) * 0.25)
+
+    class FakeInferenceMode:
+        def __enter__(self): return None
+        def __exit__(self, *args): return False
+
+    monkeypatch.setitem(_sys.modules, "chatterbox", types.ModuleType("chatterbox"))
+    tts_mod = types.ModuleType("chatterbox.tts_turbo")
+    tts_mod.ChatterboxTurboTTS = FakeChatterbox
+    monkeypatch.setitem(_sys.modules, "chatterbox.tts_turbo", tts_mod)
+    torch_mod = types.ModuleType("torch")
+    torch_mod.inference_mode = lambda: FakeInferenceMode()
+    monkeypatch.setitem(_sys.modules, "torch", torch_mod)
+
+    monkeypatch.setenv("CEDAR_MODEL_DIR", str(model_dir))
+    monkeypatch.setenv("CEDAR_FEMALE_REFERENCE", str(ref_wav))
+    monkeypatch.setenv("CEDAR_VOICE_RIGHTS", str(rights_file))
+    monkeypatch.setattr(service, "BACKEND", "chatterbox")
+    monkeypatch.setattr(service, "MODEL", "ResembleAI/chatterbox-turbo")
+    monkeypatch.setattr(service, "REVISION", "749d1c1a46eb10492095d68fbcf55691ccf137cd")
+    monkeypatch.setattr(service, "model", None)
+    monkeypatch.setattr(service, "_conditionals_prepared", False)
+    service._wav_cache.clear()
+    service.app.dependency_overrides[service.authorized] = lambda: None
+    try:
+        with TestClient(service.app) as client:
+            assert prep_calls == [str(ref_wav)]
+            assert client.get("/ready").status_code == 204
+            wav1, sec1 = service.synthesize("Nice move! [laugh]")
+            wav2, sec2 = service.synthesize("Nice move! [laugh]")
+            assert sec1 == 0.1 and sec2 == 0.1 and wav1 == wav2
+            assert gen_calls == [("Nice move! [laugh]", {})]
+
+        # Reject invalid voice rights
+        rights_file.write_text(json.dumps({"consent_verified": False, "declared_voice": "female", "permission_reference": "x", "sha256": "0"*64}))
+        monkeypatch.setattr(service, "model", None)
+        with pytest.raises(ValueError, match="Authorized female reference required"):
+            service.load_model()
+    finally:
+        service.app.dependency_overrides.clear()
+        service._wav_cache.clear()

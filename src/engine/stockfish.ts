@@ -244,6 +244,11 @@ class LocalStockfish19Engine {
 export class StockfishEngine {
   private readonly local = new LocalStockfish19Engine();
 
+  /** Browser-only training search; no cloud request or provider charge. */
+  analyzeLocalPosition(request: EngineAnalysisRequest): Promise<EngineAnalysisResult> {
+    return this.local.analyzePosition(request);
+  }
+
   async analyzePosition(request: EngineAnalysisRequest): Promise<EngineAnalysisResult> {
     // Exact Syzygy 7-piece endgames are mathematically solved, so their
     // winning/drawing best moves outrank heuristic Stockfish evaluations.

@@ -2,7 +2,7 @@
 import {createServer} from 'vite';import {chromium} from 'playwright';import fs from 'node:fs/promises';
 const output=process.env.CEDAR_QA_OUTPUT||'/tmp/cedar-browser-qa';await fs.mkdir(output,{recursive:true});
 process.env.VITE_SUPABASE_URL='https://cedar-fixture.supabase.co';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-public';
-const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
+const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title><link rel="stylesheet" href="/cedar-site-shell.css"></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});const results=[];let failures=0;
 try{
  for(const width of [360,390,430,768,1280]){
@@ -16,33 +16,63 @@ try{
    if(path==='/api/coach-account')return route.fulfill({json:{tier:'lite',aiEnabled:false,neuralVoiceReady:false,wallet:{available:0,regular:0,bonus:0,reserved:0,dailyGrantPending:true,dailyGrant:10},usage:{messages:0,messageLimit:8,deepReviews:0,deepReviewLimit:2,voiceSeconds:0,voiceSecondsLimit:0,resetsAt:'UTC'},plans:[],models:[],products:[],paymentsEnabled:false,manualEnabled:false,bachsEnabled:false,manualBank:null}});
    return route.fulfill({json:{preferences:{rememberCoaching:false},memories:[],payments:[],conversations:[],tickets:[],notifications:[],gifts:[],goals:[],games:[],account:{},stats:{},recentGames:[]}});
   });
-  for(const view of ['home','login','signup','play','coach','admin','support','overview','billing','progress','library','notifications','rewards','privacy','help']){
+  for(const view of ['home','login','signup','play','coach','admin','support','overview','billing','progress','training','notebook','library','connections','notifications','rewards','privacy','help']){
    await page.goto('http://127.0.0.1:5181/__qa');await page.waitForFunction(()=>window.ready);
    await page.evaluate(async view=>{
     const root=document.getElementById('app');const {supabase}=await import('/src/auth/supabase.ts');supabase.auth.getSession=async()=>({data:{session:{access_token:'fixture-session',user:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',user_metadata:{username:'qa-player',display_name:'QA Player'}}}},error:null});
-    const back=()=>{};
+    const back=()=>{};const logout=()=>{window.__qaLogoutCalled=true;};
     if(view==='home')(await import('/src/public/PublicPages.ts')).renderPublicLanding(root);
     else if(['login','signup'].includes(view))(await import('/src/public/PublicPages.ts')).renderPublicAuth(root,{mode:view,staff:false,playerName:'',error:'',notice:''});
     else if(view==='play'){supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});history.replaceState(null,'','/?autostart=1');await import('/src/main.ts');}
-    else if(view==='coach'){window.SpeechRecognition=class{start(){queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back);}
-    else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back);
-    else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back);
-    else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back},view);
+    else if(view==='coach'){window.SpeechRecognition=class{start(){if(window.__qaAllowMic){window.__qaRecognition=this;}else{queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back,logout);}
+    else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back,logout);
+    else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back,"",logout);
+    else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back,onLogout:logout},view);
    },view);
    await page.waitForTimeout(180);
-   if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32)throw Error('Play initial position is not ready');}
-   if(view==='coach'){
-    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
-    if(!(await page.locator('#coach-neural').isDisabled()))throw Error('Neural voice unexpectedly active');
-    await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
+   if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32||await page.locator('.flat-board .flat-square').count()!==64||await page.locator('.flat-board-shell .flat-coordinate').count()!==16)throw Error('2D initial position is not ready');
+    await page.getByRole('button',{name:'Open game options'}).click();await page.getByRole('button',{name:'↻ Flip board'}).click();if(await page.locator('.flat-square').first().getAttribute('data-square')!=='h1')throw Error('2D flip orientation');
+    await page.getByRole('button',{name:'Close settings'}).click();
+    await page.evaluate(()=>{const d=window.__WOODEN_CHESS_DEBUG__;for(const move of ['f2f3','e7e5','g2g4','d8h4'])if(!d.controller.applyUciMove(move))throw Error('Fixture move rejected');d.sync();});
+    await page.locator('.cedar-match-result').waitFor();const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
    }
+   if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
+   if(view==='coach'){
+    const setup=page.getByRole('dialog',{name:'Set up your coach'});
+    if(!await setup.isVisible())await page.getByRole('button',{name:'Coaching preferences'}).click();
+    await setup.getByRole('radio',{name:/Tactics/}).check();
+    const fits=await setup.evaluate(dialog=>{const rect=dialog.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1;});
+    if(!fits)throw Error('Coaching setup exceeds viewport');
+    await setup.getByRole('button',{name:'Close'}).click();
+
+    const labels=async()=>page.locator('#coach-board .coach-coordinate').allTextContents();
+    const first=await labels();
+    if(first.length!==16)throw Error('Coach board requires 16 coordinate labels');
+    if(await page.locator('#coach-board button').first().getAttribute('data-square')!=='a8')throw Error('White board orientation');
+    await page.locator('#coach-flip').click();
+    if(await page.locator('#coach-board button').first().getAttribute('data-square')!=='h1')throw Error('Black board orientation');
+    if((await labels()).length!==16)throw Error('Flipped board lost coordinates');
+    await page.locator('#coach-flip').click();
+    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
+    if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
+    if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
+    await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
+    await page.evaluate(()=>{window.__qaAllowMic=true;});
+    await page.locator('#coach-live-toggle').click();
+    await page.waitForFunction(()=>Boolean(window.__qaRecognition));
+    await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Explain a pin'}]]}));
+    await page.getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
+    await page.locator('#coach-live-toggle').click();
+
+   }
+   if(!["home","login","signup","play"].includes(view)){const signout=page.locator("button[data-cedar-logout]");if(await signout.count()!==1)throw Error("Missing sign out: "+view);await signout.click();if(!await page.evaluate(()=>window.__qaLogoutCalled===true))throw Error("Sign out callback not wired: "+view);}
    await page.keyboard.press('Tab');
    const state=await page.evaluate(()=>({keyboardFocus:document.activeElement?.tagName,width:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.innerText.includes('This page is temporarily unavailable')}));
-   if(state.scroll>width+1||state.body){failures++;}
+   if(state.scroll>width+1||state.body){failures++;console.error('Layout failure',JSON.stringify({width,view,...state}));}
    results.push({width,view,...state,errors:[...errors]});
    if([390,1280].includes(width))await page.screenshot({path:output+'/'+view+'-'+width+'.png',fullPage:true});
   }
-  if(errors.length)failures+=errors.length;await page.close();
+  if(errors.length){failures+=errors.length;console.error('Browser errors',JSON.stringify({width,errors}));}await page.close();
  }
 }catch(e){failures++;throw e;}finally{await browser.close();await server.close();await fs.writeFile(output+'/results.json',JSON.stringify({mode:'OFFLINE_UI_FIXTURES_NO_LIVE_PROVIDER',failures,results},null,2));}
 console.log(JSON.stringify({pages:results.length,failures,output}));if(failures)process.exitCode=1;

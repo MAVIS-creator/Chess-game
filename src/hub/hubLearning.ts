@@ -16,25 +16,31 @@ export function billing(hub:Hub,data:Row){
   const a=data.account||{},wallet=a.wallet||{},usage=a.usage||{};
   const tier=String(a.tier||"lite");
   metrics(hub.pane,[
-    ["Plan",tier.charAt(0).toUpperCase()+tier.slice(1),
-      a.validUntil?"Expires "+date(a.validUntil):"Free or no paid pass"],
+    ["Plan",a.ownerUltra?"Cedar Ultra":tier.charAt(0).toUpperCase()+tier.slice(1),
+      a.ownerUltra?"Private owner access · existing budget limits apply":a.validUntil?"Expires "+date(a.validUntil):"Free or no paid pass"],
     ["Credits",val(wallet.available||0),"Standard + unexpired bonuses"],
     ["AI messages",val(usage.messages||0)+" / "+val(usage.messageLimit||0),"Resets 00:00 UTC"],
     ["Enhanced voice",((usage.voiceSeconds||0)/60).toFixed(1)+" / "+
       ((usage.voiceSecondsLimit||0)/60).toFixed(1)+" min","Separate from browser speech"]
   ]);
+  if(a.serviceStatus && a.serviceStatus.accounting!=="ready"){
+    card(hub.pane,"Coaching service status",
+      "Online AI and neural voice require enabled spending controls and verified provider rates. Free chess and local analysis remain available.");
+  }
   const p=card(hub.pane,"Available memberships",
     "Plan limits and model selection are controlled on the server. Premium tiers remain unavailable until the operator launches them.");
   for(const plan of a.plans||[]){
     const item=line(p,val(plan.name),
-      plan.id===tier?"Your active plan":plan.enabled?"Enabled tier":"Coming later",
-      plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
+      a.ownerUltra&&plan.id==="master"?"Owner accounting allowances":plan.id===tier?"Your active plan":plan.enabled?"Enabled tier":"Coming later",
+      a.ownerUltra&&plan.id==="master"?"Private access":plan.id===tier?"Current":plan.enabled?"View details":"Not on sale");
     if(plan.priceMinor!=null)item.append(h("span",money(plan.priceMinor,plan.currency||"NGN"),"ch-price"));
   }
   const interest=card(hub.pane,"Private membership enquiries","Ask the owner about daily or weekly access. No payment is collected.");
+  const interestActions=h("div","","ch-actions");
   for(const [key,name] of [["advanced_daily","Advanced daily"],["advanced_weekly","Advanced weekly"],["master_daily","Master daily"],["master_weekly","Master weekly"]]){
-    const a=h("a",name,"ch-button outline");a.href="/?mode=support&membership="+key;interest.append(a);
+    const a=h("a",name,"ch-button outline");a.href="/?mode=support&membership="+key;interestActions.append(a);
   }
+  interest.append(interestActions);
   const offers=card(hub.pane,"Buy credits or a plan pass",
     "Purchases are enabled only when Cedar has activated its approved payment method and products. Manual transfers require bank verification.");
   const products=Array.isArray(a.products)?a.products:[];
@@ -217,29 +223,25 @@ export function progress(hub:Hub,data:Row){
   }
 }
 export function library(hub:Hub,data:Row){
-  const own=Array.isArray(data.cedarGames)?data.cedarGames:[];
-  const external=Array.isArray(data.externalGames)?data.externalGames:[];
-  metrics(hub.pane,[
-    ["Cedar AI games",val(own.length),"Latest 25 shown"],
-    ["Imported PGNs",val(external.length),"Latest 25 shown"],
-    ["Ready to download",val(own.length+external.length),"Standard PGN format"]
-  ]);
-  const cedar=card(hub.pane,"Played against Cedar",
-    "Completed games are automatically saved for signed-in users. Older games without full PGNs cannot be reconstructed.");
-  if(!own.length)cedar.append(h("p","Your completed Cedar-vs-AI games will appear here.","ch-muted"));
-  for(const [i,g] of own.entries()){
-    const row=line(cedar,val(g.human_result)+" · "+val(g.difficulty),
-      val(g.move_count)+" plies · "+date(g.created_at),val(g.player_color));
-    row.append(button("Review",()=>hub.study(g.pgn),"small"),
-      button("PGN",()=>download("cedar-"+(i+1)+".pgn",g.pgn,"application/x-chess-pgn"),"small outline"));
-  }
-  const imported=card(hub.pane,"Imported games","Personal imports from Chess.com, Lichess or uploaded PGNs.");
-  if(!external.length)imported.append(h("p","No saved imports yet.","ch-muted"));
-  for(const [i,g] of external.entries()){
-    const row=line(imported,val(g.white||"White")+" vs "+val(g.black||"Black"),
-      val(g.source)+" · "+date(g.playedAt),val(g.result));
-    row.append(button("Review",()=>hub.study(g.pgn),"small"),
-      button("PGN",()=>download("chess-import-"+(i+1)+".pgn",g.pgn,"application/x-chess-pgn"),"small outline"));
-  }
-  imported.append(button("Import Chess.com or Lichess games",()=>hub.study(),"gold"));
+ const own=Array.isArray(data.cedarGames)?data.cedarGames:[];
+ const external=Array.isArray(data.externalGames)?data.externalGames:[];
+ metrics(hub.pane,[["Cedar AI games",val(own.length),"Latest 25 shown"],["Imported PGNs",val(external.length),"Latest 25 shown"],["Available PGNs",val(own.length+external.length),"Current library sample"]]);
+ const panel=card(hub.pane,"Unified game library","Search saved completed games by player, source, result or difficulty.");
+ const search=field("Search games","search","","Search library");const source=choice("Source",[["all","All sources"],["cedar","Cedar"],["chesscom","Chess.com"],["lichess","Lichess"],["pgn","PGN"]]);
+ const results=h("div");panel.append(search.label,source.label,results);
+ const entries=[...own.map((g:Row)=>({source:"cedar",title:val(g.human_result)+" · "+val(g.difficulty),description:val(g.move_count)+" plies",date:g.created_at,colour:g.player_color,pgn:g.pgn})),...external.map((g:Row)=>({source:g.source,title:val(g.white||"White")+" vs "+val(g.black||"Black"),description:val(g.result),date:g.playedAt,colour:g.userColor,pgn:g.pgn}))].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+ const render=()=>{
+ results.replaceChildren();const query=search.input.value.toLowerCase().trim();
+ const matches=entries.filter(g=>(source.select.value==="all"||source.select.value===g.source)&&[g.source,g.title,g.description,g.colour].join(" ").toLowerCase().includes(query));
+ if(!matches.length)results.append(h("p","No matching saved games.","ch-muted"));
+ for(const [index,g] of matches.entries()){
+  const row=line(results,g.title,g.description+" · "+g.source+" · "+date(g.date));
+  const colour=g.colour==="white"||g.colour==="black"?g.colour:"unknown";
+  row.append(button("Review",()=>hub.study(g.pgn,colour),"small"),button("PGN",()=>download("cedar-game-"+(index+1)+".pgn",g.pgn,"application/x-chess-pgn"),"small outline"));
+ }
+ };
+ search.input.addEventListener("input",render);source.select.addEventListener("change",render);render();
+ const libActions=h("div","","ch-actions");
+ libActions.append(button("Connected accounts & import",()=>hub.show("connections"),"gold"),button("Upload PGN in Coach Arena",()=>hub.study(),"outline"));
+ panel.append(libActions);
 }

@@ -1,0 +1,6 @@
+import {test} from "node:test";import assert from "node:assert/strict";import {adminReadiness} from "../server/cedar/_adminReadiness.js";
+test("readiness reports configuration without leaking credentials or claiming runtime health",()=>{
+ const env={COACH_NEURAL_VOICE_ENABLED:"1",COACH_NEURAL_VOICE_MODE:"by-plan",COACH_PRIVATE_CPU_ENABLED:"1",COACH_KOKORO_VOICE_URL:"https://fixture.invalid",COACH_GROQ_API_KEY:"fixture-secret",MCP_AUTH_TOKEN:"fixture-engine-secret"};
+ const disabled=adminReadiness(env,{policy:{enabled:false},rates:[]});assert.equal(disabled.voices[0].routingReady,false);assert.equal(disabled.voices[0].runtimeStatus,"not_probed");
+ const enabled=adminReadiness(env,{policy:{enabled:true},rates:[{model:"cedar-kokoro",enabled:true,validUntil:"2099-01-01"}]});assert.equal(enabled.voices[0].routingReady,true);assert.equal(enabled.voices[1].routingReady,false);assert.equal(enabled.verifiedRateCount,1);assert.equal(enabled.providers[0].credentialConfigured,true);assert.ok(!JSON.stringify(enabled).includes("fixture-secret"));assert.ok(!JSON.stringify(enabled).includes("fixture.invalid"));assert.ok(!JSON.stringify(enabled).includes("fixture-engine-secret"));
+});

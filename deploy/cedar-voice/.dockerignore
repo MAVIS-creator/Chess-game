@@ -1,5 +1,7 @@
 __pycache__
 *.wav
+!models/chatterbox-reference/*.wav
 *rights*.json
+!models/chatterbox-reference/voice-rights.json
 .env*
 test*

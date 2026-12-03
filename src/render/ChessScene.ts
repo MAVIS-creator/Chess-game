@@ -5,6 +5,7 @@ import { INITIAL_PIECES } from "../game/setup";
 import { isMobileChessDevice } from "../ui/deviceLayout";
 import type { GamePieceState, MoveSummary, PieceColor, PieceRole, SquareId } from "../game/types";
 import { ALL_SQUARES, BOARD_SURFACE_Y, SQUARE_SIZE, getSquarePosition } from "./boardLayout";
+import { boardEdgeLabels } from "./boardCoordinates";
 import { buildModelRegistry, getTemplateKey, type ModelRegistry, type PieceView } from "./modelRegistry";
 
 const ASSET_PATH = "/wooden_chess_set.glb";
@@ -37,6 +38,8 @@ export class ChessScene {
   private onSquareSelect: ((square: SquareId) => void) | null = null;
   private activeCameraPreset: CameraPreset = "perspective";
   private playerPerspective: PieceColor = "white";
+  private coordinateOverlay: HTMLDivElement | null = null;
+  private coordinateNodes: HTMLSpanElement[] = [];
 
   constructor(private readonly mount: HTMLElement, private readonly options: { preview?: boolean } = {}) {
     this.scene = new THREE.Scene();
@@ -54,6 +57,18 @@ export class ChessScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.mount.appendChild(this.renderer.domElement);
+    if (!this.options.preview) {
+      this.coordinateOverlay=document.createElement("div");
+      this.coordinateOverlay.className="cedar-3d-coordinates";
+      this.coordinateOverlay.setAttribute("aria-hidden","true");
+      this.coordinateNodes=Array.from({length:16},()=>{
+        const node=document.createElement("span");
+        node.className="cedar-3d-coordinate";
+        this.coordinateOverlay!.append(node);
+        return node;
+      });
+      this.mount.append(this.coordinateOverlay);
+    }
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     // Chess clocks keep ticking. Do not allow mouse/touch drags or scroll
@@ -149,6 +164,7 @@ export class ChessScene {
     offset.setLength(nextLength);
     this.camera.position.copy(this.controls.target.clone().add(offset));
     this.controls.update();
+    this.positionCoordinates();
   }
 
   zoomOut() {
@@ -157,6 +173,7 @@ export class ChessScene {
     offset.setLength(nextLength);
     this.camera.position.copy(this.controls.target.clone().add(offset));
     this.controls.update();
+    this.positionCoordinates();
   }
 
   highlightSquares(
@@ -315,6 +332,8 @@ export class ChessScene {
     this.controls.dispose();
     this.renderer.domElement.removeEventListener("pointerdown", this.handlePointerDown);
     this.renderer.dispose();
+    this.coordinateOverlay?.remove();
+    this.coordinateNodes=[];
     window.removeEventListener("resize", this.handleResize);
     if (this.renderer.domElement.parentElement === this.mount) {
       this.mount.removeChild(this.renderer.domElement);
@@ -526,6 +545,31 @@ export class ChessScene {
     return new THREE.Vector3(x, baseY, z);
   }
 
+  /** Project board-edge anchors, not the screen rectangle, so labels track
+   * both camera presets, zoom, resize and the player's selected side. */
+  private positionCoordinates() {
+    if (!this.coordinateOverlay) return;
+    this.camera.updateMatrixWorld(true);
+    const width=this.mount.clientWidth, height=this.mount.clientHeight;
+    if(!width||!height)return;
+    const direction=this.playerPerspective==="white"?1:-1;
+    const anchor=new THREE.Vector3();
+    boardEdgeLabels(this.playerPerspective).forEach((label,index)=>{
+      const pos=getSquarePosition(label.square);
+      // White's near edge is -X; White's left edge is +Z.
+      anchor.set(pos.x-(label.axis==="file"?direction*SQUARE_SIZE*.72:0),
+        BOARD_SURFACE_Y+.001,
+        pos.z+(label.axis==="rank"?direction*SQUARE_SIZE*.72:0));
+      anchor.project(this.camera);
+      const x=(anchor.x+1)*width/2, y=(1-anchor.y)*height/2;
+      const node=this.coordinateNodes[index];
+      node.textContent=label.text;
+      node.style.left=x+"px";
+      node.style.top=y+"px";
+      node.hidden=anchor.z<-1||anchor.z>1||x<9||x>width-9||y<9||y>height-9;
+    });
+  }
+
   private applyCameraPreset(preset: CameraPreset) {
     this.controls.target.set(0, 0.02, 0);
 
@@ -544,5 +588,6 @@ export class ChessScene {
 
     this.camera.lookAt(this.controls.target);
     this.camera.updateProjectionMatrix();
+    this.positionCoordinates();
   }
 }

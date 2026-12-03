@@ -50,7 +50,7 @@
       ]
     },
     {
-      "source": "/(login|signup|forgot-password|app-shell|admin)",
+      "source": "/(login|signup|forgot-password|reset-password|app-shell|admin|503)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -64,6 +64,21 @@
         {
           "type": "query",
           "key": "mode"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "reset-password"
         }
       ],
       "headers": [
@@ -106,6 +121,10 @@
     },
     {
       "source": "/admin",
+      "destination": "/app-shell"
+    },
+    {
+      "source": "/reset-password",
       "destination": "/app-shell"
     }
   ],

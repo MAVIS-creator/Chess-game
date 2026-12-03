@@ -119,7 +119,8 @@ export const signOutPlayer = async () => {
     return;
   }
 
-  await supabase.auth.signOut({ scope: "local" });
+  const {error}=await supabase.auth.signOut({ scope: "local" });
+  if(error)throw error;
 };
 
 export const onPlayerSessionChange = (

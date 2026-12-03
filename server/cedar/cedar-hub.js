@@ -8,7 +8,7 @@ import {promotionsEnabled,promotionCode,notifyGiftByReference} from "./_membersh
  * Server-owned notifications/rewards/balances cannot be written by users.
  */
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const sections=new Set(["overview","billing","progress","library","privacy","notifications","rewards","export"]);
+const sections=new Set(["overview","billing","progress","library","privacy","notifications","rewards","export","connections"]);
 const categories=new Set(["opening","tactics","endgame","calculation","strategy","habit"]);
 const clean=(v,max=150)=>typeof v==="string"?v.trim().slice(0,max):"";
 const safeBool=v=>typeof v==="boolean";
@@ -104,6 +104,7 @@ async function accountExport(db,userId){
     limits:{recentRowsPerCategory:limit,importedGames:100,cedarArchives:100},
     note:"Some records are limited to the most recent entries and do not include authentication, audit, or provider-held records. Contact support for a complete privacy request.",
     preferences:getPrefs(await currentPrefs(db,userId)),
+    externalAccounts:await (async()=>{const r=await db.from("cedar_external_accounts").select("platform,username,updated_at,last_import_at").eq("user_id",userId);return r.error?null:r.data||[];})(),
     ...output
   };
 }
@@ -146,6 +147,11 @@ export default async function handler(req,res){
         ]);
         return sendJson(res,200,{section,stats:summarizeGames(games),games:games.slice(0,35),
           goals:required(goals,"training goals"),memories:required(memories,"memories")});
+      }
+      if(section==="connections"){
+        const {data,error}=await db.from("cedar_external_accounts").select("platform,username,updated_at,last_import_at").eq("user_id",player.id).order("platform");
+        if(error)return sendJson(res,200,{section,available:false,accounts:[],notice:"Connected-account storage is not activated. Public game import remains available in Coach Arena."});
+        return sendJson(res,200,{section,available:true,accounts:data||[]});
       }
       if(section==="library"){
         const [archives,imports]=await Promise.all([
@@ -229,6 +235,22 @@ export default async function handler(req,res){
     if(!body||typeof body!=="object"||Array.isArray(body))
       return sendJson(res,400,{error:"Invalid account action."});
     const action=clean(body.action,50);
+    if(["connection_save","connection_remove","connection_imported"].includes(action)){
+      const platform=body.platform;
+      if(!["chesscom","lichess"].includes(platform))return sendJson(res,400,{error:"Choose Chess.com or Lichess."});
+      if(action==="connection_remove"){
+        const {error}=await db.from("cedar_external_accounts").delete().eq("user_id",player.id).eq("platform",platform);
+        if(error)throw Error("Unable to remove username association");return sendJson(res,200,{ok:true});
+      }
+      const username=typeof body.username==="string"?body.username.trim():"";
+      if(!/^[a-zA-Z0-9_-]{2,30}$/.test(username))return sendJson(res,400,{error:"Enter a valid public username."});
+      if(action==="connection_imported"){
+        const {error}=await db.from("cedar_external_accounts").update({last_import_at:new Date().toISOString()}).eq("user_id",player.id).eq("platform",platform).eq("username",username);
+        if(error)throw Error("Unable to record import activity");return sendJson(res,200,{ok:true});
+      }
+      const {error}=await db.from("cedar_external_accounts").upsert({user_id:player.id,platform,username,updated_at:new Date().toISOString(),last_import_at:null},{onConflict:"user_id,platform"});
+      if(error)throw Error("Unable to save username association");return sendJson(res,200,{ok:true});
+    }
     if(action==="promo_redeem"){
       if(!promotionsEnabled())return sendJson(res,403,{error:"Promotions are not enabled"});
       if(!allowRequest(player.id,"cedar-promo-redeem",5,60000))return sendJson(res,429,{error:"Too many promotion attempts"});
@@ -324,11 +346,11 @@ export default async function handler(req,res){
     if(action==="privacy_clear"){
       const scope=clean(body.scope,40);
       if(body.confirm!=="DELETE" ||
-        !["chats","memories","imports","cedar_archives","training_goals"].includes(scope))
+        !["chats","memories","imports","cedar_archives","training_goals","connections"].includes(scope))
         return sendJson(res,400,{error:"Deletion requires typing DELETE and selecting valid data."});
       const tables={chats:"coach_conversations",memories:"coach_memories",
         imports:"coach_games",cedar_archives:"cedar_coach_game_archive",
-        training_goals:"cedar_training_goals"};
+        training_goals:"cedar_training_goals",connections:"cedar_external_accounts"};
       const {error}=await db.from(tables[scope]).delete().eq("user_id",player.id);
       if(error)throw Error("Could not complete the deletion. No further data was changed.");
       return sendJson(res,200,{ok:true,scope,

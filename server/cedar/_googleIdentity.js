@@ -1,16 +1,13 @@
 import { GoogleAuth,Impersonated } from 'google-auth-library';
 // Owner-approved ADC/WIF only. Supabase JWT is NEVER a Cloud Run IAM token.
-async function vercelIdentity(audience, assertion, fetcher) {
+export async function vercelAccessToken(assertion, fetcher = fetch) {
  const provider = process.env.CEDAR_VOICE_WIF_AUDIENCE;
- const account = process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;
  if (!/^\/\/iam\.googleapis\.com\/projects\/\d+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+$/.test(provider || '') ||
-     !/^[a-zA-Z0-9._-]+@[a-zA-Z0-9-]+\.iam\.gserviceaccount\.com$/.test(account || '') ||
      typeof assertion !== 'string' || assertion.length > 16384 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(assertion)) {
   throw Error('Approved Vercel voice identity required');
  }
- const timeout = AbortSignal.timeout(5000);
  const exchanged = await fetcher('https://sts.googleapis.com/v1/token', {
-  method: 'POST', signal: timeout,
+  method: 'POST', signal: AbortSignal.timeout(5000),
   body: new URLSearchParams({
    audience: provider,
    grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
@@ -23,9 +20,18 @@ async function vercelIdentity(audience, assertion, fetcher) {
  if (!exchanged.ok) throw Error('Vercel federation rejected');
  const {access_token: token} = await exchanged.json();
  if (typeof token !== 'string' || !token) throw Error('Federated access token unavailable');
+ return token;
+}
+
+async function vercelIdentity(audience, assertion, fetcher) {
+ const account = process.env.CEDAR_VOICE_INVOKER_SERVICE_ACCOUNT;
+ if (!/^[a-zA-Z0-9._-]+@[a-zA-Z0-9-]+\.iam\.gserviceaccount\.com$/.test(account || '')) {
+  throw Error('Approved Vercel voice identity required');
+ }
+ const token = await vercelAccessToken(assertion, fetcher);
  const issued = await fetcher('https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/' +
   encodeURIComponent(account) + ':generateIdToken', {
-  method: 'POST', signal: timeout,
+  method: 'POST', signal: AbortSignal.timeout(5000),
   headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'},
   body: JSON.stringify({audience, includeEmail: true})
  });

@@ -6,16 +6,17 @@ type Message={id:string;author_role:"student"|"staff";message:string;created_at:
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,content="",cls=""):HTMLElementTagNameMap[K]{
  const n=document.createElement(tag);n.textContent=content;n.className=cls;return n;
 }
-export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMembership=""):()=>void {
- let dead=false,current:string|null=null,loading=false;
+export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMembership:string,onLogout:()=>void):()=>void {
+ let dead=false,current:string|null=null,loading=false,threadSerial=0;
+ let tickets:Ticket[]=[];document.title="Support | Cedar Chess";
  document.body.classList.add("cedar-support-mode");
  root.innerHTML=[
   '<main class="cs-shell"><header class="cs-header"><strong>♞ CEDAR CHESS</strong>',
-  '<button type="button" id="cs-back">← Back to Cedar</button></header>',
+  '<div class="cs-header-actions"><button type="button" id="cs-back">← Back to Cedar</button><button id="cs-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
   '<section class="cs-hero"><small>PLAYER HELP</small><h1>Support &amp; appeals.</h1>',
   '<p>Questions about payments, missing credits, gameplay or account restrictions? Contact Cedar support privately.</p></section>',
   '<div class="cs-grid"><aside class="cs-sidebar"><div class="cs-side-title"><h2>My conversations</h2>',
-  '<button id="cs-reload" type="button">Refresh</button></div><div id="cs-tickets"></div>',
+  '<button id="cs-reload" type="button">Refresh</button></div><label>Search conversations<input id="cs-search" type="search" placeholder="Search subject"></label><label>Status<select id="cs-filter"><option value="all">All</option><option value="open">Open</option><option value="awaiting_student">Awaiting reply</option><option value="resolved">Resolved</option></select></label><div id="cs-tickets"></div>',
   '<details id="cs-membership"><summary>＋ Private membership enquiry</summary><form id="cs-membership-form">',
   '<label>Membership<select id="cs-plan"><option value="advanced_daily">Advanced · 24 hours</option><option value="advanced_weekly">Advanced · 7 days</option><option value="master_daily">Master · 24 hours</option><option value="master_weekly">Master · 7 days</option></select></label>',
   '<p class="cs-muted">Your enquiry goes to the Cedar owner. No payment is collected and no plan is activated. Never send passwords, card details or PINs.</p>',
@@ -36,13 +37,16 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
  async function request(path:string,body?:object){
   const headers=await getApiAuthHeaders();
   if(!headers.Authorization)throw Error("Please sign in first.");
-  const response=await fetch(path,{
-   method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,cache:"no-store"
-  });
-  const result=await response.json().catch(()=>({error:"Unexpected response"}));
-  if(!response.ok)throw Error(result.error||"Support service unavailable");
-  return result;
+  const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),15000);
+  try{const response=await fetch(path,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,cache:"no-store",signal:controller.signal});
+  const result=await response.json().catch(()=>({error:"Unexpected response"}));if(!response.ok)throw Error(result.error||"Support service unavailable");return result;}
+  catch(error){if(controller.signal.aborted)throw Error(body?"Request timed out. Refresh the conversation before sending again.":"Support service timed out. Please retry.");throw error;}finally{window.clearTimeout(timer);}
  }
+ function renderTickets(){const list=get("cs-tickets");list.replaceChildren();const query=(get("cs-search") as HTMLInputElement).value.toLowerCase().trim(),filter=(get("cs-filter") as HTMLSelectElement).value;
+ const matches=tickets.filter(t=>(filter==="all"||t.status===filter)&&t.subject.toLowerCase().includes(query));
+ if(!matches.length)list.append(el("p","No matching conversations.","cs-muted"));
+ for(const ticket of matches){const b=el("button","","cs-ticket") as HTMLButtonElement;b.type="button";b.classList.toggle("active",ticket.id===current);b.setAttribute("aria-current",ticket.id===current?"true":"false");b.append(el("strong",ticket.subject),el("small",ticket.status.replaceAll("_"," ")+" · "+new Date(ticket.updated_at).toLocaleDateString()));b.addEventListener("click",()=>{void open(ticket.id);});list.append(b);}}
+ get("cs-search").addEventListener("input",renderTickets);get("cs-filter").addEventListener("change",renderTickets);
  async function load(){
   if(loading)return;loading=true;
   const list=get("cs-tickets");list.replaceChildren(el("p","Loading conversations…"));
@@ -50,33 +54,26 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
    const response=await request("/api/cedar-support");
    if(dead)return;
    list.replaceChildren();
-   const tickets=(response.tickets||[]) as Ticket[];
-   if(!tickets.length)list.append(el("p","No conversations yet. Create a request below.","cs-muted"));
-   for(const ticket of tickets){
-    const b=el("button","","cs-ticket");
-    b.type="button";
-    b.append(el("strong",ticket.subject),el("small",ticket.status+" · "+new Date(ticket.updated_at).toLocaleDateString()));
-    b.addEventListener("click",()=>{void open(ticket.id);});list.append(b);
-   }
+   tickets=(response.tickets||[]) as Ticket[];renderTickets();
   }catch(e){if(!dead)notice(e instanceof Error?e.message:"Could not load your tickets.");}
   finally{loading=false;}
  }
  async function open(id:string){
-  current=id;const box=get("cs-messages");box.replaceChildren(el("p","Loading conversation…"));
+  current=id;const requestId=++threadSerial;renderTickets();get("cs-reply").hidden=true;const box=get("cs-messages");box.replaceChildren(el("p","Loading conversation…"));
   try{
    const result=await request("/api/cedar-support?ticketId="+encodeURIComponent(id));
-   if(dead||current!==id)return;
+   if(dead||current!==id||requestId!==threadSerial)return;
    get("cs-thread-header").replaceChildren(
     el("h2",result.ticket.subject),el("p","Status: "+result.ticket.status));
    box.replaceChildren();
    for(const m of (result.messages||[]) as Message[]){
     const bubble=el("article","","cs-bubble "+(m.author_role==="staff"?"staff":"student"));
-    bubble.append(el("small",m.author_role==="staff"?"Cedar support":"You"),
+    bubble.append(el("small",(m.author_role==="staff"?"Cedar support":"You")+" · "+new Date(m.created_at).toLocaleString()),
      el("p",m.message));
     box.append(bubble);
    }
    get("cs-reply").hidden=result.ticket.status==="resolved";
-  }catch(e){if(!dead)notice(e instanceof Error?e.message:"Could not open this ticket.");}
+  }catch(e){if(!dead&&requestId===threadSerial)notice(e instanceof Error?e.message:"Could not open this ticket.");}
  }
  const membershipForm=root.querySelector<HTMLFormElement>("#cs-membership-form")!;
  const select=get("cs-plan") as HTMLSelectElement,note=get("cs-membership-note") as HTMLTextAreaElement;
@@ -96,11 +93,12 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
  });
  root.querySelector<HTMLFormElement>("#cs-new-form")!.addEventListener("submit",event=>{
   event.preventDefault();
+  const submit=(event.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>("button")!;if(submit.disabled)return;
   const subject=(get("cs-subject") as HTMLInputElement).value.trim();
   const message=(get("cs-description") as HTMLTextAreaElement).value.trim();
   if(subject.length<5||message.length<2){notice("Please include a subject and explanation.");return;}
   void (async()=>{
-   notice("Sending your support request…");
+   submit.disabled=true;notice("Sending your support request…");
    try{
     const res=await request("/api/cedar-support",{action:"open",subject,message});
     if(dead)return;
@@ -110,26 +108,27 @@ export function mountCedarSupport(root:HTMLElement,onBack:()=>void,initialMember
     await load();
     await open(res.ticketId);
     notice("Your support request was received.");
-   }catch(e){if(!dead)notice(e instanceof Error?e.message:"Could not create the request");}
+   }catch(e){if(!dead)notice(e instanceof Error?e.message:"Could not create the request");}finally{submit.disabled=false;}
   })();
  });
  root.querySelector<HTMLFormElement>("#cs-reply")!.addEventListener("submit",event=>{
   event.preventDefault();
   const message=(get("cs-message") as HTMLTextAreaElement).value.trim();
-  if(!current||message.length<2)return;
+  const id=current;const submit=(event.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>("button")!;
+  if(!id||message.length<2||submit.disabled)return;submit.disabled=true;
   void (async()=>{
    try{
-    await request("/api/cedar-support",{action:"reply",ticketId:current,message});
+    await request("/api/cedar-support",{action:"reply",ticketId:id,message});
     if(dead)return;
-    (get("cs-message") as HTMLTextAreaElement).value="";
-    await open(current!);
+    if(current===id){(get("cs-message") as HTMLTextAreaElement).value="";await open(id);}
     await load();
     notice("Reply sent.");
-   }catch(e){if(!dead)notice(e instanceof Error?e.message:"Could not send reply");}
+   }catch(e){if(!dead)notice(e instanceof Error?e.message:"Could not send reply");}finally{submit.disabled=false;}
   })();
  });
  get("cs-reload").addEventListener("click",()=>{void load();});
  get("cs-back").addEventListener("click",onBack);
+ get("cs-logout").addEventListener("click",onLogout);
  void load();
  return()=>{dead=true;document.body.classList.remove("cedar-support-mode");};
 }

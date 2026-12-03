@@ -12,10 +12,10 @@ export default async function handler(req,res) {
     return sendJson(res,429,{error:"Please retry later"});
   }
   const db=coachDb();
-  if (!db) return sendJson(res,503,{error:"Coach account service is not configured"});
+  if (!db) return sendJson(res,503,{error:"Coach account service is not configured",code:"account_not_configured"});
   try {
     return sendJson(res,200,await getCoachAccount(db,player.id));
   } catch {
-    return sendJson(res,503,{error:"Could not load your Coach Arena credits and limits"});
+    return sendJson(res,503,{error:"Could not load your Coach Arena credits and limits",code:"account_data_unavailable"});
   }
 }

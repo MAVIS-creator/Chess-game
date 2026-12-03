@@ -2,17 +2,21 @@ import { getApiAuthHeaders } from "../auth/apiSession";
 import { h,button,card,type Hub,type View,type Row } from "./hubCore";
 import { overview,help } from "./hubHome";
 import { billing,progress,library } from "./hubLearning";
+import { training,connections,notebook } from "./hubTraining";
 import { privacy,notifications,rewards } from "./hubPersonal";
 import "./cedarHub.css";
 
 type Controls={
-  userId:string;onBack:()=>void;onCoach:()=>void;onSupport:()=>void;onAccount:()=>void;
+  userId:string;onBack:()=>void;onCoach:()=>void;onSupport:()=>void;onAccount:()=>void;onLogout:()=>void;
 };
 const pages:Array<[View,string,string,string]>=[
   ["overview","Overview","Your dashboard","♞"],
   ["billing","Billing & credits","Plans and passes","◈"],
   ["progress","Progress & training","Chess improvement","♜"],
   ["library","Game library","PGNs and imports","▤"],
+  ["training","Training","Lessons and practice","♟"],
+  ["connections","Connected accounts","Public chess usernames","↔"],
+  ["notebook","Mistake notebook","Personal learning notes","✎"],
   ["notifications","Notifications","Account updates","◌"],
   ["rewards","Rewards","Valid credit gifts","✦"],
   ["privacy","Privacy & data","Consent and control","◇"],
@@ -26,7 +30,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     '<header class="ch-top"><div class="ch-brand"><span class="ch-brand-piece">♞</span>',
     '<div><strong>CEDAR CHESS</strong><small>PLAYER ACCOUNT</small></div></div>',
     '<div class="ch-header-actions"><button type="button" id="ch-menu-toggle" aria-controls="ch-nav" aria-expanded="false">☰ Menu</button><button type="button" id="ch-coach">Coach Arena</button>',
-    '<button type="button" id="ch-play">← Back to Play</button></div></header>',
+    '<button type="button" id="ch-play">← Back to Play</button><button id="ch-logout" type="button" data-cedar-logout>Sign out</button></div></header>',
     '<section class="ch-hero"><div><small class="ch-eyebrow">YOUR CHESS SPACE</small>',
     '<h1>Every move counts.</h1>',
     '<p>Your chess journey, learning, memberships and personal data in one place.</p></div>',
@@ -47,17 +51,24 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
   const request=async(path:string,body?:Row):Promise<Row>=>{
     const headers=await getApiAuthHeaders();
     if(!headers.Authorization)throw Error("Sign in to manage your Cedar account.");
-    const response=await fetch(path,{method:body?"POST":"GET",headers,
-      body:body?JSON.stringify(body):undefined,cache:"no-store"});
-    const result=await response.json().catch(()=>({error:"Unexpected server response."}));
-    if(!response.ok)throw Error(result.error||"Cedar could not finish this action.");
-    return result as Row;
+    const controller=new AbortController();
+    const timer=window.setTimeout(()=>controller.abort(),15000);
+    try {
+      const response=await fetch(path,{method:body?"POST":"GET",headers,
+        body:body?JSON.stringify(body):undefined,cache:"no-store",signal:controller.signal});
+      const result=await response.json().catch(()=>({error:"Unexpected server response."}));
+      if(!response.ok)throw Error(result.error||"Cedar could not finish this action.");
+      return result as Row;
+    }catch(error){
+      if(controller.signal.aborted)throw Error(body?"The action timed out. Refresh to check its result before retrying.":"The account service timed out. Please retry.");
+      throw error;
+    }finally{window.clearTimeout(timer);}
   };
   const get=(view:View|"export")=>request("/api/cedar-hub?section="+view);
   const post=(payload:Row)=>request("/api/cedar-hub",payload);
-  const study=(pgn?:string)=>{
+  const study=(pgn?:string,colour:"white"|"black"|"unknown"="unknown")=>{
     if(pgn){
-      try{sessionStorage.setItem("cedar:pending-study-pgn",pgn);}
+      try{sessionStorage.setItem("cedar:pending-study-pgn",pgn);sessionStorage.setItem("cedar:pending-study-colour",colour);}
       catch{announce("Could not open cross-page review. Download the game PGN instead.");return;}
     }
     controls.onCoach();
@@ -66,6 +77,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     root,pane,userId:controls.userId,onBack:controls.onBack,
     onCoach:controls.onCoach,onAccount:controls.onAccount,onSupport:controls.onSupport,
     announce,get,post,study,
+    studyPosition(fen){try{sessionStorage.setItem("cedar:pending-study-fen:"+controls.userId,fen);controls.onCoach();}catch{announce("Unable to open position. Copy its FEN into Coach Arena.");}},
     show(view){void load(view);},
     async mutate(fn,success="Saved successfully"){
       announce("Saving account changes…");
@@ -78,13 +90,28 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
   const setMenu=(open:boolean)=>{nav.classList.toggle("ch-nav-open",open);toggle.setAttribute("aria-expanded",String(open));};
   toggle.addEventListener("click",()=>setMenu(toggle.getAttribute("aria-expanded")!=="true"));
   root.addEventListener("keydown",event=>{if(event.key==="Escape"&&nav.classList.contains("ch-nav-open")){setMenu(false);toggle.focus();}});
-  for(const [view,title,sub,icon] of pages){
+  const group=(label:string)=>nav.append(h("div",label,"ch-nav-group"));
+  const shortcut=(label:string,action:()=>void)=>{
+    const b=h("button",label,"ch-nav-item ch-nav-shortcut");b.type="button";
+    b.addEventListener("click",()=>{setMenu(false);action();});nav.append(b);
+  };
+  group("Workspace");
+  shortcut("Play chess",controls.onBack);
+  shortcut("Coach Arena",controls.onCoach);
+  const ordered:View[]=["overview","progress","training","notebook","library","connections","billing","notifications","rewards","privacy","help"];
+  for(const key of ordered){
+    const [view,title,sub,icon]=pages.find(p=>p[0]===key)!;
+    if(view==="progress")group("Learning & library");
+    if(view==="billing")group("Account");
     const b=h("button","","ch-nav-item");b.type="button";b.dataset.view=view;
     b.append(h("span",icon,"ch-nav-icon"));
     const copy=h("span","","ch-nav-copy");
     copy.append(h("strong",title),h("small",sub));b.append(copy);
     b.addEventListener("click",()=>{setMenu(false);void load(view);});nav.append(b);
   }
+  shortcut("Account settings",controls.onAccount);
+  shortcut("Contact support",controls.onSupport);
+  const news=h("a","Changelog & releases","ch-nav-item ch-nav-shortcut");news.href="/changelog";nav.append(news);
   // The link is a convenience only: the admin API independently enforces RBAC.
   void request("/api/cedar-admin-access").then(data=>{
     if(dead||data.allowed!==true)return;
@@ -95,6 +122,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     current=view;const seq=++serial;
     const p=pages.find(x=>x[0]===view)!;
     heading.textContent=p[1];subtitle.textContent=p[2].toUpperCase();
+    document.title=p[1]+" | Cedar Chess";
     announce("");
     window.history.replaceState(null,"","/?mode=hub&tab="+view);
     for(const b of root.querySelectorAll<HTMLButtonElement>("[data-view]")){
@@ -104,11 +132,11 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     }
     pane.replaceChildren(h("p","Loading "+p[1].toLowerCase()+"…","ch-loading"));
     try{
-      const data=view==="help"?{}:await get(view);
+      const data=view==="help"?{}:await get(view==="training"||view==="notebook"?"progress":view);
       if(dead||seq!==serial)return;
       pane.replaceChildren();
       const views={
-        overview,help,billing,progress,library,privacy,notifications,rewards
+        overview,help,billing,progress,library,privacy,notifications,rewards,training,connections,notebook
       };
       views[view](hub,data);
     }catch(error){
@@ -121,6 +149,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     }
   }
   root.querySelector<HTMLElement>("#ch-play")!.addEventListener("click",controls.onBack);
+  root.querySelector<HTMLElement>("#ch-logout")!.addEventListener("click",controls.onLogout);
   root.querySelector<HTMLElement>("#ch-coach")!.addEventListener("click",()=>study());
   root.querySelector<HTMLElement>("#ch-refresh")!.addEventListener("click",()=>{void load(current);});
   void load(initial);

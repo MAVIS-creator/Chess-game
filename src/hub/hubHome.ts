@@ -4,7 +4,7 @@ export function overview(hub:Hub,data:Row) {
   const s=data.progress||{};
   metrics(hub.pane,[
     ["Games played",val(s.total||0),"Against Cedar AI"],
-    ["Recorded score",s.scoreRate===null?"—":s.scoreRate+"%","Wins plus half of draws"],
+    ["Recorded score",s.scoreRate==null?"—":s.scoreRate+"%","Wins plus half of draws"],
     ["Training goals",val(data.activeGoals||0),"Active practice targets"],
     ["Notifications",val(data.unreadNotifications||0),"Unread account updates"]
   ]);
@@ -38,8 +38,10 @@ export function overview(hub:Hub,data:Row) {
 export function help(hub:Hub,_data:Row) {
   const intro=card(hub.pane,"Help and assistance",
     "Whether you need support with your chess games, billing, imports or account access, Cedar provides a private support conversation.");
-  intro.append(button("Open support",hub.onSupport,"gold"),
+  const helpActions=h("div","","ch-actions");
+  helpActions.append(button("Open support",hub.onSupport,"gold"),
     button("Check plan options",()=>hub.show("billing"),"outline"));
+  intro.append(helpActions);
   const faq=card(hub.pane,"Common questions","Choose a question to read an answer.");
   const questions:Array<[string,string]>=[
     ["Does normal Cedar chess cost anything?","The normal Play experience remains free. Premium hosted conversational coaching may require credits or a pass after activation."],
@@ -72,8 +74,10 @@ export function help(hub:Hub,_data:Row) {
     item.append(h("summary",title),h("p",description));policies.append(item);
   }
   const assistance=card(hub.pane,"Your account");
-  assistance.append(button("Account email & password",hub.onAccount,"outline"),
+  const accountActions=h("div","","ch-actions");
+  accountActions.append(button("Manage sign-in settings",hub.onAccount,"outline"),
     button("Contact support",hub.onSupport,"outline"),
     button("View privacy controls",()=>hub.show("privacy"),"outline"));
+  assistance.append(accountActions);
   assistance.append(h("p","Account details and available benefits are refreshed from the server. Cedar does not provide an automatic password or payment service through chat messages.","ch-muted"));
 }

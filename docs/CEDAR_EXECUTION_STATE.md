@@ -1,0 +1,31 @@
+# Cedar execution state
+
+## December 2, 2026
+
+- Last verified deployed source is `31d5eff33d99d556567543b1af85fd5df75b9117` in PR #19. Vercel preview deployment is `dpl_EudK3Fxk9pRkmeVRvyU1iSW2ZGPj`.
+- Signed-in Mavis shows Cedar Ultra, 99 turns remaining after one request, and 359 credits. Hosted service-role entitlement lookup returned true for the confirmed owner and false for an unrelated UUID. Authenticated browser roles cannot execute the helper. Master accounting provides 100 turns, 1,800 seconds of voice, 25 reviews and 360 daily credits. Public Advanced and Master plans are disabled.
+- Hosted policy is enabled at $35 monthly, $1 daily, $15 monthly per provider and $5 emergency reserve. Lite and Kokoro rates were already active. Activated zero-cost Deep and Master model and rate rows, with 30-day validity. Lite, Deep and Master returned signed-in preview responses. Each settled at $0 provider cost. Deep used 1,097 input and 56 output tokens. Master used 1,127 input and 237 output tokens. Both returned Cedar knowledge citations.
+- The preview browser denied microphone access. The next code revision uses plan-aware synthesis for typed replies when Read replies aloud is enabled, with cancellation and device fallback. It also uses a neutral label while plan data loads.
+- Kokoro's private 4-vCPU revision was previously verified ready. This checkpoint has no browser playback or voice settlement evidence. Chatterbox and Vertex rates were not activated. No new paid infrastructure or paid provider call was initiated. Cumulative settled infrastructure expenditure remains unreconciled.
+- GitGuardian's historical finding is documented in CEDAR_PUBLIC_LAUNCH.md. The current check still requires incident-level review. PR #19 has not been merged.
+
+Next execution step: open the exact new preview, sign in as Mavis, enable Read replies aloud, submit one short coaching prompt, and verify playback plus a settled Kokoro operation. Verify GitGuardian against the exact head before merge. Emergency feature rollback is to disable the affected rate row. Disable both `cedar-deep` and `cedar-master` model and rate rows to reverse this stage's activation.
+
+## December 2 typed voice checkpoint
+
+- Preview `dpl_4VqjjE8DehQT6fMxrQsbtYkQGNxx` served `c71e51054d47a35647e00daeebea4343973e4129`. Signed in as Mavis Ultra, enabled Read replies aloud and sent one typed castling question.
+- Cloud Run started Kokoro at 21:31:38 UTC, passed model readiness at 21:32:59 UTC and completed first chunk synthesis at 21:33:08 UTC. Synthesis and encoding took 8.024 seconds, and Supabase settled 11.025 seconds of generated audio in 90.35 seconds end to end. The ledger recorded $0.000884, which excludes startup. Browser first-playback instrumentation was unavailable in the browser automation scope.
+- Added wall-clock billing for Kokoro in the voice gateway to account for startup and transport within the reservation. Added response-based cancellation and a backpressure-aware pipe to the Chatterbox proxy source. The existing private proxy is ready, its Spot T4 was stopped, and there was no GPU wake during this checkpoint.
+- Playwright passed all 90 fixture checks, including simulated recognition input and microphone denial. The exact `c71e510` CI build and Vercel checks passed. GitGuardian returned one finding with zero annotations or path details. A reviewer must match the incident in GitGuardian before closing it. The two historical navigation labels were independently confirmed to be UI text.
+- GCP billing is enabled. Credit eligibility and cumulative spending remain unverified. Vertex, Chatterbox, public paid plans and checkout remain disabled. Test the new Kokoro settlement on the next exact preview and profile startup before promoting voice. Production home was reachable. PR #19 is still open.
+
+### GitGuardian evidence
+
+The `c71e510` check (143796086687) links GitGuardian incident 42435629, occurrence 320261267, Generic Password, `src/hub/hubHome.ts` at `e07c1e1f3e2972fc4a4f27c383c6aa46a846c3db`. Source inspection shows the account navigation label on line 78 passes plain text to a button with the existing `hub.onAccount` callback. The second historical match in `hubPersonal.ts` is also an account navigation label. Both current labels now use Manage sign-in settings. No credential was present in either label. Historical occurrence disposition remains open in the scanner.
+
+### Voice preparation and playback checkpoint
+
+- Prior cold Kokoro request spent 7.54 seconds verifying artifacts, 54.51 seconds importing dependencies, 3.55 seconds loading the network and 4.54 seconds initializing the phonemizer. Preparation now starts once per visit when a player opts into voice, retaining scale-to-zero and the existing metered reservation. Typed replies can use device speech while preparation runs, and no paid fallback is issued after a partial playback.
+- Added replay of the latest response and a first-playback status populated by the actual media event. The client falls back if first playback exceeds 18 seconds. The browser callback records elapsed time from the submitted question or replay. This is a latency mitigation, not a verified reduction in Cloud Run startup.
+- Recovered and checked nine previously generated WAVs in the shared voice review archive, including the certified 4-thread Kokoro cutover and T4 FP32 expressive benchmark. The archive includes original timing data and a checksum manifest. New direct calls are gated on verified temporary invoker identity. No GPU instance was started by the sampling attempts that failed at token minting.
+- Exact `a712a072df21d3813eb5eac355d6f1a82a6ceb2f` CI and Vercel passed. GitGuardian still links incident 42435629, occurrence 320261267. No scanner exception or branch protection was changed.

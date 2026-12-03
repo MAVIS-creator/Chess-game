@@ -1,7 +1,8 @@
-"""Private, bounded Chatterbox sentence streaming; no runtime downloads.
+"""Private, bounded Chatterbox & Kokoro sentence streaming; no runtime downloads.
 Cloud Run IAM AND Google-signed, allowlisted caller identity are required.
 """
 import asyncio, base64, hashlib, io, json, os, re, threading, time, wave
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
@@ -23,7 +24,7 @@ elif BACKEND != 'chatterbox':
 
 @asynccontextmanager
 async def lifespan(_app):
-    if BACKEND == "kokoro":
+    if BACKEND in ("kokoro", "chatterbox") and os.getenv("CEDAR_VOICE_SKIP_PRELOAD") != "1":
         await asyncio.to_thread(load_model)
     yield
 
@@ -31,6 +32,10 @@ async def lifespan(_app):
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 lock=asyncio.Lock()
 model=None
+_conditionals_prepared=False
+_wav_cache=OrderedDict()
+_WAV_CACHE_MAX=16
+_WAV_CACHE_MAX_CHARS=180
 logger=logging.getLogger("uvicorn.error")
 
 async def authorized(request:Request):
@@ -58,7 +63,7 @@ def readiness():
 def health():return {'model':MODEL,'revision':REVISION,'ready':model is not None,'download_at_runtime':False}
 
 def load_model():
-    global model
+    global model, _conditionals_prepared
     if model is not None:return model
     root=Path(os.environ['CEDAR_MODEL_DIR'])
     if BACKEND == 'kokoro':
@@ -66,6 +71,7 @@ def load_model():
         model=kokoro_runtime.load(root, phases)
         logger.info("Kokoro initialization %s", json.dumps(phases))
         return model
+    t0=time.perf_counter()
     manifest=json.loads((root/'artifact.json').read_text())
     if manifest['revision']!=REVISION or manifest['model']!=MODEL:raise ValueError('Model identity mismatch')
     for name,digest in manifest['sha256'].items():
@@ -73,11 +79,27 @@ def load_model():
         if not path.is_relative_to(root.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:raise ValueError('Model hash mismatch')
     ref=Path(os.environ['CEDAR_FEMALE_REFERENCE']);rights=json.loads(Path(os.environ['CEDAR_VOICE_RIGHTS']).read_text())
     if rights.get('consent_verified') is not True or rights.get('declared_voice')!='female' or not rights.get('permission_reference') or hashlib.sha256(ref.read_bytes()).hexdigest()!=rights.get('sha256'):raise ValueError('Authorized female reference required')
+    integrity_s=time.perf_counter()-t0
+    t_load=time.perf_counter()
     from chatterbox.tts_turbo import ChatterboxTurboTTS
-    model=ChatterboxTurboTTS.from_local(root,device='cuda')
+    loaded=ChatterboxTurboTTS.from_local(root,device='cuda')
+    load_s=time.perf_counter()-t_load
+    t_cond=time.perf_counter()
+    _conditionals_prepared=False
+    if hasattr(loaded,'prepare_conditionals'):
+        loaded.prepare_conditionals(str(ref))
+        _conditionals_prepared=True
+    cond_s=time.perf_counter()-t_cond
+    model=loaded
+    logger.info("Chatterbox initialization %s", json.dumps({"integrity_seconds":integrity_s,"model_load_seconds":load_s,"reference_conditioning_seconds":cond_s,"conditionals_cached":_conditionals_prepared}))
     return model
 
 def synthesize(text):
+    cache_key=(BACKEND, MODEL, REVISION, text)
+    use_cache=os.getenv('CEDAR_VOICE_CACHE', '1') == '1' and len(text) <= _WAV_CACHE_MAX_CHARS
+    if use_cache and cache_key in _wav_cache:
+        _wav_cache.move_to_end(cache_key)
+        return _wav_cache[cache_key]
     started=time.perf_counter()
     import numpy as np
 
@@ -87,7 +109,10 @@ def synthesize(text):
         samples, sample_rate = kokoro_runtime.samples(m, text, phases)
         logger.info("Kokoro inference %s", json.dumps(phases))
     else:
-        wav = m.generate(text, audio_prompt_path=os.environ['CEDAR_FEMALE_REFERENCE'])
+        import torch
+        with torch.inference_mode():
+            kwargs = {} if _conditionals_prepared else {"audio_prompt_path": os.environ['CEDAR_FEMALE_REFERENCE']}
+            wav = m.generate(text, **kwargs)
         samples = wav.detach().cpu().numpy().reshape(-1)
         sample_rate = m.sr
     if not np.isfinite(samples).all() or not 0 < len(samples) <= sample_rate * 45:
@@ -100,7 +125,12 @@ def synthesize(text):
         out.writeframes(pcm)
     logger.info("Voice chunk synthesis and encoding seconds %.4f %.4f",
                 encode_started-started, time.perf_counter()-encode_started)
-    return buf.getvalue(), len(samples) / sample_rate
+    result = (buf.getvalue(), len(samples) / sample_rate)
+    if use_cache:
+        _wav_cache[cache_key] = result
+        if len(_wav_cache) > _WAV_CACHE_MAX:
+            _wav_cache.popitem(last=False)
+    return result
 
 @app.post('/synthesize',dependencies=[Depends(authorized)])
 async def speak(turn:Turn,request:Request):
