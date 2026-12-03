@@ -1,7 +1,8 @@
 import http from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { setTimeout as delay } from 'node:timers/promises';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
 const PORT = Number(process.env.PORT || 8080);
 const GCP_PROJECT = process.env.GCP_PROJECT || 'joint-inspection-510310';
@@ -23,7 +24,7 @@ async function getAccessToken() {
   }
   const res = await fetch(
     'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
-    { headers: { 'Metadata-Flavor': 'Google' } }
+    { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(3000) }
   );
   if (!res.ok) {
     throw new Error(`Metadata token failed: ${res.status}`);
@@ -39,7 +40,7 @@ async function getInternalIdToken() {
     return cachedIdToken;
   }
   const url = `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(PROXY_AUDIENCE)}&format=full`;
-  const res = await fetch(url, { headers: { 'Metadata-Flavor': 'Google' } });
+  const res = await fetch(url, { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(3000) });
   if (!res.ok) {
     throw new Error(`Metadata identity failed: ${res.status}`);
   }
@@ -57,6 +58,7 @@ async function getInstance() {
   const token = await getAccessToken();
   const res = await fetch(instanceBaseUrl(), {
     headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(4500),
   });
   if (!res.ok) {
     throw new Error(`Compute instances.get failed: ${res.status}`);
@@ -64,14 +66,19 @@ async function getInstance() {
   const data = await res.json();
   return {
     status: data.status || 'UNKNOWN',
+    startEpoch: data.lastStopTimestamp || data.creationTimestamp,
     internalIp: data.networkInterfaces?.[0]?.networkIP || null,
   };
 }
 
-async function startInstance() {
+async function startInstance(epoch) {
   const token = await getAccessToken();
-  const res = await fetch(`${instanceBaseUrl()}/start`, {
+  // Compute Engine deduplicates this request across Cloud Run instances and retries.
+  const digest = createHash('sha256').update(`${GCE_INSTANCE}:${epoch}`).digest('hex');
+  const id = `${digest.slice(0,8)}-${digest.slice(8,12)}-4${digest.slice(13,16)}-8${digest.slice(17,20)}-${digest.slice(20,32)}`;
+  const res = await fetch(`${instanceBaseUrl()}/start?requestId=${id}`, {
     method: 'POST',
+    signal: AbortSignal.timeout(6000),
     headers: { Authorization: `Bearer ${token}`, 'Content-Length': '0' },
   });
   if (!res.ok && res.status !== 409) {
@@ -79,64 +86,28 @@ async function startInstance() {
   }
 }
 
-async function probeHealth(ip, authHeader, timeoutMs = 3000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+async function workerStatus(info, authHeader) {
+  const base = {model: MODEL, revision: REVISION, ready: false, vm_status: info.status};
+  if (info.status === 'TERMINATED' || info.status === 'STOPPED') return {...base, state: 'stopped'};
+  if (info.status === 'STOPPING' || info.status === 'SUSPENDING') return {...base, state: 'stopping'};
+  if (['PROVISIONING','STAGING','REPAIRING'].includes(info.status)) return {...base, state: 'starting_vm'};
+  if (info.status !== 'RUNNING' || !info.internalIp) return {...base, state: 'unavailable'};
   try {
-    const headers = authHeader ? { Authorization: authHeader } : {};
-    const res = await fetch(`http://${ip}:${TARGET_PORT}/health`, {
-      headers,
-      signal: controller.signal,
-      cache: 'no-store',
+    const response = await fetch(`http://${info.internalIp}:${TARGET_PORT}/health`, {
+      headers: {Authorization: authHeader}, signal: AbortSignal.timeout(3000), cache: 'no-store',
     });
-    if (!res.ok) {
-      console.error(`probeHealth HTTP ${res.status} from ${ip}`);
-      return null;
-    }
-    return await res.json();
-  } catch (err) {
-    console.error(`probeHealth error for ${ip}:`, err?.cause?.code || err?.message || err);
-    return null;
-  } finally {
-    clearTimeout(timer);
+    if (response.status === 401 || response.status === 403) return {...base, state: 'unavailable', reason: 'worker_authentication'};
+    if (response.status === 503) return {...base, state: 'loading_model'};
+    if (!response.ok) return {...base, state: 'unavailable', reason: 'worker_http'};
+    const health = await response.json();
+    if (health.model !== MODEL || health.revision !== REVISION) return {...base, state: 'unavailable', reason: 'worker_model_identity'};
+    if (health.failed) return {...base, state: 'unavailable', reason: 'worker_preload_failed'};
+    const state = !health.ready ? 'loading_model' : health.busy ? 'busy' : 'ready';
+    return {...base, ready: state === 'ready', state, download_at_runtime: false};
+  } catch (error) {
+    if (error?.cause?.code === 'ECONNREFUSED') return {...base, state: 'starting_container', reason: 'connection_refused'};
+    return {...base, state: 'unavailable', reason: error?.name === 'TimeoutError' ? 'network_timeout' : 'network_error'};
   }
-}
-
-async function ensureVmReady({ wake = false, maxWaitMs = 115000, authHeader = '', signal } = {}) {
-  const deadline = Date.now() + maxWaitMs;
-  signal?.throwIfAborted();
-  let info = await getInstance();
-
-  if (!wake) {
-    if (info.status !== 'RUNNING' || !info.internalIp) {
-      return { ready: false, vmStatus: info.status, internalIp: info.internalIp, health: null };
-    }
-    const health = await probeHealth(info.internalIp, authHeader, 3500);
-    return {
-      ready: Boolean(health?.ready === true),
-      vmStatus: info.status,
-      internalIp: info.internalIp,
-      health,
-    };
-  }
-
-  let startRequested = false;
-  while (Date.now() < deadline) {
-    signal?.throwIfAborted();
-    if (info.status === 'RUNNING' && info.internalIp) {
-      const health = await probeHealth(info.internalIp, authHeader, 3000);
-      if (health?.ready === true) {
-        return { ready: true, vmStatus: 'RUNNING', internalIp: info.internalIp, health };
-      }
-    } else if ((info.status === 'TERMINATED' || info.status === 'STOPPED') && !startRequested) {
-      await startInstance();
-      startRequested = true;
-    }
-    await delay(2500, undefined, { signal });
-    info = await getInstance();
-  }
-
-  return { ready: false, vmStatus: info.status, internalIp: info.internalIp, health: null };
 }
 
 function sendJson(res, status, body) {
@@ -160,25 +131,23 @@ async function readBody(req, limitBytes = 32768) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-const server = http.createServer(async (req, res) => {
+export const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || '/', 'http://localhost');
 
     const authHeader = `Bearer ${await getInternalIdToken()}`;
 
     if (req.method === 'GET' && reqUrl.pathname === '/health') {
-      const wake = reqUrl.searchParams.get('wake') === '1';
-      const state = await ensureVmReady({ wake, maxWaitMs: wake ? 155000 : 3500, authHeader });
-      if (state.health) {
-        return sendJson(res, 200, { ...state.health, vm_status: state.vmStatus });
-      }
-      return sendJson(res, 200, {
-        model: MODEL,
-        revision: REVISION,
-        ready: false,
-        download_at_runtime: false,
-        vm_status: state.vmStatus,
-      });
+      return sendJson(res, 200, await workerStatus(await getInstance(), authHeader));
+    }
+
+    if (req.method === 'POST' && reqUrl.pathname === '/prepare') {
+      const info = await getInstance();
+      const state = await workerStatus(info, authHeader);
+      if (state.state !== 'stopped') return sendJson(res, 200, state);
+      if (!info.startEpoch) return sendJson(res, 503, {...state, state: 'unavailable'});
+      await startInstance(info.startEpoch);
+      return sendJson(res, 202, {...state, state: 'starting_vm'});
     }
 
     if (req.method === 'POST' && reqUrl.pathname === '/synthesize') {
@@ -187,17 +156,19 @@ const server = http.createServer(async (req, res) => {
       res.once('close', abortUpstream);
       try {
         const rawBody = await readBody(req);
-        const state = await ensureVmReady({ wake: true, maxWaitMs: 115000, authHeader, signal: controller.signal });
-        if (!state.ready || !state.internalIp) {
+        const info = await getInstance();
+        const state = await workerStatus(info, authHeader);
+        if (!state.ready || !info.internalIp) {
           return sendJson(res, 503, {
             error: 'Chatterbox GPU warming up or unavailable',
-            vm_status: state.vmStatus,
+            state: state.state,
+            vm_status: state.vm_status,
             fallback: true,
           });
         }
         const headers = { 'Content-Type': 'application/json' };
         if (authHeader) headers.Authorization = authHeader;
-        const upstream = await fetch(`http://${state.internalIp}:${TARGET_PORT}/synthesize`, {
+        const upstream = await fetch(`http://${info.internalIp}:${TARGET_PORT}/synthesize`, {
           method: 'POST',
           headers,
           body: rawBody,
@@ -234,6 +205,8 @@ const server = http.createServer(async (req, res) => {
 
 server.requestTimeout = 180000;
 server.headersTimeout = 30000;
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Cedar Chatterbox proxy listening on :${PORT} -> ${GCP_PROJECT}/${GCE_ZONE}/${GCE_INSTANCE}`);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Cedar Chatterbox proxy listening on :${PORT} -> ${GCP_PROJECT}/${GCE_ZONE}/${GCE_INSTANCE}`);
+  });
+}

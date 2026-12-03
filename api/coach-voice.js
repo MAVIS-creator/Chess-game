@@ -25,7 +25,16 @@ export default async function handler(req,res){
  // Only fall back to another paid backend before reserving/sending synthesis.
  for(const candidate of candidates){
   if(preparing&&candidate.mode!=='natural')continue;
-  try{target=new URL(candidate.target).origin;headers=await privateCloudHeaders(target,{oidcToken:req.headers?.['x-vercel-oidc-token']||process.env.VERCEL_OIDC_TOKEN});voice=candidate;break;}
+  try{
+   const candidateTarget=new URL(candidate.target).origin;
+   const candidateHeaders=await privateCloudHeaders(candidateTarget,{oidcToken:req.headers?.['x-vercel-oidc-token']||process.env.VERCEL_OIDC_TOKEN});
+   if(candidate.mode==='expressive'){
+    const response=await fetch(candidateTarget+'/health',{headers:candidateHeaders,signal:AbortSignal.timeout(4500),cache:'no-store'});
+    const health=response.ok?await response.json():null;
+    if(health?.state!=='ready'||health.ready!==true||health.model!==candidate.model||health.revision!==candidate.revision)continue;
+   }
+   target=candidateTarget;headers=candidateHeaders;voice=candidate;break;
+  }
   catch{/* No inference was sent. Try the next configured route. */}
  }
  if(!voice)return sendJson(res,503,{fallback:true,error:'Enhanced voice is unavailable for this account.'});
