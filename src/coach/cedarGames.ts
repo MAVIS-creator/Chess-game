@@ -16,6 +16,11 @@ export type CedarArchivedGame = {
 const safeTag = (s: string) => s.slice(0, 65).replace(/["\\\r\n]/g, "");
 const PGN_START = "[Event \"Cedar Chess vs AI\"]";
 
+export function completedCedarPgn(pgn:string,playerName:string,playerColor:PieceColor,humanResult:"win"|"loss"|"draw",difficulty:string){
+ const game=new Chess();game.loadPgn(pgn);const white=playerColor==="white"?playerName:"Cedar AI",black=playerColor==="black"?playerName:"Cedar AI";
+ const result=humanResult==="draw"?"1/2-1/2":(humanResult==="win")===(playerColor==="white")?"1-0":"0-1";
+ game.setHeader("Event","Cedar Chess vs AI");game.setHeader("White",safeTag(white));game.setHeader("Black",safeTag(black));game.setHeader("Result",result);game.setHeader("CedarDifficulty",safeTag(difficulty));return game.pgn();
+}
 /** Archive one FINISHED game. A persistent per-game UUID makes retries idempotent. */
 export async function archiveCedarGame(args: {
   playerId: string; playerName: string; gameKey: string;

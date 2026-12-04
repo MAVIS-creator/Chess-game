@@ -1,10 +1,14 @@
 import { Chess } from "chess.js";
+import {moveNotationLabel} from "../render/boardCoordinates";
 import { StockfishEngine } from "../engine/stockfish";
 import type { EngineCandidateMove } from "../engine/candidateMoves";
 
 export type ReviewHeaders = Partial<Record<"White"|"Black"|"Event"|"Date"|"Termination"|"Result",string>>;
-export type ReviewPoint = { ply:number; san:string; alternative:string; loss:number; mateLost:boolean };
-export type GameReview = { points:ReviewPoint[]; examined:number; total:number; complete:boolean };
+export type ReviewPoint = { ply:number; san:string; alternative:string; loss:number; mateLost:boolean; side:"white"|"black"; phase:ReviewPhase; label:string };
+export type ReviewPhase="opening"|"middlegame"|"endgame";
+export type ReviewedMove={ply:number;side:"white"|"black";phase:ReviewPhase;loss:number|null;mistake:boolean;blunder:boolean;whiteScore:number|null};
+export function reviewPhase(fen:string):ReviewPhase{const game=new Chess(fen);return game.board().flat().filter(p=>p&&["q","r","b","n"].includes(p.type)).length<=6?"endgame":Number(fen.split(" ")[5])<=12?"opening":"middlegame";}
+export type GameReview = { points:ReviewPoint[]; allPoints:ReviewPoint[]; evaluations:ReviewedMove[]; examined:number; total:number; complete:boolean };
 type Snapshot = { score:number; best:string|null; mate:number|null };
 
 export function reviewHeaders(headers:Record<string,unknown>):ReviewHeaders {
@@ -32,7 +36,7 @@ function usable(candidate:EngineCandidateMove|undefined):candidate is EngineCand
 export async function reviewGame(initialFen:string,moves:string[],signal:AbortSignal,onProgress:(n:number,total:number)=>void):Promise<GameReview>{
   const game=new Chess(initialFen), positions=[game.fen()], sans:string[]=[];
   for(const san of moves.slice(0,400)){sans.push(game.move(san).san);positions.push(game.fen());}
-  const worker=new StockfishEngine(),points:ReviewPoint[]=[];
+  const worker=new StockfishEngine(),points:ReviewPoint[]=[],evaluations:ReviewedMove[]=[];
   let previous:Snapshot|null=null,examined=0;
   const stop=()=>worker.dispose();signal.addEventListener("abort",stop,{once:true});
   try{
@@ -53,33 +57,37 @@ export async function reviewGame(initialFen:string,moves:string[],signal:AbortSi
         examined++;
         const alternative=previous.best&&legalMoveFromUci(positions[i-1],previous.best);
         const mateLost=previous.mate!==null&&previous.score>0&&!(current.mate!==null&&current.score<0);
-        const loss=previous.mate===null&&current.mate===null
-          ?Math.max(0,previous.score+current.score)
-          :mateLost&&current.score>-500?Math.max(150,500+current.score):0;
-        if(alternative&&alternative.san!==sans[i-1]&&(mateLost||loss>=150))
-          points.push({ply:i,san:sans[i-1],alternative:alternative.san,loss,mateLost});
+        const mateAllowed=current.mate!==null&&current.score>0&&!(previous.mate!==null&&previous.score<0);
+        const loss=previous.mate===null&&current.mate===null?Math.max(0,previous.score+current.score):null;
+        const side=positions[i-1].split(" ")[1]==="w"?"white":"black";
+        const phase=reviewPhase(positions[i-1]);
+        const different=Boolean(alternative&&alternative.san!==sans[i-1]);
+        const mistake=different&&(mateLost||mateAllowed||(loss!==null&&loss>=150));
+        const blunder=different&&(mateAllowed||(loss!==null&&loss>=250));
+        evaluations.push({ply:i,side,phase,loss,mistake,blunder,whiteScore:current.mate===null?(replay.turn()==="w"?current.score:-current.score):null});
+        if(alternative&&mistake)points.push({ply:i,san:sans[i-1],alternative:alternative.san,loss:loss??(mateAllowed?1000:500),mateLost,side,phase,label:moveNotationLabel(initialFen,i-1,sans[i-1])});
       }
       previous=current;
       onProgress(Math.min(i,sans.length),sans.length);
     }
   }finally{signal.removeEventListener("abort",stop);worker.dispose();}
   points.sort((a,b)=>b.loss-a.loss||Number(b.mateLost)-Number(a.mateLost));
-  const white=points.find(p=>p.ply%2===1),black=points.find(p=>p.ply%2===0);
+  const white=points.find(p=>p.side==="white"),black=points.find(p=>p.side==="black");
   const leading=[white,black].filter((point):point is ReviewPoint=>Boolean(point));
   const balanced=[...leading,...points.filter(point=>!leading.includes(point))].slice(0,6);
-  return {points:balanced,examined,total:sans.length,complete:!signal.aborted&&examined===sans.length&&moves.length<=400};
+  return {points:balanced,allPoints:points,evaluations,examined,total:sans.length,complete:!signal.aborted&&examined===sans.length&&moves.length<=400};
 }
 export function reviewSummary(review:GameReview,result?:string):string {
   const prefix=result==="1/2-1/2"?"The PGN records a draw. ":result==="1-0"?"White won the recorded game. ":result==="0-1"?"Black won the recorded game. ":"";
   const coverage="I reviewed "+review.examined+" of "+review.total+" half-moves.";
-  const describe=(name:string,parity:number)=>{
-    const moves=review.points.filter(point=>point.ply%2===parity).slice(0,2);
+  const describe=(name:"White"|"Black")=>{
+    const moves=review.points.filter(point=>point.side===name.toLowerCase()).slice(0,2);
     if(!moves.length)return name+": No clear turning point in this pass.";
     return name+": "+moves.map(point=>{
-      const move=Math.ceil(point.ply/2)+(parity?"." : "...");
+      const move=point.label.replace(/[^ ]+$/,"").trim()+" ";
       if(point.mateLost&&!point.loss)return move+point.alternative+" was a quicker finish than "+point.san+".";
       return move+point.san+" gave the opponent more chances. Consider "+point.alternative+".";
     }).join(" ");
   };
-  return [prefix+coverage,describe("White",1),describe("Black",0),"Pick a move and we can look at what changed."].join("\n");
+  return [prefix+coverage,describe("White"),describe("Black"),"Pick a move and we can look at what changed."].join("\n");
 }

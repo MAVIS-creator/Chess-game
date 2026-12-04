@@ -183,13 +183,14 @@ export class CoachLiveVoice {
     this.recognition = r;
     r.lang = "en-US";
     r.continuous = true;
-    r.interimResults = false;
+    r.interimResults = true;
     r.onresult = event => {
       if (!this.enabled || this.recognition!==r) return;
       const from = event.resultIndex ?? 0;
       for (let i = from; i < event.results.length; i++) {
         const result = event.results[i];
-        if (!result||result.isFinal===false)continue;
+        if (!result)continue;
+        if(result.isFinal===false){const partial=result[0]?.transcript?.trim()||"";if((this.speaking||this.thinking)&&isStopPhrase(partial)&&!isPlaybackEcho(partial,this.playbackText))this.interrupt();continue;}
         const spoken=result[0]?.transcript?.trim();if(!spoken)continue;
         const now=Date.now(),normalized=words(spoken).join(" ");
         if(!normalized||(normalized===this.lastFinal&&now-this.lastFinalAt<1400))continue;

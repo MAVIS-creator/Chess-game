@@ -46,7 +46,7 @@ try{
     await page.getByRole('button',{name:'Open game options'}).click();await page.getByRole('button',{name:'↻ Flip board'}).click();if(await page.locator('.flat-square').first().getAttribute('data-square')!=='h1')throw Error('2D flip orientation');
     await page.getByRole('button',{name:'Close settings'}).click();
     await page.evaluate(()=>{const d=window.__WOODEN_CHESS_DEBUG__;for(const move of ['f2f3','e7e5','g2g4','d8h4'])if(!d.controller.applyUciMove(move))throw Error('Fixture move rejected');d.sync();});
-    await page.locator('.cedar-match-result').waitFor();const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
+    await page.locator('.cedar-match-result').waitFor();if(!await page.getByRole('button',{name:'Review with Cedar'}).isVisible())throw Error('Post-match Cedar review missing');const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
    }
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
@@ -165,6 +165,12 @@ try{
       await page.locator('#coach-reset').click();
     }
 
+    const lab=page.locator('.coach-scout-panel');await lab.locator('summary').click();
+    await page.locator('#coach-scout-name').fill('Opponent');
+    await page.locator('#coach-scout-pgn').fill('[Event "Scouting fixture"]\n[White "Opponent"]\n[Black "Peter"]\n[Result "1/2-1/2"]\n\n1. e4 e5 1/2-1/2'.replaceAll('\\n','\n'));
+    await page.locator('#coach-scout-paste').click();
+    await page.locator('#coach-scout-results').getByText('1 games · 0 wins · 1 draws · 0 losses').waitFor();
+    await page.locator('#coach-scout-clear').click();await lab.locator('summary').click();
     if(await page.locator('#coach-live-interrupt').count())throw Error('Manual interruption button remains');
     if(await page.evaluate(()=>window.__qaMicStarts||0))throw Error('Board moves or typed messages activated microphone');
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
