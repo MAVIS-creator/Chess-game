@@ -96,14 +96,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section id="coach-guided" class="coach-guided" hidden><strong>Guided game replay</strong><p id="coach-guided-status" role="status"></p><div id="coach-guided-side" class="coach-lesson-actions"><button id="coach-guide-white" type="button">Study White</button><button id="coach-guide-black" type="button">Study Black</button></div><div class="coach-lesson-actions"><button id="coach-guide-toggle" type="button" hidden>Pause replay</button><button id="coach-guide-restart" type="button" hidden>Restart replay</button><button id="coach-guide-skip" type="button">Manual review</button></div></section>',
     '<section id="coach-lesson" class="coach-guided coach-lesson" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text"></p><div id="coach-lesson-variant" hidden><small>Separate practice continuation · original game unchanged</small><div id="coach-variant-board" class="coach-board coach-variant-board" role="img" aria-label="Suggested continuation board"></div><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div></section>',
     '<div class="coach-moves" id="coach-moves"></div>',
-    '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
+    '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar" aria-controls="coach-import-panel" aria-pressed="false">My Cedar Games</button><button type="button" data-open-import="pgn" aria-controls="coach-import-panel" aria-pressed="true" class="active">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom" aria-controls="coach-import-panel" aria-pressed="false">Chess.com games</button><button type="button" data-open-import="lichess" aria-controls="coach-import-panel" aria-pressed="false">Lichess games</button></nav>',
     '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
-    '<div class="coach-import-tabs" role="group" aria-label="Choose import source"><button type="button" data-import-tab="cedar">My Cedar Games</button><button type="button" data-import-tab="pgn" class="active">PGN / FEN</button><button type="button" data-import-tab="chesscom">Chess.com</button><button type="button" data-import-tab="lichess">Lichess</button></div>',
-    '<section id="coach-pgn-tools" class="coach-import-pane"><label>Upload PGN file<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Or paste chess notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN position<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button type="button" id="coach-import-fen">Load FEN</button></section>',
+    '<div class="coach-import-tabs" role="group" aria-label="Choose import source"><button type="button" data-import-tab="cedar" aria-pressed="false">My Cedar Games</button><button type="button" data-import-tab="pgn" aria-pressed="true" class="active">PGN / FEN</button><button type="button" data-import-tab="chesscom" aria-pressed="false">Chess.com</button><button type="button" data-import-tab="lichess" aria-pressed="false">Lichess</button></div>',
+    '<section id="coach-pgn-tools" class="coach-import-pane"><label>Upload PGN file<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Or paste chess notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button type="button" id="coach-import-pgn">Import PGN</button><button type="button" id="coach-export">Export PGN</button></div><label>FEN position<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button type="button" id="coach-import-fen">Load FEN</button></section>',
     '<section id="coach-cedar-tools" class="coach-import-pane" hidden><p>Completed games against Cedar AI are saved automatically. Select one to review with Cedar Coach.</p><div id="coach-cedar-list" class="coach-online-list"></div></section>',
     '<section id="coach-online-tools" class="coach-import-pane" hidden><p class="coach-service-explain" id="coach-provider-note">Import recently completed public games by username. No password required.</p><form id="coach-online-form" class="coach-online-form"><label>Player username<input id="coach-online-username" maxlength="30" autocomplete="off" placeholder="Chess username" /></label><button type="submit" id="coach-online-fetch">Find games</button></form><div id="coach-online-list" class="coach-online-list"></div></section>',
     '<details id="coach-previous-imports" class="coach-previous-imports"><summary>Previously imported games</summary><div id="coach-imported-list" class="coach-online-list"></div></details>',
-    '<p id="coach-import-status" role="status"></p></div></details>',
+    '</div></details><p id="coach-import-status" class="coach-import-status" role="status" aria-live="polite"></p>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
     '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Checking plan…</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>You can still study positions</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
@@ -155,6 +155,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let liveVoice: CoachLiveVoice | null = null;
   let batchAbort:AbortController|null=null;
   let selectedPlatform: "chesscom" | "lichess" = "chesscom";
+  let importRequest:AbortController|null=null,importRevision=0,savedImportRevision=0;
+  const cancelImportSearch=()=>{importRevision++;importRequest?.abort();importRequest=null;byId<HTMLButtonElement>("coach-online-fetch").disabled=false;};
 
   type CoachAccountState = {
     tier:string; displayTier?:string; ownerUltra?:boolean; aiEnabled:boolean;
@@ -864,7 +866,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-retry-opponent").addEventListener("click",()=>void playOpponent());
 
   const loadPgn = (pgn: string, colour: "white" | "black" | "unknown" = "unknown") => {
-    if (pgn.length > 200000) { notify("PGN is too large for the preview."); return; }
+    if (dead) return false;
+    if (pgn.length > 200000) { notify("PGN exceeds the 200 KB study limit."); return false; }
     try {
       const imported = new Chess();
       imported.loadPgn(pgn);
@@ -889,7 +892,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       notify("Loaded " + moves.length + " plies. " + title);
       const recorded=importedHeaders.Result==="1/2-1/2"?" The recorded result is a draw.":importedHeaders.Result==="1-0"?" White won the recorded game.":importedHeaders.Result==="0-1"?" Black won the recorded game.":"";
       reply("Game loaded."+recorded+" Which player should I coach? "+(colour!=="unknown"?"I found "+colour+" as your side; confirm it or choose the other player.":"Choose White or Black.")+" We’ll replay from the beginning together.");
-    } catch { notify("Could not parse PGN. Check its format and try again."); }
+      return true;
+    } catch { notify("Could not parse PGN. Check its format and try again.");return false; }
   };
   type LibraryExample={type?:string;title?:string;pgn?:string;fen?:string;source?:string;license?:string;token?:string};
   const openLibraryPuzzle=(item:HTMLElement,fen:string,token:string)=>{
@@ -941,7 +945,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const pgn=example.pgn;
       if(example.type==="game"&&typeof pgn==="string"){
         button("Guided replay",()=>loadPgn(pgn));
-        button("Manual study",()=>{loadPgn(pgn);if(importedReplay)manualReplay(0);});
+        button("Manual study",()=>{if(loadPgn(pgn)&&importedReplay)manualReplay(0);});
       }
       if(example.type==="puzzle"&&typeof example.fen==="string"){
         const fen=example.fen;
@@ -1210,8 +1214,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         + " vs Cedar AI · " + game.difficulty + " · " + game.move_count + " plies · "
         + new Date(game.created_at).toLocaleDateString();
       choose.addEventListener("click", () => {
-        loadPgn(game.pgn);
-        byId<HTMLDetailsElement>("coach-import-panel").open = false;
+        if(loadPgn(game.pgn))byId<HTMLDetailsElement>("coach-import-panel").open = false;
       });
       list.append(choose);
     }
@@ -1224,13 +1227,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   void refreshCedarGames();
   const showImportTab = (tab: "pgn" | "chesscom" | "lichess" | "cedar") => {
+    cancelImportSearch();notify("");
     selectedPlatform = tab === "lichess" ? "lichess" : "chesscom";
     byId("coach-pgn-tools").hidden = tab !== "pgn";
     byId("coach-online-tools").hidden = tab === "pgn" || tab === "cedar";
     byId("coach-cedar-tools").hidden = tab !== "cedar";
-    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab]")) {
-      btn.classList.toggle("active", btn.dataset.importTab === tab);
-      btn.setAttribute("aria-pressed", String(btn.dataset.importTab === tab));
+    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-import-tab], [data-open-import]")) {
+      const active=(btn.dataset.importTab||btn.dataset.openImport)===tab;
+      btn.classList.toggle("active",active);
+      btn.setAttribute("aria-pressed",String(active));
     }
     byId("coach-provider-note").textContent = tab === "chesscom"
       ? "Chess.com: import recent completed public games by player username."
@@ -1260,25 +1265,30 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       notify("Enter a valid Chess.com or Lichess username (2–30 characters).");
       return;
     }
+    cancelImportSearch();
+    const platform=selectedPlatform,revision=importRevision;
     const container = byId("coach-online-list");
     container.replaceChildren();
     notify("Checking recent public completed games…");
     const fetchButton = byId<HTMLButtonElement>("coach-online-fetch");
     fetchButton.disabled = true;
-    const controller = new AbortController();
+    const controller = new AbortController();importRequest=controller;
+    const current=()=>!dead&&revision===importRevision&&importRequest===controller;
     const timer = window.setTimeout(() => controller.abort(), 12_000);
     try {
       const headers = await getApiAuthHeaders();
+      if(!current())return;
       if (!headers.Authorization) {
         notify("Please sign in to Cedar Chess before importing platform history.");
         return;
       }
-      const url = "/api/coach-games?platform=" + selectedPlatform + "&username=" + encodeURIComponent(username);
+      const url = "/api/coach-games?platform=" + platform + "&username=" + encodeURIComponent(username);
       const response = await fetch(url, { headers: { Authorization: headers.Authorization }, signal: controller.signal });
       const data = await response.json() as {
         error?: string;
         games?: Array<{ id: string; white: string; black: string; result: string; date: string; pgn: string }>;
       };
+      if(!current())return;
       if (!response.ok) throw new Error(data.error || "Game history is unavailable.");
       if (!Array.isArray(data.games) || data.games.length === 0) {
         notify("No recent completed public games found. You can still upload a PGN.");
@@ -1295,9 +1305,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           const colour: "white" | "black" | "unknown" =
             item.white.toLowerCase() === username.toLowerCase() ? "white" :
             item.black.toLowerCase() === username.toLowerCase() ? "black" : "unknown";
-          loadPgn(item.pgn,colour);
+          if(dead||revision!==importRevision||!loadPgn(item.pgn,colour))return;
           void saveImportedCoachGame({
-            userId:playerId,source:selectedPlatform,pgn:item.pgn,username
+            userId:playerId,source:platform,pgn:item.pgn,username
           }).then(ok=>{
             if (!ok && !dead) notify("Game opened, but cloud import saving is unavailable.");
           });
@@ -1307,10 +1317,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }
       notify("Found " + games.length + " completed public games. Select one to review.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not load completed games. Try a PGN upload.");
+      if(current())notify(controller.signal.aborted?"Game lookup timed out. Retry or upload a PGN.":error instanceof Error ? error.message : "Could not load completed games. Try a PGN upload.");
     } finally {
       window.clearTimeout(timer);
-      fetchButton.disabled = false;
+      if(current()){importRequest=null;fetchButton.disabled=false;}
     }
   });
 
@@ -1389,11 +1399,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   });
 
   const refreshSavedImports = async () => {
+    const revision=++savedImportRevision;
     const list=byId("coach-imported-list");
     list.replaceChildren();
     try {
       const games=await listImportedCoachGames(playerId);
-      if (dead) return;
+      if (dead||revision!==savedImportRevision) return;
       if (!games.length) {
         const empty=document.createElement("p");
         empty.textContent="Nothing imported yet. Select a Chess.com/Lichess game to save it here.";
@@ -1405,12 +1416,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         choose.textContent=(game.white_player||"White")+" vs "+(game.black_player||"Black")
           +" · "+game.source+" · Review saved game";
         choose.addEventListener("click",()=>{
-          loadPgn(game.pgn,game.user_color);
-          byId<HTMLDetailsElement>("coach-import-panel").open=false;
+          if(loadPgn(game.pgn,game.user_color))byId<HTMLDetailsElement>("coach-import-panel").open=false;
         });
         list.append(choose);
       }
     } catch {
+      if(dead||revision!==savedImportRevision)return;
       const note=document.createElement("p");
       note.textContent="Cloud saved imports unavailable. You may still upload PGN files.";
       list.append(note);
@@ -1429,8 +1440,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-analyze").addEventListener("click", () => { void analyze(); });
   byId("coach-import-pgn").addEventListener("click", () => loadPgn(byId<HTMLTextAreaElement>("coach-pgn").value));
   byId<HTMLInputElement>("coach-file").addEventListener("change", async e => {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    if (file) loadPgn(await file.text());
+    const input=e.target as HTMLInputElement,file=input.files?.[0];
+    if(!file)return;
+    input.value="";
+    if(file.size>200000){notify("PGN exceeds the 200 KB study limit.");return;}
+    cancelImportSearch();const revision=importRevision;
+    try{const pgn=await file.text();if(!dead&&revision===importRevision)loadPgn(pgn);}catch{if(!dead&&revision===importRevision)notify("Could not read this file. Try uploading it again.");}
   });
   byId("coach-import-fen").addEventListener("click", () => {
     try {
@@ -1577,6 +1592,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(cloudHistory.available)queue.put(finalChat);
     }
     window.removeEventListener("online",onOnline);
+    cancelImportSearch();savedImportRevision++;
     endPractice();stopReadAloud();conversationGeneration++;activeQuestion?.abort();batchAbort?.abort();
     if(cloudHistory.available)void flushCloud();
     batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
