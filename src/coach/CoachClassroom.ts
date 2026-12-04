@@ -21,6 +21,8 @@ import { questionIntent, reviewGame, reviewHeaders, reviewSummary, legalMoveFrom
 import { lessonSearch, compareLesson, legalVariation, proactiveHint, type Lesson, type LessonPosition } from "./coachLesson";
 import {mountCoachTour} from "./coachOnboarding";
 import {mountTournamentLab} from "./tournamentLab";
+import {chooseStyleMove,type OpponentStyle} from "./scoutingModel";
+import {cloudDna,uploadDna,restoreDna,deleteCloudDna} from "./dnaSync";
 import {readLearner,saveLearner,emptyLearnerStats,observeMove,observeQuality,learnerSummary,cleanLearnerPreferences,rememberPersonalReview,clearReviewedGames} from "./coachLearner";
 import {coachReplyHtml,coachSpeechText,displayCoachText,drawCoachArrow} from "./coachPresentation";
 import "./coach.css";
@@ -66,6 +68,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let reviewCache:{key:string;value:GameReview}|null=null;
   let activeQuestion:AbortController|null=null;
   let ownReviewSide:"white"|"black"|null=null,postMatchReview=false,opponentStudy=false;
+  let opponentStyle:OpponentStyle|null=null;
   let tournamentLab:ReturnType<typeof mountTournamentLab>|null=null;
   let importedReplay=false,guideConfirmed=false,guidePlaying=false,guideEpoch=0,guideTimer:number|null=null;
   let guideWorker:StockfishEngine|null=null,guideCache=new Map<string,LessonPosition>();
@@ -124,7 +127,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-preferences"><label>My level <select id="coach-level"><option value="auto">Automatic</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Coach style <select id="coach-style"><option value="auto">Adaptive</option><option value="friendly">Friendly</option><option value="playful">Playful</option><option value="professional">Professional</option><option value="strict">Strict</option></select></label></div>',
     '<div class="coach-preferences"><label>Play as <select id="coach-preferred-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent difficulty <select id="coach-preferred-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label></div>',
     '<fieldset class="coach-interest-grid"><legend>What do you want to work on?</legend><label><input type="radio" name="coach-focus" value="" checked><span><strong>All-round play</strong><small>Build a balanced game</small></span></label><label><input type="radio" name="coach-focus" value="openings"><span><strong>Openings</strong><small>Find a comfortable repertoire</small></span></label><label><input type="radio" name="coach-focus" value="tactics"><span><strong>Tactics</strong><small>Spot threats and combinations</small></span></label><label><input type="radio" name="coach-focus" value="endgames"><span><strong>Endgames</strong><small>Convert an advantage</small></span></label></fieldset>',
-    '<fieldset class="coach-personal-fields"><legend>Your playing and learning preferences</legend><label>Favorite piece<select id="coach-favorite-piece"><option value="">Not sure yet</option><option value="n">Knight</option><option value="b">Bishop</option><option value="r">Rook</option><option value="q">Queen</option><option value="p">Pawns</option><option value="k">King / endgame activity</option></select></label><label>Playing style<select id="coach-play-style"><option value="">Still discovering</option><option value="attacking">Attacking</option><option value="positional">Positional</option><option value="defensive">Defensive</option><option value="tactical">Tactical</option><option value="endgame">Endgame-focused</option></select></label><label>How I learn<select id="coach-learning-style"><option value="">Adaptive</option><option value="examples">Show examples</option><option value="questions">Ask me questions</option><option value="try-first">Let me try first</option><option value="step-by-step">Step by step</option></select></label><label class="coach-learning-consent"><input id="coach-learn-play" type="checkbox"> Learn from my coached practice and confirmed personal game reviews</label><p class="coach-learner-note">Optional: Cedar stores a private summary of your practice choices and evaluated mistakes, including completed games you explicitly confirm are yours, on this device, and uses a compact summary when you ask for coaching. Turn it off to clear observed habits. No shared-model training.</p><p id="coach-learner-summary" role="status"></p><button id="coach-clear-learning" type="button">Reset learned habits</button></fieldset>',
+    '<fieldset class="coach-personal-fields"><legend>Your playing and learning preferences</legend><label>Favorite piece<select id="coach-favorite-piece"><option value="">Not sure yet</option><option value="n">Knight</option><option value="b">Bishop</option><option value="r">Rook</option><option value="q">Queen</option><option value="p">Pawns</option><option value="k">King / endgame activity</option></select></label><label>Playing style<select id="coach-play-style"><option value="">Still discovering</option><option value="attacking">Attacking</option><option value="positional">Positional</option><option value="defensive">Defensive</option><option value="tactical">Tactical</option><option value="endgame">Endgame-focused</option></select></label><label>How I learn<select id="coach-learning-style"><option value="">Adaptive</option><option value="examples">Show examples</option><option value="questions">Ask me questions</option><option value="try-first">Let me try first</option><option value="step-by-step">Step by step</option></select></label><label class="coach-learning-consent"><input id="coach-learn-play" type="checkbox"> Learn from my coached practice and confirmed personal game reviews</label><p class="coach-learner-note">Optional: Cedar stores a private summary of your practice choices and evaluated mistakes, including completed games you explicitly confirm are yours, on this device, and uses a compact summary when you ask for coaching. Turn it off to clear observed habits. No shared-model training.</p><p id="coach-learner-summary" role="status"></p><button id="coach-clear-learning" type="button">Reset learned habits</button><div class="coach-dna-sync"><strong>Private Chess DNA cloud sync</strong><p>Optional: save your personal learning summary to your Cedar account to restore it on another device. No opponent reports or audio are included. Sync does not merge simultaneous changes.</p><button id="coach-dna-upload" type="button">Save to cloud</button><button id="coach-dna-restore" type="button">Restore cloud profile</button><button id="coach-dna-delete" type="button">Delete cloud profile</button><p id="coach-dna-status" role="status"></p></div></fieldset>',
     '<details><summary>Take a short placement check (optional)</summary>',
     '<label>What does a knight jumping over pieces demonstrate?<select id="coach-placement-1"><option value="">Choose</option><option value="1">Knights can jump</option><option value="0">Only kings can jump</option></select></label>',
     '<label>Which tactic attacks two targets at once?<select id="coach-placement-2"><option value="">Choose</option><option value="0">A pin</option><option value="1">A fork</option></select></label>',
@@ -741,7 +744,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const b=await lessonSearch(after,q=>worker.analyzeLocalPosition(q));
       if(dead||generation!==matchGeneration||epoch!==practiceEpoch||gameAt().fen()!==after)return;
       const lesson=compareLesson(a,b,san,(automaticLevel?estimatedLevel:level)==="advanced"?180:130);
-      if(learner.preferences.learn&&a&&b&&!evaluatedPositions.has(before)){evaluatedPositions.add(before);observeQuality(learner.stats,before,Boolean(compareLesson(a,b,san,180)));saveLearner(playerId,learner.preferences,learner.stats);}
+      if(!opponentStudy&&learner.preferences.learn&&a&&b&&!evaluatedPositions.has(before)){evaluatedPositions.add(before);observeQuality(learner.stats,before,Boolean(compareLesson(a,b,san,180)));saveLearner(playerId,learner.preferences,learner.stats);}
       if(lesson&&byId<HTMLInputElement>("coach-practice-commentary").checked){
         practicePaused=lesson;byId("coach-match-status").textContent="Coaching pause · try again or continue with your original move.";showLesson(lesson,true,ply);
       }
@@ -817,7 +820,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             if (candidates.length) {
               const beforeMove=now.fen();
               const m = now.move({ from: selected, to: square, promotion: candidates.some(c => c.promotion) ? byId<HTMLSelectElement>("coach-promotion").value : undefined });
-              if(coachedMatch&&learner.preferences.learn&&!observedPositions.has(beforeMove)){observedPositions.add(beforeMove);observeMove(learner.stats,beforeMove,m.san);saveLearner(playerId,learner.preferences,learner.stats);}
+              if(coachedMatch&&!opponentStudy&&learner.preferences.learn&&!observedPositions.has(beforeMove)){observedPositions.add(beforeMove);observeMove(learner.stats,beforeMove,m.san);saveLearner(playerId,learner.preferences,learner.stats);}
               moves = moves.slice(0, ply); fens = fens.slice(0, ply + 1);
               moves.push(m.san); fens.push(now.fen());
               if(!coachedMatch)title = "Exploration board";
@@ -859,7 +862,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === moves.length;
   };
   const endPractice=()=>{
-    stopGuide(true);stopPracticeSearch();lastHintAt=-Infinity;ownReviewSide=null;opponentStudy=false;tournamentLab?.cancel();
+    stopGuide(true);stopPracticeSearch();lastHintAt=-Infinity;ownReviewSide=null;opponentStudy=false;opponentStyle=null;tournamentLab?.cancel();
     matchGeneration++;coachedMatch=false;opponentBusy=false;
     opponentEngine?.dispose();opponentEngine=null;
     byId("coach-retry-opponent").hidden=true;
@@ -877,10 +880,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     byId("coach-match-status").textContent="Cedar opponent is calculating…";
     renderBoard();
     try{
-      const result=await instance.analyzeLocalPosition({fen,depth:config.depth,multiPv:config.multiPv,
+      const result=await instance.analyzeLocalPosition({fen,depth:config.depth,multiPv:opponentStyle?5:config.multiPv,
         moveTimeMs:config.moveTimeMs,timeoutMs:Math.max(1800,config.searchTimeoutMs)});
       if(dead||generation!==matchGeneration||!coachedMatch||gameAt().fen()!==fen)return;
-      const move=practiceMove(fen,result,difficulty);
+      const move=(opponentStyle&&chooseStyleMove(fen,opponentStyle,result))||practiceMove(fen,result,difficulty);
       if(!move)throw Error("No legal engine move");
       game.move({from:move.from,to:move.to,promotion:move.promotion});
       moves.push(move.san);fens.push(game.fen());
@@ -900,18 +903,18 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(!dead&&generation===matchGeneration){opponentBusy=false;renderBoard();void checkPracticeThreat();}
     }
   };
-  const startPractice=()=>{
-    observedPositions.clear();evaluatedPositions.clear();resetConversation();
+  const startPractice=(simulation?:OpponentStyle)=>{
+    observedPositions.clear();evaluatedPositions.clear();resetConversation();opponentStyle=simulation||null;opponentStudy=Boolean(simulation);
     coachedMatch=true;matchSide=byId<HTMLSelectElement>("coach-match-side").value==="black"?"black":"white";
     const chosen=byId<HTMLSelectElement>("coach-match-difficulty").value as BotDifficulty;
     difficulty=BOT_DIFFICULTIES.includes(chosen)?chosen:"Normal";
     studentColour=matchSide;flipped=matchSide==="black";
-    title="Assisted practice · "+difficulty+" · "+matchSide;
+    title=opponentStyle?"Opponent-style simulation · "+opponentStyle.sample+" completed games":"Assisted practice · "+difficulty+" · "+matchSide;
     messages.splice(0,messages.length,{role:"coach",text:"Ready to play? I’ll play the opposing pieces. Ask me about the board at any time."});
     byId("coach-match-status").textContent="Untimed practice · your coach and opponent are separate.";
     goto(0);renderChat();void playOpponent();
   };
-  byId("coach-start-match").addEventListener("click",startPractice);
+  byId("coach-start-match").addEventListener("click",()=>startPractice());
   byId("coach-explore").addEventListener("click",()=>{
     endPractice();title="Exploration board";goto(ply);
   });
@@ -1599,6 +1602,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const startOnboarding=()=>{if(dead||setup.open||tour.open)return;if(tour.completed)openSetup();else tour.start();};
   byId("coach-tour-open").addEventListener("click",()=>{if(!setup.open)tour.start();});
   byId("coach-setup").addEventListener("click", openSetup);
+  let cloudRevision:number|null|undefined;
+  const dnaStatus=(t:string)=>byId("coach-dna-status").textContent=t;
+  byId("coach-dna-upload").onclick=async()=>{if(!learner.preferences.learn){dnaStatus("Enable and save personal learning first.");return;}if(!window.confirm("Save your private learning summary to your Cedar account?"))return;try{if(cloudRevision===undefined){const row=await cloudDna(playerId);if(row){dnaStatus("A cloud profile already exists. Restore it before saving, or delete it explicitly.");return;}cloudRevision=null;}cloudRevision=await uploadDna(playerId,cloudRevision);dnaStatus("Saved. Restore this profile on another device.");}catch(e){dnaStatus(e instanceof Error?e.message:"Sync unavailable");}};
+  byId("coach-dna-restore").onclick=async()=>{if(!window.confirm("Replace this device’s learning profile with your private cloud copy?"))return;try{const restored=await restoreDna(playerId);if(dead)return;learner.preferences=restored.preferences;learner.stats=restored.stats;cloudRevision=restored.revision;byId<HTMLInputElement>("coach-learn-play").checked=learner.preferences.learn;learnerStatus();dnaStatus("Cloud profile restored. Open preferences again to see all saved choices.");}catch(e){dnaStatus(e instanceof Error?e.message:"Restore unavailable");}};
+  byId("coach-dna-delete").onclick=async()=>{if(!window.confirm("Delete your private cloud learning profile? Your device copy remains."))return;try{await deleteCloudDna(playerId);cloudRevision=null;dnaStatus("Cloud profile deleted.");}catch(e){dnaStatus(e instanceof Error?e.message:"Deletion unavailable");}};
   byId("coach-clear-learning").addEventListener("click",()=>{learner.stats=emptyLearnerStats();clearReviewedGames(playerId);observedPositions.clear();evaluatedPositions.clear();saveLearner(playerId,learner.preferences,learner.stats);learnerStatus();});
   byId("coach-setup-close").addEventListener("click", () => setup.close());
   const setupForm = byId<HTMLFormElement>("coach-setup-form");
@@ -1690,7 +1698,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   document.addEventListener("visibilitychange",stopHiddenVoice);
   const onPageHide=()=>{if(liveVoice?.active){liveVoice.interrupt();liveVoice.stop();}stopDictation();stopReadAloud();};
   window.addEventListener("pagehide",onPageHide);
-  tournamentLab=mountTournamentLab(root,{headers:getApiAuthHeaders,busy:()=>Boolean(chatBusy||batchAbort||guidePlaying||coachedMatch&&opponentBusy),open:(game,index)=>{if(loadPgn(game.pgn,game.side,false,true)){manualReplay(index);byId("coach-board").scrollIntoView({block:"center"});}},practice:fen=>{byId<HTMLInputElement>("coach-fen").value=fen;byId("coach-import-fen").click();opponentStudy=true;byId("coach-board").scrollIntoView({block:"center"});},speak:text=>say(text,performance.now(),true)});
+  tournamentLab=mountTournamentLab(root,{headers:getApiAuthHeaders,busy:()=>Boolean(chatBusy||batchAbort||guidePlaying||coachedMatch&&opponentBusy),open:(game,index)=>{if(loadPgn(game.pgn,game.side,false,true)){manualReplay(index);byId("coach-board").scrollIntoView({block:"center"});}},practice:fen=>{byId<HTMLInputElement>("coach-fen").value=fen;byId("coach-import-fen").click();opponentStudy=true;byId("coach-board").scrollIntoView({block:"center"});},speak:text=>say(text,performance.now(),true),simulate:style=>{byId<HTMLSelectElement>("coach-match-side").value=style.side==="white"?"black":"white";startPractice(style);byId("coach-match-status").textContent="Approximation of observed tendencies; engine-safe alternatives, not the actual person.";byId("coach-board").scrollIntoView({block:"center"});}});
   const dispose = () => {
     if (dead) return;
     tournamentLab?.dispose();

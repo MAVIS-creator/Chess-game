@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {parseScoutingGames,splitStudyPgn,summarizeScouting} from "../src/coach/tournamentLab";
+import {parseScoutingGames,splitStudyPgn,summarizeScouting,buildOpponentStyle,chooseStyleMove} from "../src/coach/scoutingModel";
 import {emptyLearnerStats,saveLearner,rememberPersonalReview,clearReviewedGames} from "../src/coach/coachLearner";
 import type {GameReview} from "../src/coach/coachReview";
 const pgn='[Event "Fixture"]\n[White "Peter"]\n[Black "Opponent"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1';
@@ -24,3 +24,7 @@ assert.equal(await rememberPersonalReview("fixture",prefs,stats,games[0].initial
 const samples=stats.samples;assert.ok(samples>0);assert.equal(stats.mistakes.opening,2);
 assert.equal(await rememberPersonalReview("fixture",prefs,stats,games[0].initialFen,games[0].moves,"white",full),"duplicate");assert.equal(stats.samples,samples);
 clearReviewedGames("fixture");assert.equal(JSON.parse(data.get("cedar:learner:v1:fixture")!).reviewedGameIds.length,0);
+
+const style=buildOpponentStyle(games,"white");assert.equal(style.sample,1);const opening=games[1].initialFen;
+const suggested=chooseStyleMove(opening,style,{bestMove:"d2d4",candidates:[{move:"d2d4",score:20,mateIn:null,depth:12},{move:"e2e4",score:0,mateIn:null,depth:12}]});assert.equal(suggested?.san,"e4");
+const unsafe=chooseStyleMove(opening,style,{bestMove:"d2d4",candidates:[{move:"d2d4",score:20,mateIn:null,depth:12},{move:"e2e4",score:-200,mateIn:null,depth:12}]});assert.equal(unsafe?.san,"d4");

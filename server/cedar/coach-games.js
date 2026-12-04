@@ -93,14 +93,15 @@ export async function chesscomGames(username, signal) {
   return [];
 }
 
-export async function lichessGames(username, signal) {
+export async function lichessGames(username, signal, limit=MAX_GAMES) {
+  limit=[8,25,50,100].includes(limit)?limit:MAX_GAMES;
   const url = "https://lichess.org/api/games/user/" + encodeURIComponent(username)
-    + "?max=" + MAX_GAMES + "&moves=true&tags=true&clocks=false&evals=false&opening=true&ongoing=false&finished=true&sort=dateDesc";
+    + "?max=" + limit + "&moves=true&tags=true&clocks=false&evals=false&opening=true&ongoing=false&finished=true&sort=dateDesc";
   const text = await fetchBounded(url, "application/x-chess-pgn", signal);
   return splitPgn(text)
     .map((pgn, i) => gameCard(pgn, "lichess-" + i))
     .filter(Boolean)
-    .slice(0, MAX_GAMES);
+    .slice(0, limit);
 }
 
 export default async function handler(req, res) {
@@ -118,15 +119,17 @@ export default async function handler(req, res) {
   if (!VALID_PLATFORMS.has(p) || !USERNAME.test(username)) {
     return sendJson(res, 400, { error: "Enter a valid Chess.com or Lichess username." });
   }
-  const key = p + ":" + username.toLowerCase();
+  const requested=Number(req.query?.limit||MAX_GAMES);
+  const limit=p==="lichess"&&[8,25,50,100].includes(requested)?requested:MAX_GAMES;
+  const key = p + ":" + username.toLowerCase()+":"+limit;
   const cached = cache.get(key);
   if (cached?.until > Date.now()) return sendJson(res, 200, cached.data);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9500);
+  const timeout = setTimeout(() => controller.abort(), limit>8?45000:9500);
   try {
     const games = p === "chesscom"
       ? await chesscomGames(username, controller.signal)
-      : await lichessGames(username, controller.signal);
+      : await lichessGames(username, controller.signal,limit);
     const data = { platform: p, username, count: games.length, games };
     if (cache.size > 100) cache.clear();
     cache.set(key, { until: Date.now() + 120_000, data });
