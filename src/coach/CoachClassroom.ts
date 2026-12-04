@@ -883,7 +883,40 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       reply("Game loaded."+recorded+" Which player should I coach? "+(colour!=="unknown"?"I found "+colour+" as your side; confirm it or choose the other player.":"Choose White or Black.")+" We’ll replay from the beginning together.");
     } catch { notify("Could not parse PGN. Check its format and try again."); }
   };
-  type LibraryExample={type?:string;title?:string;pgn?:string;fen?:string;source?:string;license?:string};
+  type LibraryExample={type?:string;title?:string;pgn?:string;fen?:string;source?:string;license?:string;token?:string};
+  const openLibraryPuzzle=(item:HTMLElement,fen:string,token:string)=>{
+    const previous=item.querySelector("form");
+    if(previous){previous.querySelector("input")?.focus();return;}
+    const form=document.createElement("form"),label=document.createElement("label");
+    const board=document.createElement("pre"),status=document.createElement("p");
+    const input=document.createElement("input"),submit=document.createElement("button");
+    board.setAttribute("aria-label","Puzzle position");
+    status.setAttribute("role","status");
+    input.required=true;input.maxLength=12;input.autocomplete="off";
+    label.append("Play a move using chess notation ",input);submit.textContent="Try move";
+    form.append(board,label,submit,status);item.append(form);input.focus();
+    const render=(value:string)=>{
+      const game=new Chess(value);
+      board.textContent=game.ascii();
+      status.textContent=game.turn()==="w"?"White to move.":"Black to move.";
+    };
+    render(fen);
+    form.onsubmit=async(event)=>{
+      event.preventDefault();submit.disabled=true;
+      try{
+        const response=await fetch("/api/coach",{method:"POST",headers:await getApiAuthHeaders(),
+          body:JSON.stringify({action:"library-puzzle-move",token,move:input.value}),signal:AbortSignal.timeout(8000)});
+        if(!response.ok)throw Error("Puzzle move unavailable");
+        const next=await response.json();
+        if(!form.isConnected)return;
+        if(!next.correct){status.textContent="Try another move.";input.select();return;}
+        render(next.fen);input.value="";
+        if(next.done){status.textContent="Puzzle solved.";input.disabled=true;return;}
+        token=next.token;status.textContent="Correct. Find the next move.";
+      }catch{status.textContent="Puzzle check unavailable. Try again or reopen the puzzle.";}
+      finally{submit.disabled=input.disabled;}
+    };
+  };
   const showLibrary = (examples:LibraryExample[]) => {
     const results=byId("coach-library-results");
     results.replaceChildren();
@@ -902,6 +935,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }
       if(example.type==="puzzle"&&typeof example.fen==="string"){
         const fen=example.fen;
+        const token=example.token;
+        if(token)button("Practice puzzle",()=>openLibraryPuzzle(item,fen,token));
         button("Study position",()=>{byId<HTMLInputElement>("coach-fen").value=fen;byId("coach-import-fen").click();});
         if(typeof example.source==="string"&&/^https:\/\/lichess\.org\/training\/[A-Za-z0-9]+$/.test(example.source)){
           const link=document.createElement("a");

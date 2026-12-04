@@ -1,3 +1,4 @@
+import {playLibraryPuzzle} from "../server/cedar/_libraryPuzzle.js";
 import {retrieveCedarKnowledge} from "../server/cedar/cedarKnowledge.mjs";
 import { coachingIntent, gameContext, conciseGameContext } from "../server/cedar/_coachContext.js";
 import { coachAvailability } from '../server/cedar/_coachAvailability.js';
@@ -41,10 +42,15 @@ export default async function handler(req, res) {
   }
   const question = typeof data.question === "string" ? data.question.trim() : "";
   const oidcToken = req.headers?.["x-vercel-oidc-token"] || process.env.VERCEL_OIDC_TOKEN;
+  if (data.action === "library-puzzle-move") {
+    if (!allowRequest(player.id, "coach-library-puzzle", 30, 60_000)) return sendJson(res, 429, {error:"Please slow down."});
+    const result=playLibraryPuzzle(player.id,data.token,data.move);
+    return result ? sendJson(res, 200, result) : sendJson(res, 400, {error:"This puzzle session expired."});
+  }
   if (data.action === "library") {
     if (!question || question.length > MAX_QUESTION) return sendJson(res, 400, {error:"Enter a library search."});
     if (!allowRequest(player.id, "coach-library-v1", 12, 60_000)) return sendJson(res, 429, {error:"Library search is cooling down."});
-    const library = await retrieveCedarKnowledge(question, {oidcToken});
+    const library = await retrieveCedarKnowledge(question, {oidcToken,playerId:player.id});
     if (!library) return sendJson(res, 503, {error:"Chess library is temporarily unavailable."});
     return sendJson(res, 200, {examples:library.examples});
   }
@@ -150,7 +156,7 @@ export default async function handler(req, res) {
   // Passage retrieval is server-owned. No paid embeddings or PDF processing
   // runs during a student interaction; the curated source collection can grow.
   const theory = retrieveChessTheory(question, 3);
-  const libraryRequest = intent === "conversation" ? null : retrieveCedarKnowledge(question, {oidcToken});
+  const libraryRequest = intent === "conversation" ? null : retrieveCedarKnowledge(question, {oidcToken,playerId:player.id});
 
   // Optionally ground positional claims in an actual Stockfish result.
   // Engine time is capped; the client-provided move is never labelled verified.
