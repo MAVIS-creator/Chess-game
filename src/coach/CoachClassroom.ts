@@ -112,7 +112,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-model-selector"><label for="coach-reasoning">Reasoning effort</label><select id="coach-reasoning" aria-label="Reasoning effort"><option value="auto">Automatic</option><option value="low">Light</option></select><small id="coach-model-note" role="status">Checking available models…</small></div>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
-    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><button type="button" id="coach-live-interrupt">Interrupt reply</button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
+    `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
     '<div class="coach-model-selector"><label for="coach-voice-style">Conversation style</label><select id="coach-voice-style" aria-label="Conversation style"><option value="natural">Natural conversation</option></select><small id="coach-voice-style-note">Cedar selects the voice automatically.</small></div><small id="coach-expressive-status" role="status"></small>',
     '<label class="coach-read-aloud"><input id="coach-practice-commentary" type="checkbox" checked> Practice commentary</label>',
     '<div class="coach-personal-tools"><button type="button" id="coach-tour-open">Arena tour</button><button type="button" id="coach-setup">Coaching preferences</button></div>',
@@ -132,7 +132,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
     `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
-    '<p class="coach-audio-hint">Cedar speaks new replies automatically. Use Interrupt reply to stop, or replay a message anytime.</p><button type="button" id="coach-replay-voice">Play last reply</button><span id="coach-audio-status" role="status"></span>',
+    '<p class="coach-audio-hint">Cedar speaks new replies automatically. In Live Talk, say “wait” or ask a new question to interrupt when supported. End Live Talk to release the microphone.</p><button type="button" id="coach-replay-voice">Play last reply</button><span id="coach-audio-status" role="status"></span>',
     '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Enhanced voice requires verified plan, provider and spending controls. Expressive cues are best-effort; browser speech may differ. Do not use engine help during competitive games.</p>',
     '</aside></section></main>'
   ].join("");
@@ -1086,6 +1086,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const requestedAt = performance.now();
     const q = question.trim().slice(0, 500);
     if (!q || dead || signal?.aborted) return;
+    if(!signal&&liveVoice?.active)liveVoice.interrupt();
     if(chatBusy){byId<HTMLInputElement>("coach-question").value=q;turnStatus().textContent="Cedar is finishing your previous question. Your next question is kept in the input.";return;}
     if (!liveVoice?.active) stopReadAloud();
     const side=/^(?:(?:i(?:[’\x27]m| am)|i (?:played|play|was)|study)\s+(?:as\s+)?)?(white|black)[.! ]*$/i.exec(q);
@@ -1191,7 +1192,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       }
       await fallback();
     }catch{
-      if(!dead&&generation===conversationGeneration&&!signal?.aborted){
+      if(!dead&&generation===conversationGeneration&&activeQuestion===abort&&!signal?.aborted){
         // A timed-out online response must not be silently dropped.
         if(abort.signal.aborted){turnStatus().textContent="Online request timed out. Your question remains in the chat.";reply("I couldn’t finish the online response in time. Ask again, or select a local position review.",requestedAt);}
         else{turnStatus().textContent="Connection interrupted · local coaching";await fallback();}
@@ -1220,20 +1221,26 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       label.textContent = active ? "End Live Talk" : "Start Live Talk";
       statusNode.textContent = status;
       byId("coach-live-toggle").classList.toggle("is-active", active);
+      const mic=byId<HTMLButtonElement>("coach-mic");mic.disabled=active;mic.title=active?"Live Talk is already listening":"Dictate one question";
     },
     () => voiceReady ? (text, signal) => speakNeural(text, signal, voicePreference(),mode=>{
       if(!signal.aborted){byId("coach-live-status").textContent=mode==="expressive"?"Speaking · Chatterbox":"Speaking · Kokoro";audioStatus.dataset.voiceMode=mode;}
     }).catch(error => {
       if (!signal.aborted && error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       throw error;
-    }) : null
+    }) : null,
+    ()=>{
+      // A newer voice turn owns the chat. Do not let the aborted turn's
+      // finally/catch reset the new turn or emit a stale timeout message.
+      const previous=activeQuestion;activeQuestion=null;previous?.abort();
+      chatBusy=false;byId<HTMLButtonElement>("coach-send").disabled=false;
+      stopReadAloud();audioStatus.textContent="Ready for your next question";
+    }
   );
-  byId("coach-live-interrupt").addEventListener("click",()=>{ activeQuestion?.abort();stopReadAloud(); audioStatus.textContent = "Playback stopped"; liveVoice?.interrupt(); });
   byId("coach-live-toggle").addEventListener("click", () => {
-    if (liveVoice?.active) {liveVoice.stop();expressiveTurn?.abort();}
+    if (liveVoice?.active) {liveVoice.interrupt();liveVoice.stop();expressiveTurn?.abort();}
     else {
-      window.speechSynthesis?.cancel();
- 
+      stopDictation();stopReadAloud();
       if (liveVoice?.start()) {voiceEngaged=true;startVoicePreparation();}
     }
   });
@@ -1613,21 +1620,38 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         if (!data?.coaching_setup_completed) startOnboarding();
       }).catch(()=>{if(!dead&&!localSetup&&preferenceRevision===initialPreferenceRevision)startOnboarding();});
   } else if(!localSetup) startOnboarding();
+  let dictationTimer:number|null=null;
+  const stopDictation=()=>{
+    if(dictationTimer!==null)window.clearTimeout(dictationTimer);dictationTimer=null;
+    const r=recognition;recognition=null;
+    if(r){r.onresult=null;r.onend=null;r.onerror=null;try{r.stop();}catch{}}
+    byId("coach-mic").classList.remove("recording");
+  };
   byId("coach-mic").addEventListener("click", () => {
+    if(dead||liveVoice?.active)return;
+    if(recognition){stopDictation();return;}
     const w = window as Window & { SpeechRecognition?: RecognitionFactory; webkitSpeechRecognition?: RecognitionFactory };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor) { reply("This browser doesn't support voice recognition. Please type your question."); return; }
+    stopReadAloud();
     try {
-      recognition?.stop();
-      recognition = new Ctor(); recognition.lang = "en-US";
-      recognition.continuous = false; recognition.interimResults = false;
-      recognition.onresult = event => ask(event.results[0]?.[0]?.transcript || "");
-      recognition.onerror = () => reply("Microphone unavailable. Check permissions or type your question.");
-      recognition.onend = () => { byId("coach-mic").classList.remove("recording"); };
-      recognition.start();
-      byId("coach-mic").classList.add("recording");
-    } catch { reply("Couldn't start the microphone. Try typing instead."); }
+      const r=recognition=new Ctor();r.lang="en-US";r.continuous=false;r.interimResults=false;
+      r.onresult=event=>{if(recognition!==r||dead)return;const q=event.results[0]?.[0]?.transcript||"";stopDictation();void ask(q);};
+      r.onerror=()=>{if(recognition!==r)return;stopDictation();turnStatus().textContent="Microphone unavailable. Check permissions or type your question.";};
+      r.onend=()=>{if(recognition===r)stopDictation();};
+      r.start();
+      if(recognition===r){byId("coach-mic").classList.add("recording");dictationTimer=window.setTimeout(stopDictation,25000);}
+    }catch{stopDictation();turnStatus().textContent="Couldn't start the microphone. Try typing instead.";}
   });
+  const stopHiddenVoice=()=>{
+    if(document.visibilityState==="hidden"){
+      if(liveVoice?.active){liveVoice.interrupt();liveVoice.stop();}
+      stopDictation();stopReadAloud();expressiveTurn?.abort();
+    }
+  };
+  document.addEventListener("visibilitychange",stopHiddenVoice);
+  const onPageHide=()=>{if(liveVoice?.active){liveVoice.interrupt();liveVoice.stop();}stopDictation();stopReadAloud();};
+  window.addEventListener("pagehide",onPageHide);
   const dispose = () => {
     if (dead) return;
     const finalChat = snapshotChat();
@@ -1644,12 +1668,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     batchAbort?.abort();accountRefreshController?.abort();accountRefreshVersion++;
     tour.dispose();setup.close();
     neuralPreparation?.abort();expressiveTurn?.abort();
-    dead = true; paymentControls?.dispose(); liveVoice?.stop(); recognition?.stop();
+    document.removeEventListener("visibilitychange",stopHiddenVoice);window.removeEventListener("pagehide",onPageHide);
+    dead = true; paymentControls?.dispose(); liveVoice?.stop(); stopDictation();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
   };
   byId("coach-back").addEventListener("click", () => { dispose(); onBack(); });
-  byId("coach-logout").addEventListener("click",onLogout);
+  byId("coach-logout").addEventListener("click",()=>{dispose();onLogout();});
   renderChat(); renderBoard();
   // Keep deliberately imported games/positions in study mode.
   if(title==="Exploration board" && moves.length===0 && fens[0]===START_FEN) startPractice();
