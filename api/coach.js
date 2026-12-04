@@ -279,10 +279,13 @@ export default async function handler(req, res) {
   let inputTokens = null;
   let providerSent = false;
   let answer = "";
+  const effort=coachReasoningEffort(data.reasoningEffort,reservation.tier);
+  let providerStatus=null;
+  let failureStage="transport";
   let errorCode = 503;
   let errorMessage = "Coach temporarily unavailable.";
   try {
-    const body=freeCoachBody(provider,configuredModel,system,context,maxOutputTokens,coachReasoningEffort(data.reasoningEffort,reservation.tier));
+    const body=freeCoachBody(provider,configuredModel,system,context,maxOutputTokens,effort);
     providerSent=true;
     const response=await fetch(config.url,{
       method:"POST",
@@ -290,7 +293,9 @@ export default async function handler(req, res) {
         ...(provider==="openrouter"?{"X-Title":"Cedar Chess Coach Arena"}:{})},
       body:JSON.stringify(body),signal:controller.signal
     });
+    providerStatus=response.status;
     if (!response.ok) {
+      failureStage="provider_http";
       errorCode = response.status===429 ? 429 : 502;
       errorMessage = response.status===429 ?
         "The AI provider reached its limit. Your credits were refunded." :
@@ -309,11 +314,13 @@ export default async function handler(req, res) {
         outputTokens=Number(result?.usage?.completion_tokens);
         succeeded=true;
       } else {
+        failureStage=result?.choices?.[0]?.finish_reason==="length"?"completion_limit":"empty_answer";
         errorCode=502;
         errorMessage="The model returned an empty answer. Credits will be refunded.";
       }
     }
   } catch {
+    failureStage=controller.signal.aborted?"upstream_timeout":"transport_or_response";
     errorCode=503;
     errorMessage="The AI model timed out or could not be reached. Credits will be refunded.";
   } finally {
@@ -328,7 +335,7 @@ export default async function handler(req, res) {
     inputTokens:Number.isSafeInteger(inputTokens)?inputTokens:null,
     outputTokens:Number.isSafeInteger(outputTokens)?outputTokens:null,seconds:0}); }
   catch { return sendJson(res,503,{error:"Accounting settlement pending; do not retry this turn.",code:"settlement_pending",fallback:true}); }
-  if (!succeeded) {console.warn("cedar_coach_provider_failed",{requestKey,provider,status:errorCode});return sendJson(res,errorCode,{error:errorMessage,code:errorCode===429?"provider_rate_limit":"service_unavailable",fallback:true});}
+  if (!succeeded) {console.warn("cedar_coach_provider_failed",{requestKey,provider,providerStatus,kind,effort,failureStage,status:errorCode});return sendJson(res,errorCode,{error:errorMessage,code:errorCode===429?"provider_rate_limit":"service_unavailable",fallback:true});}
   return sendJson(res,200,{
     answer,
     sources:theory.map(({sourceId,title,attribution,page,license,sourceUrl,sourceSha256})=>({id:sourceId,title,attribution,page,license,sourceUrl,sourceSha256})),
