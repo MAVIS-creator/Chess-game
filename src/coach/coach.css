@@ -1217,3 +1217,16 @@ body.coach-mode summary:focus-visible {
 .coach-teaching-examples article form input{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #c3d5e1;border-radius:8px;padding:8px;color:#183747;background:white;font:inherit}
 .coach-study-nav button:disabled,.coach-import button:disabled,.coach-teaching-examples button:disabled,.coach-lesson-actions button:disabled,.coach-playback button:disabled{cursor:not-allowed;opacity:.55}
 @media(max-width:600px){.coach-study-nav,.coach-import-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.coach-inline button{flex:1;min-width:0}#coach-import-fen{width:100%}.coach-playback>div{flex-wrap:wrap}.coach-playback button{min-width:44px}}
+
+/* Cedar directional coaching overlay — independent of the playable squares. */
+.coach-board{position:relative;isolation:isolate}
+.coach-board .coach-move-arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;overflow:visible}
+.coach-square.best-from{box-shadow:inset 0 0 0 3px #1459a7}
+.coach-square.best-to{box-shadow:inset 0 0 0 3px #1459a7;background-image:radial-gradient(circle,#8ec5f27a,transparent 75%)}
+.coach-arrow-note{margin:9px auto 4px;max-width:600px;font-size:13px;font-weight:700;color:#15569c;overflow-wrap:anywhere}
+.coach-arrow-note[data-kind="mistake"]{color:#a72f32}.coach-arrow-note[data-kind="replay"]{color:#87530b}
+.coach-arrow-note[hidden]{display:none}
+.coach-bubble-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.coach-bubble-actions button{min-height:36px;padding:6px 12px;border-radius:8px;background:#fff;border:1px solid #b5d5c6;color:#14694c;font-size:12px;font-weight:650;cursor:pointer}
+.coach-bubble p strong{font-weight:800;color:inherit}.coach-bubble p code{font-family:inherit;font-weight:700}
+.coach-audio-hint{font-size:12px;line-height:1.45;color:#405f70;margin:8px 0 4px}
