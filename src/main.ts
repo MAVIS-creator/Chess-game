@@ -3,7 +3,7 @@ import "./cedarTheme.css";
 import {setSignedInInstall,refreshCedarInstall} from "./pwa/cedarInstall";
 import { renderPublicLanding, renderPublicAuth, renderPublicRecovery, renderBoardPreview } from "./public/PublicPages";
 import { mountCedarHub } from "./hub/CedarHub";
-import { archiveCedarGame } from "./coach/cedarGames";
+import { archiveCedarGame,completedCedarPgn } from "./coach/cedarGames";
 import { mountCedarSupport } from "./support/CedarSupport";
 import { getApiAuthHeaders } from "./auth/apiSession";
 import { changeAccountEmail, changeAccountPassword, getAccountDetails } from "./auth/accountSettings";
@@ -1157,6 +1157,13 @@ const startGame = async () => {
     sync();
   });
 
+  hud.bindCoachReview(()=>{
+    const snapshot=controller.getSnapshot();
+    if(!sessionActive||activePlayer?.id!==matchPlayerId||!snapshot.moveCount||!(snapshot.gameOver||timedOutSide||externalResult))return;
+    const result=externalResult?"loss":timedOutSide?(timedOutSide===playerColor?"loss":"win"):snapshot.statusText.toLowerCase().startsWith("draw")?"draw":snapshot.statusText.startsWith("White wins")?(playerColor==="white"?"win":"loss"):snapshot.statusText.startsWith("Black wins")?(playerColor==="black"?"win":"loss"):"draw";
+    try{const pgn=completedCedarPgn(controller.getPgn(),playerName,playerColor,result,selectedDifficulty);sessionStorage.setItem("cedar:postmatch-review:"+matchPlayerId,JSON.stringify({pgn,side:playerColor}));void renderCoach();}
+    catch{window.alert("Could not open this completed match. Use Save PGN and import it in Coach Arena.");}
+  });
   hud.bindCopyPgn(() => {
     const pgn = controller.getPgn() || "*";
     void navigator.clipboard.writeText(pgn).catch(() => {

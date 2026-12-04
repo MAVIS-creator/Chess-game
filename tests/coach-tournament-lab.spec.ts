@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {parseScoutingGames,splitStudyPgn,summarizeScouting} from "../src/coach/tournamentLab";
+import type {GameReview} from "../src/coach/coachReview";
+const pgn='[Event "Fixture"]\n[White "Peter"]\n[Black "Opponent"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1';
+const second='[Event "Fixture 2"]\n[White "Opponent"]\n[Black "Peter"]\n[Result "1/2-1/2"]\n\n1. e4 e5 1/2-1/2';
+const games=parseScoutingGames(splitStudyPgn(pgn+"\n\n"+second+"\n\n"+pgn),"Opponent");
+assert.equal(games.length,2);assert.equal(games[0].side,"black");assert.equal(games[1].side,"white");
+assert.equal(parseScoutingGames([pgn.replaceAll("0-1","*")],"Opponent").length,0);
+assert.equal(parseScoutingGames([pgn],"Unknown").length,0);
+const initial=summarizeScouting(games,new Map());assert.equal(initial.wins,1);assert.equal(initial.draws,1);assert.equal(initial.total,3);assert.equal(initial.examined,0);
+const review:GameReview={points:[],allPoints:[],examined:4,total:4,complete:true,evaluations:[{ply:1,side:"white",phase:"opening",loss:300,mistake:true,blunder:true,whiteScore:-300},{ply:2,side:"black",phase:"opening",loss:0,mistake:false,blunder:false,whiteScore:-300}]};
+const r=summarizeScouting(games,new Map([[games[0].key,review]]));assert.equal(r.examined,1);assert.equal(r.phases.opening.mistakes,0);
+console.log("Tournament Lab: completed games, identity, deduplication and side-specific coverage passed");

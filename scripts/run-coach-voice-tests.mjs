@@ -9,3 +9,6 @@ await import('data:text/javascript;base64,'+Buffer.from(learnerTests.outputFiles
 
 const presentationTests=await build({entryPoints:['tests/coach-presentation.spec.ts'],bundle:true,platform:'node',target:'node22',format:'esm',write:false});
 await import('data:text/javascript;base64,'+Buffer.from(presentationTests.outputFiles[0].text).toString('base64'));
+
+const tournamentTests=await build({entryPoints:['tests/coach-tournament-lab.spec.ts'],bundle:true,platform:'node',target:'node22',format:'esm',write:false});
+await import('data:text/javascript;base64,'+Buffer.from(tournamentTests.outputFiles[0].text).toString('base64'));

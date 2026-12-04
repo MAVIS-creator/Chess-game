@@ -52,6 +52,7 @@ export class Hud {
   private onBackToMenu: (() => void) | null = null;
   private onLogout:(()=>void)|null=null;
   private onResign: (() => void) | null = null;
+  private onCoachReview:(()=>void)|null=null;
   private onReplay: ((ply: number | null) => void) | null = null;
   private onUndo: (() => void) | null = null;
   private onCopyPgn: (() => void) | null = null;
@@ -86,6 +87,7 @@ export class Hud {
   bindBackToMenu(fn: () => void) { this.onBackToMenu = fn; }
   bindLogout(fn:()=>void){this.onLogout=fn;}
   bindResign(fn: () => void) { this.onResign = fn; }
+  bindCoachReview(fn:()=>void){this.onCoachReview=fn;}
   bindReplay(fn: (ply: number | null) => void) { this.onReplay = fn; }
   bindUndo(fn: () => void) { this.onUndo = fn; }
   bindCopyPgn(fn: () => void) { this.onCopyPgn = fn; }
@@ -171,6 +173,7 @@ export class Hud {
             <p>${details.history.length} half-moves played · 15+0 rapid</p>
             <div class="cedar-modal-actions">
               <button type="button" data-action="reset">Play again</button>
+              ${details.history.length?`<button type="button" data-action="coach-review">Review with Cedar</button>`:""}
               <button type="button" data-action="review-start">Replay game</button>
               <button type="button" data-action="back-to-menu">Match menu</button>
               <button type="button" data-action="download-pgn">Save PGN</button>
@@ -315,6 +318,7 @@ export class Hud {
     }
     if (action === "zoom-in") { this.onZoomIn?.(); return; }
     if (action === "zoom-out") { this.onZoomOut?.(); return; }
+    if(action==="coach-review"){this.onCoachReview?.();return;}
     if (action === "copy-pgn") { this.onCopyPgn?.(); return; }
     if (action === "download-pgn") { this.onDownloadPgn?.(); return; }
     if (action === "cancel-premove") { this.onCancelPremove?.(); return; }
