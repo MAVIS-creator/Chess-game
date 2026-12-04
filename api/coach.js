@@ -40,6 +40,14 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: "Invalid request." });
   }
   const question = typeof data.question === "string" ? data.question.trim() : "";
+  const oidcToken = req.headers?.["x-vercel-oidc-token"] || process.env.VERCEL_OIDC_TOKEN;
+  if (data.action === "library") {
+    if (!question || question.length > MAX_QUESTION) return sendJson(res, 400, {error:"Enter a library search."});
+    if (!allowRequest(player.id, "coach-library-v1", 12, 60_000)) return sendJson(res, 429, {error:"Library search is cooling down."});
+    const library = await retrieveCedarKnowledge(question, {oidcToken});
+    if (!library) return sendJson(res, 503, {error:"Chess library is temporarily unavailable."});
+    return sendJson(res, 200, {examples:library.examples});
+  }
   if (data.action === "theory") {
     if (!question || question.length > MAX_QUESTION) {
       return sendJson(res, 400, { error: "Theory question rejected." });
@@ -142,7 +150,7 @@ export default async function handler(req, res) {
   // Passage retrieval is server-owned. No paid embeddings or PDF processing
   // runs during a student interaction; the curated source collection can grow.
   const theory = retrieveChessTheory(question, 3);
-  const libraryRequest = intent === "conversation" ? null : retrieveCedarKnowledge(question);
+  const libraryRequest = intent === "conversation" ? null : retrieveCedarKnowledge(question, {oidcToken});
 
   // Optionally ground positional claims in an actual Stockfish result.
   // Engine time is capped; the client-provided move is never labelled verified.

@@ -94,6 +94,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
     '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
     '<div class="coach-import-tabs" role="group" aria-label="Choose import source"><button type="button" data-import-tab="cedar">My Cedar Games</button><button type="button" data-import-tab="pgn" class="active">PGN / FEN</button><button type="button" data-import-tab="chesscom">Chess.com</button><button type="button" data-import-tab="lichess">Lichess</button></div>',
+    '<section class="coach-guided" id="coach-library"><h3>Chess library</h3><form id="coach-library-search"><label>Find a game or puzzle <input id="coach-library-query" maxlength="500" required></label><button type="submit">Search library</button></form><div id="coach-library-results" aria-live="polite"></div></section>',
     '<section id="coach-pgn-tools" class="coach-import-pane"><label>Upload PGN file<input id="coach-file" type="file" accept=".pgn,.txt" /></label><label>Or paste chess notation<textarea id="coach-pgn" rows="3" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea></label><div class="coach-inline"><button id="coach-import-pgn">Import PGN</button><button id="coach-export">Export PGN</button></div><label>FEN position<input id="coach-fen" placeholder="Paste a valid FEN position" /></label><button type="button" id="coach-import-fen">Load FEN</button></section>',
     '<section id="coach-cedar-tools" class="coach-import-pane" hidden><p>Completed games against Cedar AI are saved automatically. Select one to review with Cedar Coach.</p><div id="coach-cedar-list" class="coach-online-list"></div></section>',
     '<section id="coach-online-tools" class="coach-import-pane" hidden><p class="coach-service-explain" id="coach-provider-note">Import recently completed public games by username. No password required.</p><form id="coach-online-form" class="coach-online-form"><label>Player username<input id="coach-online-username" maxlength="30" autocomplete="off" placeholder="Chess username" /></label><button type="submit" id="coach-online-fetch">Find games</button></form><div id="coach-online-list" class="coach-online-list"></div></section>',
@@ -882,6 +883,53 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       reply("Game loaded."+recorded+" Which player should I coach? "+(colour!=="unknown"?"I found "+colour+" as your side; confirm it or choose the other player.":"Choose White or Black.")+" We’ll replay from the beginning together.");
     } catch { notify("Could not parse PGN. Check its format and try again."); }
   };
+  type LibraryExample={type?:string;title?:string;pgn?:string;fen?:string;source?:string;license?:string};
+  const showLibrary = (examples:LibraryExample[]) => {
+    const results=byId("coach-library-results");
+    results.replaceChildren();
+    for(const example of examples.slice(0,6)){
+      const item=document.createElement("article"),title=document.createElement("strong");
+      title.textContent=example.title||"Chess example";
+      item.append(title);
+      const button=(label:string,action:()=>void)=>{
+        const control=document.createElement("button");
+        control.type="button";control.textContent=label;control.onclick=action;item.append(control);
+      };
+      const pgn=example.pgn;
+      if(example.type==="game"&&typeof pgn==="string"){
+        button("Guided replay",()=>loadPgn(pgn));
+        button("Manual study",()=>{loadPgn(pgn);if(importedReplay)manualReplay(0);});
+      }
+      if(example.type==="puzzle"&&typeof example.fen==="string"){
+        const fen=example.fen;
+        button("Study position",()=>{byId<HTMLInputElement>("coach-fen").value=fen;byId("coach-import-fen").click();});
+        if(typeof example.source==="string"&&/^https:\/\/lichess\.org\/training\/[A-Za-z0-9]+$/.test(example.source)){
+          const link=document.createElement("a");
+          link.href=example.source;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Solve on Lichess";
+          item.append(link);
+        }
+      }
+      if(example.license){const credit=document.createElement("small");credit.textContent=example.license;item.append(credit);}
+      results.append(item);
+    }
+    if(!examples.length)results.textContent="No matching games or puzzles.";
+  };
+  byId<HTMLFormElement>("coach-library-search").onsubmit=async(event)=>{
+    event.preventDefault();
+    const query=byId<HTMLInputElement>("coach-library-query").value.trim();
+    if(!query)return;
+    const resultArea=byId("coach-library-results");
+    resultArea.textContent="Searching…";
+    try{
+      const response=await fetch("/api/coach",{method:"POST",headers:await getApiAuthHeaders(),
+        body:JSON.stringify({action:"library",question:query}),signal:AbortSignal.timeout(14000)});
+      if(!response.ok)throw Error("Library unavailable");
+      const result=await response.json();
+      if(!dead)showLibrary(Array.isArray(result.examples)?result.examples:[]);
+    }catch{
+      if(!dead)resultArea.textContent="The chess library is temporarily unavailable.";
+    }
+  };
   // A game opened from the Cedar Account Hub is passed once through session
   // storage, then parsed through the same legal chess.js PGN loader as uploads.
   // No arbitrary URL, script or game markup is accepted.
@@ -1027,12 +1075,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       });
       if(!current())return;
       if(response.ok){
-        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string};
+        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[]};
         if(!current())return;
         if(typeof result.answer==="string"&&result.answer.trim()){
           if(queryVersion!==version&&intent==="position"){
             reply("About the position you asked about before the board changed: "+result.answer.trim().slice(0,1650),requestedAt);
           }else reply(result.answer.trim().slice(0,1800),requestedAt);
+          if(result.examples?.length)showLibrary(result.examples);
           turnStatus().textContent=result.engineVerified?"Online coach · Stockfish evidence":"Online coach";
           return;
         }
