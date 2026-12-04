@@ -71,7 +71,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let savedChatId: string | null = null;
   const messages: Message[] = [{
     role: "coach",
-    text: "Welcome to Coach Arena! Import a PGN or move the pieces. I can explain chess concepts and use Stockfish to suggest a move."
+    text: "Welcome to Coach Arena! Import a PGN or move the pieces. I can explain the position and help you find a move."
   }];
   const gameAt = () => {
     const game=new Chess(fens[0]);
@@ -86,7 +86,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
-    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div>',
+    '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Analysis ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<section id="coach-guided" class="coach-guided" hidden><strong>Guided game replay</strong><p id="coach-guided-status" role="status"></p><div id="coach-guided-side" class="coach-lesson-actions"><button id="coach-guide-white" type="button">Study White</button><button id="coach-guide-black" type="button">Study Black</button></div><div class="coach-lesson-actions"><button id="coach-guide-toggle" type="button" hidden>Pause replay</button><button id="coach-guide-restart" type="button" hidden>Restart replay</button><button id="coach-guide-skip" type="button">Manual review</button></div></section>',
     '<section id="coach-lesson" class="coach-guided coach-lesson" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text"></p><div id="coach-lesson-variant" hidden><small>Separate practice continuation · original game unchanged</small><div id="coach-variant-board" class="coach-board coach-variant-board" role="img" aria-label="Suggested continuation board"></div><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div></section>',
@@ -101,7 +101,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<p id="coach-import-status" role="status"></p></div></details>',
     '</div><aside class="coach-talk-side">',
     '<div class="coach-profile"><div class="coach-profile-icon">✦</div><div><strong>Cedar</strong><small>Coach Arena companion</small></div><span class="coach-available">● Study ready</span></div>',
-    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Checking plan…</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>Stockfish local analysis remains available</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
+    '<details class="coach-wallet-panel"><summary><span id="coach-tier-title">Checking plan…</span><span id="coach-wallet-summary">AI credits · checking…</span><span class="coach-wallet-expand">Manage ▾</span></summary><div class="coach-wallet-details"><div class="coach-wallet-stats"><div><small>Balance</small><strong id="coach-credit-balance">—</strong><small id="coach-credit-note">Daily grant when available</small></div><div><small>AI messages today</small><strong id="coach-ai-usage">—</strong><small id="coach-reset-time">UTC reset</small></div><div><small>Enhanced voice today</small><strong id="coach-voice-usage">—</strong><small>Voice follows your plan</small></div><div><small>Deep reviews today</small><strong id="coach-deep-usage">—</strong><small>You can still study positions</small></div></div><div class="coach-usage-meter"><div class="coach-usage-meter-track"><span id="coach-usage-fill"></span></div></div><h3>Coach Arena plans</h3><div id="coach-plan-list" class="coach-plan-list"></div><h3>Daily passes &amp; credit packs</h3><div id="coach-product-list" class="coach-products"></div><p id="coach-payments-status" role="status"></p><button id="coach-admin-toggle" type="button" hidden>Manage manual payment requests</button><div id="coach-admin-panel" class="coach-admin-panel" hidden></div><p id="coach-account-status" role="status">Loading plan details…</p><button type="button" id="coach-account-refresh">↻ Refresh credits & limits</button></div></details>',
     '<div class="coach-model-selector"><label for="coach-reasoning">Reasoning effort</label><select id="coach-reasoning" aria-label="Reasoning effort"><option value="auto">Automatic</option><option value="low">Light</option></select><small id="coach-model-note" role="status">Checking available models…</small></div>',
     '<div class="coach-session-tools"><button id="coach-new-chat" type="button">＋ New chat</button><span id="coach-save-status" role="status">Automatic saving</span><button id="coach-saved-toggle" type="button">Saved chats</button></div>',
     '<section class="coach-history-panel" id="coach-history-panel" hidden><p>Saved privately on this device, with cloud sync when available. Reopen or delete saved chats.</p><div id="coach-saved-list"></div><small id="coach-cloud-status" role="status"></small></section>',
@@ -313,7 +313,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         renderExperienceControls();
         voiceReady = voicePreparation = expressiveReady = expressivePreparation = false;
         byId("coach-account-status").textContent =
-          "Online credit status unavailable. Refresh credits & limits to retry. Local Stockfish study is still accessible.";
+          "Online credit status unavailable. Refresh credits & limits to retry. You can still study positions.";
       }
     } finally {
       window.clearTimeout(timeout);
@@ -635,7 +635,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const lesson=compareLesson(before,after,moves[at],studied?110:250);
     goto(at+1);
     if(lesson){guidePlaying=false;updateGuide();byId("coach-guided-status").textContent="Paused at a teaching moment · explore the alternative or continue.";showLesson(lesson,false,at+1);return;}
-    byId("coach-guided-status").textContent="Replaying "+moveNotationLabel(fens[0],at,moves[at])+(before&&after?" · checked by Stockfish":" · evaluation unavailable");scheduleGuide();
+    byId("coach-guided-status").textContent="Replaying "+moveNotationLabel(fens[0],at,moves[at])+(before&&after?"":" · evaluation unavailable");scheduleGuide();
   };
   const resumeGuide=()=>{if(!importedReplay||!guideConfirmed||guidePlaying)return;hideLesson();guidePlaying=true;updateGuide();renderBoard();scheduleGuide();};
   const confirmGuide=(side:"white"|"black")=>{if(!importedReplay)return;stopGuide();studentColour=side;flipped=side==="black";guideConfirmed=true;hideLesson();goto(0);coachNote("We’ll follow "+side+" from the beginning. I’ll pause at important mistakes and show you an alternative continuation.");resumeGuide();};
@@ -905,7 +905,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     busy = true;
     const v = version, fen = game.fen();
     byId<HTMLButtonElement>("coach-analyze").disabled = true;
-    byId("coach-engine-status").textContent = "♟ Stockfish 19 • analyzing…";
+    byId("coach-engine-status").textContent = "♟ Looking at the position…";
     try {
       const result = await engine.analyzePosition({ fen, depth: 14, multiPv: 3, moveTimeMs: 1100, timeoutMs: 4200 });
       if (dead || signal?.aborted || v !== version) return;
@@ -914,12 +914,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const legalMove = proof.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
       if (!legalMove) throw Error("Illegal result");
       best = { from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, san: legalMove.san };
-      byId("coach-engine-status").textContent = "♟ " + (result.source || "Stockfish 19") + " • " + legalMove.san;
+      byId("coach-engine-status").textContent = "♟ Suggested move • " + legalMove.san;
       renderBoard();
       const candidate=result.candidates.find(x=>x.move===uci);
       const next=new Chess(fen);next.move(legalMove.san);
       const counter=candidate?.pv[1]&&legalMoveFromUci(next.fen(),candidate.pv[1]);
-      reply("Try "+legalMove.san+". "+(legalMove.captured?"It captures on "+legalMove.to+". ":next.isCheck()?"It gives check. ":"Look at what the piece on "+legalMove.to+" controls. ")+(counter?"One possible reply is "+counter.san+". ":"")+"Can you see what that changes? Stockfish’s recommendation is highlighted on the board.");
+      reply("Try "+legalMove.san+". "+(legalMove.captured?"It captures on "+legalMove.to+". ":next.isCheck()?"It gives check. ":"Look at what the piece on "+legalMove.to+" controls. ")+(counter?"One possible reply is "+counter.san+". ":"")+"Can you see what that changes? I’ve highlighted it on the board.");
     } catch {
       if (!dead && !signal?.aborted && v === version) reply("The engine is unavailable right now. Try again or continue studying the moves locally.");
     } finally {
@@ -1033,7 +1033,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           if(queryVersion!==version&&intent==="position"){
             reply("About the position you asked about before the board changed: "+result.answer.trim().slice(0,1650),requestedAt);
           }else reply(result.answer.trim().slice(0,1800),requestedAt);
-          turnStatus().textContent=result.engineVerified?"Online coach · Stockfish evidence":"Online coach";
+          turnStatus().textContent="Online coach";
           return;
         }
       }else{

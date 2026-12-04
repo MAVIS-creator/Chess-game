@@ -53,7 +53,9 @@ export async function reviewGame(initialFen:string,moves:string[],signal:AbortSi
         examined++;
         const alternative=previous.best&&legalMoveFromUci(positions[i-1],previous.best);
         const mateLost=previous.mate!==null&&previous.score>0&&!(current.mate!==null&&current.score<0);
-        const loss=previous.mate===null&&current.mate===null?Math.max(0,previous.score+current.score):0;
+        const loss=previous.mate===null&&current.mate===null
+          ?Math.max(0,previous.score+current.score)
+          :mateLost&&current.score>-500?Math.max(150,500+current.score):0;
         if(alternative&&alternative.san!==sans[i-1]&&(mateLost||loss>=150))
           points.push({ply:i,san:sans[i-1],alternative:alternative.san,loss,mateLost});
       }
@@ -61,12 +63,23 @@ export async function reviewGame(initialFen:string,moves:string[],signal:AbortSi
       onProgress(Math.min(i,sans.length),sans.length);
     }
   }finally{signal.removeEventListener("abort",stop);worker.dispose();}
-  return {points:points.sort((a,b)=>Number(b.mateLost)-Number(a.mateLost)||b.loss-a.loss).slice(0,6),examined,total:sans.length,complete:!signal.aborted&&examined===sans.length&&moves.length<=400};
+  points.sort((a,b)=>b.loss-a.loss||Number(b.mateLost)-Number(a.mateLost));
+  const white=points.find(p=>p.ply%2===1),black=points.find(p=>p.ply%2===0);
+  const leading=[white,black].filter((point):point is ReviewPoint=>Boolean(point));
+  const balanced=[...leading,...points.filter(point=>!leading.includes(point))].slice(0,6);
+  return {points:balanced,examined,total:sans.length,complete:!signal.aborted&&examined===sans.length&&moves.length<=400};
 }
 export function reviewSummary(review:GameReview,result?:string):string {
   const prefix=result==="1/2-1/2"?"The PGN records a draw. ":result==="1-0"?"White won the recorded game. ":result==="0-1"?"Black won the recorded game. ":"";
-  const coverage="I compared "+review.examined+" of "+review.total+" moves with Stockfish's quick local search.";
-  if(!review.points.length)return prefix+coverage+" I didn't find a large verified evaluation drop in those comparisons. That doesn't prove a win was available.";
-  const details=review.points.slice(0,3).map(p=> "Move "+Math.ceil(p.ply/2)+(p.ply%2?" (White)":" (Black)")+": "+p.san+"; Stockfish preferred "+p.alternative+(p.mateLost?" (a previously reported mating line disappeared)":" (about "+(p.loss/100).toFixed(1)+" pawns of evaluation lost)")+".").join(" ");
-  return prefix+coverage+" "+details+" These are search-limited candidates, not proof of a forced win. Select a turning point to study why.";
+  const coverage="I reviewed "+review.examined+" of "+review.total+" half-moves.";
+  const describe=(name:string,parity:number)=>{
+    const moves=review.points.filter(point=>point.ply%2===parity).slice(0,2);
+    if(!moves.length)return name+": No clear turning point in this pass.";
+    return name+": "+moves.map(point=>{
+      const move=Math.ceil(point.ply/2)+(parity?"." : "...");
+      if(point.mateLost&&!point.loss)return move+point.alternative+" was a quicker finish than "+point.san+".";
+      return move+point.san+" gave the opponent more chances. Consider "+point.alternative+".";
+    }).join(" ");
+  };
+  return [prefix+coverage,describe("White",1),describe("Black",0),"Pick a move and we can look at what changed."].join("\n");
 }
