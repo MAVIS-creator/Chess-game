@@ -49,8 +49,14 @@ try{
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
     if(await page.locator('#coach-library-search, #coach-library-query, #coach-library').count())throw Error('Manual knowledge search is still visible');
+    const tour=page.locator('#coach-tour-dialog');await tour.waitFor({timeout:100100});
+    const visited=[];for(let i=0;i<10;i++){visited.push(await tour.locator('#coach-tour-title').textContent());await tour.locator('#coach-tour-next').click();}
+    if(!visited.includes('Import from Chess.com')||!visited.includes('Import from Lichess'))throw Error('Import tutorials missing');
     const setup=page.getByRole('dialog',{name:'Set up your coach'});
     await setup.waitFor({timeout:10000});
+    if(!await setup.getByRole('button',{name:'Learn as I play'}).isVisible())throw Error('Adaptive setup missing');
+    await setup.locator('#coach-setup-title').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(350);
     if(await page.locator('#coach-model').count())throw Error('Manual AI model selector is still exposed');
     if((await page.locator('#coach-reasoning option').allTextContents()).join(',')!=='Automatic,Light')throw Error('Lite reasoning choices must be restricted');
     if((await page.locator('#coach-voice-style option').allTextContents()).join(',')!=='Natural conversation')throw Error('Lite must not expose expressive voice');

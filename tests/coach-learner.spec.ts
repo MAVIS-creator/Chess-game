@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {Chess} from "chess.js";
+import {emptyLearnerStats,observeMove,observeQuality,learnerSummary,cleanLearnerPreferences} from "../src/coach/coachLearner";
+const s=emptyLearnerStats(),fen=new Chess().fen(),p=cleanLearnerPreferences({learn:true,piece:"n"});
+observeMove(s,fen,"Nc3");assert.equal(s.samples,1);assert.equal(s.choices.n,1);
+assert.equal(learnerSummary(p,s).observedPiece,"");
+for(let i=0;i<30;i++)observeMove(s,fen,"Nc3");
+assert.equal(learnerSummary(p,s).observedPiece,"n");
+for(let i=0;i<12;i++)observeQuality(s,fen,true);
+assert.equal(learnerSummary(p,s).practiceFocus,"opening");
+assert.equal(learnerSummary({...p,learn:false},s).observations,0);
+console.log("Adaptive learner fixtures passed");
