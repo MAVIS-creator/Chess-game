@@ -16,12 +16,12 @@ export function expirationSmtpOptions(user, pass) {
 export async function deliverExpirationSmtp(transport, payload) {
   try {
     const result = await transport.sendMail({
-      from: payload.sender,
-      to: payload.to,
+      from: {name:payload.sender.name,address:payload.sender.email},
+      to: payload.to.map(recipient=>({address:recipient.email})),
       subject: payload.subject,
       text: payload.textContent,
       html: payload.htmlContent,
-      messageId: "<cedar-expiry-" + payload.headers.IdempotencyKey + "@chess.klyvex-studios.tech>",
+      messageId: "<cedar-mail-" + payload.headers.IdempotencyKey + "@chess.klyvex-studios.tech>",
       disableFileAccess: true,
       disableUrlAccess: true,
     });

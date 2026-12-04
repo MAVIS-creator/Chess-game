@@ -2,7 +2,7 @@ const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replac
 export function giftMailPayload(notification,email,from) {
   const membership=notification.dedupe_key?.startsWith("cedar_membership_message:");
   const expiry=notification.dedupe_key?.startsWith("cedar_entitlement_expiry:");
-  const title=membership||expiry?notification.title:notification.title==="Cedar credit gift"?"You received Cedar credits":"You received a Cedar plan";
+  const title=membership||expiry||notification.dedupe_key?.startsWith("cedar_plan:")?notification.title:notification.title==="Cedar credit gift"?"You received Cedar credits":"You received a Cedar plan";
   const link="https://chess.klyvex-studios.tech/?mode=hub&tab="+(membership?"notifications":"billing");
   const action=expiry?"Review renewal options":membership?"Open Account Hub":"Open Billing &amp; Credits";
   return {
@@ -12,24 +12,9 @@ export function giftMailPayload(notification,email,from) {
     textContent:title+"\n"+String(notification.body??"")+"\n"+link
   };
 }
-async function deliverBrevoApi(payload, fetcher, env) {
-  const response=await fetcher("https://api.brevo.com/v3/smtp/email",{
-    method:"POST",headers:{"api-key":env.CEDAR_BREVO_API_KEY,"content-type":"application/json"},
-    body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)
-  });
-  const result=await response.json().catch(()=>null);
-  if(response.ok&&typeof result?.messageId==="string")return {messageId:result.messageId};
-  return {failure:"provider_response_"+response.status,retryable:response.status===429};
-}
-
-export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch,env={}) {
-  if(!env.CEDAR_BREVO_API_KEY||!env.CEDAR_MAIL_FROM)return {emailStatus:"not_configured"};
-  return sendQueuedEmail(db,notificationId,env.CEDAR_MAIL_FROM,payload=>deliverBrevoApi(payload,fetcher,env));
-}
-
 // Owner action or post-grant invocation only. Never accept arbitrary recipients or content.
 // Claim once before network I/O. Unknown delivery is held for review rather than blindly retried.
-async function sendQueuedEmail(db,notificationId,from,deliver) {
+export async function sendQueuedEmail(db,notificationId,from,deliver) {
   let claimed=false;
   try {
     const {data:claim,error}=await db.from("cedar_email_outbox")
@@ -62,14 +47,32 @@ async function sendQueuedEmail(db,notificationId,from,deliver) {
       if(renewalError)return await mark("needs_review","renewal_lookup_failed");
       if(count)return await mark("needs_review","expiry_notice_superseded");
     }
+    if(n.dedupe_key.startsWith("cedar_plan:")){
+      const key=/^cedar_plan:([0-9a-f-]{36})$/.exec(n.dedupe_key);
+      if(!key)return await mark("needs_review","plan_key_invalid");
+      const {data:entitlement,error:lookupError}=await db.from("coach_entitlements").select("plan_id,status,expires_at").eq("id",key[1]).eq("user_id",n.user_id).maybeSingle();
+      if(lookupError)return await mark("needs_review","entitlement_lookup_failed");
+      if(!entitlement||entitlement.status!=="active"||Date.parse(entitlement.expires_at)<=Date.now())return await mark("needs_review","gift_no_longer_active");
+      const name=entitlement.plan_id==="master"?"Cedar Master":"Cedar Advanced";
+      const expiry=new Intl.DateTimeFormat("en-GB",{dateStyle:"full",timeStyle:"short",timeZone:"Africa/Lagos"}).format(new Date(entitlement.expires_at));
+      n.title="You've received "+name;
+      n.body="Your complimentary "+name+" membership is active until "+expiry+" WAT (UTC+1). No payment is required. Open Billing & Credits for your membership.";
+    }
+    if(n.dedupe_key.startsWith("cedar_bonus:")){
+      const key=/^cedar_bonus:([0-9a-f-]{36})$/.exec(n.dedupe_key);
+      if(!key)return await mark("needs_review","bonus_key_invalid");
+      const {data:bonus,error:lookupError}=await db.from("coach_bonus_credits").select("expires_at").eq("id",key[1]).eq("user_id",n.user_id).maybeSingle();
+      if(lookupError)return await mark("needs_review","bonus_lookup_failed");
+      if(!bonus||Date.parse(bonus.expires_at)<=Date.now())return await mark("needs_review","gift_no_longer_active");
+    }
     const {data:identity,error:authError}=await db.auth.admin.getUserById(n.user_id);
     const recipient=identity?.user;
-    if(authError||!recipient?.email||!recipient.email_confirmed_at)
+    if(authError||!recipient?.email||!recipient.email_confirmed_at||recipient.email.toLowerCase().endsWith("@players.cedar-chess.app"))
       return await mark("needs_review","verified_email_required");
     try {
       const result=await deliver(giftMailPayload(n,recipient.email,from));
       if(result.messageId)return await mark("accepted",null,result.messageId);
-      if(result.retryable&&n.dedupe_key.startsWith("cedar_entitlement_expiry:")&&claim.retry_count===0){
+      if(result.retryable&&claim.retry_count===0){
         const {error:retryError}=await db.from("cedar_email_outbox")
           .update({status:"queued",retry_count:1,failure_code:result.failure})
           .eq("notification_id",notificationId).eq("status","sending");
@@ -83,14 +86,13 @@ async function sendQueuedEmail(db,notificationId,from,deliver) {
     return {emailStatus:claimed?"needs_review":"queue_unavailable"};
   }
 }
-export async function sendExpiryEmailBatch(db, from, deliver) {
+export async function sendMembershipEmailBatch(db,from,deliver,notificationId=null) {
   if(!from||!deliver)return {configured:false,processed:0};
-  const {data,error}=await db.from("cedar_email_outbox")
-    .select("notification_id,cedar_notifications!inner(dedupe_key)")
-    .eq("status","queued").like("cedar_notifications.dedupe_key","cedar_entitlement_expiry:%")
-    .or("attempted_at.is.null,attempted_at.lt."+new Date(Date.now()-15*60_000).toISOString())
-    .order("created_at").limit(8);
-  if(error)throw Error("Expiration mail queue unavailable");
+  let query=db.from("cedar_email_outbox").select("notification_id,cedar_notifications!inner(dedupe_key)").eq("status","queued")
+    .or("attempted_at.is.null,attempted_at.lt."+new Date(Date.now()-15*60_000).toISOString());
+  if(notificationId)query=query.eq("notification_id",notificationId);
+  const {data,error}=await query.order("created_at").limit(4);
+  if(error)throw Error("Membership mail queue unavailable");
   const results=await Promise.all(data.map(({notification_id})=>sendQueuedEmail(db,notification_id,from,deliver)));
   return {configured:true,processed:results.length,statuses:results.map(result=>result.emailStatus)};
 }
