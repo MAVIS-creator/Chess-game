@@ -112,6 +112,20 @@ try{
       await page.locator('#coach-reset').click();
       boardRequests.length=0;
       await checkBoard([]);
+      await page.locator('[data-open-import="pgn"]').click();
+      await page.locator('#coach-pgn').fill('[Event "Guided fixture"]\n[White "Test White"]\n[Black "Test Black"]\n[Result "1/2-1/2"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2');
+      await page.locator('#coach-import-pgn').click();
+      if(await page.locator('#coach-ply').textContent()!=='0 / 4 plies')throw Error('Imported game must start at the beginning');
+      if(!await page.locator('#coach-guide-white').isVisible())throw Error('Imported side confirmation is missing');
+      await page.locator('#coach-guide-white').click();
+      await page.waitForFunction(()=>/^[1-4] \/ 4 plies$/.test(document.querySelector('#coach-ply')?.textContent||''),undefined,{timeout:20000});
+      await page.locator('#coach-guide-skip').click();
+      await page.locator('#coach-last').click();
+      if(await page.locator('#coach-turn').textContent()!=='Recorded result · Draw')throw Error('Declared PGN draw not shown at end');
+      await page.locator('#coach-first').click();
+      await page.waitForTimeout(900);
+      if(await page.locator('#coach-ply').textContent()!=='0 / 4 plies')throw Error('Paused replay continued after manual navigation');
+      await page.locator('#coach-reset').click();
     }
 
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();

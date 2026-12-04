@@ -18,6 +18,7 @@ import { CoachLiveVoice } from "./coachLiveVoice";
 import { listCedarGames, type CedarArchivedGame } from "./cedarGames";
 import { saveImportedCoachGame, listImportedCoachGames } from "./importedGames";
 import { questionIntent, reviewGame, reviewHeaders, reviewSummary, legalMoveFromUci, type ReviewHeaders, type GameReview } from "./coachReview";
+import { lessonSearch, compareLesson, legalVariation, proactiveHint, type Lesson, type LessonPosition } from "./coachLesson";
 import "./coach.css";
 
 const PIECE_ROLES: Record<string, PieceRole> = {
@@ -58,6 +59,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let importedHeaders:ReviewHeaders={};
   let reviewCache:{key:string;value:GameReview}|null=null;
   let activeQuestion:AbortController|null=null;
+  let importedReplay=false,guideConfirmed=false,guidePlaying=false,guideEpoch=0,guideTimer:number|null=null;
+  let guideWorker:StockfishEngine|null=null,guideCache=new Map<string,LessonPosition>();
+  let practiceWorker:StockfishEngine|null=null,practiceChecking=false,practiceHintRunning=false,practicePaused:Lesson|null=null,practiceEpoch=0,lastHintAt=-Infinity;
+  let lessonMark:{from:Square;to:Square}|null=null;
+  let variantWorker:StockfishEngine|null=null,variantEpoch=0,variantTimer:number|null=null;
+  let variant:{fen:string;positions:string[];moves:string[];ply:number;checkmate:boolean;draw:boolean;winner:string|null}|null=null;
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
   const cloudHistory = new CoachCloudHistory(playerId);
@@ -81,6 +88,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
     '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Stockfish 19 • ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
+    '<section id="coach-guided" class="coach-guided" hidden><strong>Guided game replay</strong><p id="coach-guided-status" role="status"></p><div id="coach-guided-side" class="coach-lesson-actions"><button id="coach-guide-white" type="button">Study White</button><button id="coach-guide-black" type="button">Study Black</button></div><div class="coach-lesson-actions"><button id="coach-guide-toggle" type="button" hidden>Pause replay</button><button id="coach-guide-restart" type="button" hidden>Restart replay</button><button id="coach-guide-skip" type="button">Manual review</button></div></section>',
+    '<section id="coach-lesson" class="coach-guided coach-lesson" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text"></p><div id="coach-lesson-variant" hidden><small>Separate practice continuation · original game unchanged</small><div id="coach-variant-board" class="coach-board coach-variant-board" role="img" aria-label="Suggested continuation board"></div><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div></section>',
     '<div class="coach-moves" id="coach-moves"></div>',
     '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar">My Cedar Games</button><button type="button" data-open-import="pgn">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom">Chess.com games</button><button type="button" data-open-import="lichess">Lichess games</button></nav>',
     '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
@@ -395,6 +404,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         title = chat.gameTitle;
         messages.splice(0, messages.length, ...chat.messages);
         historyStore.save(chat);
+        if(chat.headers&&Object.keys(chat.headers).length&&moves.length){importedReplay=true;guideConfirmed=studentColour!=="unknown";updateGuide();byId("coach-guided-status").textContent="Saved game · resume guided replay or choose a player.";}
         goto(chat.ply);
         renderChat();
         byId("coach-history-panel").hidden = true;
@@ -592,6 +602,57 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     renderBoard();
     persistSaved();
   };
+  const quietCoach=()=>!chatBusy&&!liveVoice?.turnInProgress&&!readAloudTurn&&!window.speechSynthesis?.speaking;
+  const coachNote=(text:string)=>{if(quietCoach())reply(text);else{messages.push({role:"coach",text:cleanSpeech(text)});renderChat();}};
+  const stopVariant=()=>{variantEpoch++;if(variantTimer!==null)window.clearTimeout(variantTimer);variantTimer=null;variantWorker?.dispose();variantWorker=null;};
+  const hideLesson=()=>{stopVariant();variant=null;lessonMark=null;byId("coach-lesson").hidden=true;};
+  const renderVariant=()=>{
+    if(!variant)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-variant-board");grid.replaceChildren();
+    const {ranks,files}=boardOrientation(flipped?"black":"white");for(const rank of ranks)for(const file of files){const square=(file+rank) as Square,p=game.get(square),cell=document.createElement("div");cell.className="coach-square "+(("abcdefgh".indexOf(file)+Number(rank))%2===0?"light":"dark");if(p){const slot=document.createElement("span");slot.className="flat-piece-slot";slot.innerHTML=renderFlatPiece(p.color==="w"?"white":"black",PIECE_ROLES[p.type]);cell.append(slot);}grid.append(cell);}
+    byId("coach-variant-status").textContent=(variant.ply?variant.moves.slice(0,variant.ply).join(" "):"Starting position")+" · "+variant.ply+" / "+variant.moves.length+(variant.ply===variant.moves.length?(variant.checkmate?" · Checkmate, "+variant.winner+" wins this hypothetical line":variant.draw?" · Draw in this line":" · Search-limited continuation"):"");
+    byId<HTMLButtonElement>("coach-variant-prev").disabled=variant.ply===0;byId<HTMLButtonElement>("coach-variant-next").disabled=variant.ply===variant.moves.length;byId<HTMLButtonElement>("coach-variant-extend").disabled=variant.checkmate||variant.draw||variant.moves.length>=40||variantWorker!==null;
+  };
+  const showLesson=(lesson:Lesson,practice:boolean,playedPly:number)=>{
+    hideLesson();try{const prior=new Chess(lesson.fen).move(lesson.played);lessonMark={from:prior.from,to:prior.to};}catch{}
+    const line=legalVariation(lesson.fen,lesson.pv);variant={fen:lesson.fen,...line,ply:0};
+    byId("coach-lesson").hidden=false;byId("coach-lesson-title").textContent=(lesson.kind==="blunder"?"Blunder":lesson.kind==="missed-mate"?"Missed mating opportunity":"Important mistake")+" · "+moveNotationLabel(fens[0],playedPly-1,lesson.played);
+    byId("coach-lesson-text").textContent=lesson.message;byId("coach-lesson-variant").hidden=!line.moves.length;
+    byId("coach-lesson-retry").hidden=!practice;byId("coach-lesson-continue").textContent=practice?"Continue game":"Continue original replay";renderVariant();renderBoard();coachNote(lesson.message);
+  };
+  const stopGuide=(clear=false)=>{guideEpoch++;guidePlaying=false;if(guideTimer!==null)window.clearTimeout(guideTimer);guideTimer=null;guideWorker?.dispose();guideWorker=null;if(clear){importedReplay=false;guideConfirmed=false;guideCache.clear();byId("coach-guided").hidden=true;hideLesson();}else if(importedReplay){byId("coach-guide-toggle").textContent="Resume replay";}};
+  const updateGuide=()=>{byId("coach-guided").hidden=!importedReplay;byId("coach-guided-side").hidden=guideConfirmed;byId("coach-guide-toggle").hidden=!guideConfirmed;byId("coach-guide-restart").hidden=!guideConfirmed;byId("coach-guide-toggle").textContent=guidePlaying?"Pause replay":"Resume replay";};
+  const scheduleGuide=()=>{if(!guidePlaying||dead)return;guideTimer=window.setTimeout(()=>{guideTimer=null;void guideStep();},650);};
+  const guideStep=async()=>{
+    if(dead||!guidePlaying||!importedReplay||!guideConfirmed)return;
+    if(!quietCoach()){scheduleGuide();return;}
+    if(ply>=moves.length){guidePlaying=false;guideWorker?.dispose();guideWorker=null;updateGuide();const result=importedHeaders.Result;const game=gameAt();const outcome=game.isCheckmate()?(game.turn()==="w"?"Black":"White")+" won by checkmate.":game.isDraw()?"The final position is drawn under the rules.":result==="1/2-1/2"?"The recorded game ended in a draw.":result==="1-0"?"The recorded result is a White win.":result==="0-1"?"The recorded result is a Black win.":"The PGN does not declare a completed result.";byId("coach-guided-status").textContent=outcome;coachNote("That completes the original replay. "+outcome+" We can revisit any turning point.");return;}
+    const epoch=guideEpoch,at=ply,worker=guideWorker??(guideWorker=new StockfishEngine());
+    const get=async(fen:string)=>{const cached=guideCache.get(fen);if(cached)return cached;const value=await lessonSearch(fen,x=>worker.analyzeLocalPosition(x));if(value&&epoch===guideEpoch)guideCache.set(fen,value);return value;};
+    byId("coach-guided-status").textContent="Checking "+moveNotationLabel(fens[0],at,moves[at])+"…";
+    const before=await get(fens[at]);if(dead||epoch!==guideEpoch||!guidePlaying)return;
+    const after=await get(fens[at+1]);if(dead||epoch!==guideEpoch||!guidePlaying||ply!==at)return;
+    const studied=new Chess(fens[at]).turn()===(studentColour==="white"?"w":"b");
+    const lesson=compareLesson(before,after,moves[at],studied?110:250);
+    goto(at+1);
+    if(lesson){guidePlaying=false;updateGuide();byId("coach-guided-status").textContent="Paused at a teaching moment · explore the alternative or continue.";showLesson(lesson,false,at+1);return;}
+    byId("coach-guided-status").textContent="Replaying "+moveNotationLabel(fens[0],at,moves[at])+(before&&after?" · checked by Stockfish":" · evaluation unavailable");scheduleGuide();
+  };
+  const resumeGuide=()=>{if(!importedReplay||!guideConfirmed||guidePlaying)return;hideLesson();guidePlaying=true;updateGuide();renderBoard();scheduleGuide();};
+  const confirmGuide=(side:"white"|"black")=>{if(!importedReplay)return;stopGuide();studentColour=side;flipped=side==="black";guideConfirmed=true;hideLesson();goto(0);coachNote("We’ll follow "+side+" from the beginning. I’ll pause at important mistakes and show you an alternative continuation.");resumeGuide();};
+  const manualReplay=(index:number)=>{if(importedReplay){stopGuide();hideLesson();byId("coach-guided-status").textContent="Manual review · resume the guided replay whenever you like.";}goto(index);};
+  byId("coach-guide-white").onclick=()=>confirmGuide("white");byId("coach-guide-black").onclick=()=>confirmGuide("black");
+  byId("coach-guide-toggle").onclick=()=>{if(guidePlaying){stopGuide();byId("coach-guided-status").textContent="Replay paused.";}else resumeGuide();};
+  byId("coach-guide-restart").onclick=()=>{stopGuide();hideLesson();goto(0);resumeGuide();};
+  byId("coach-guide-skip").onclick=()=>{stopGuide();hideLesson();renderBoard();byId("coach-guided-status").textContent="Manual review. Use the replay controls to explore, or resume guided playback.";};
+  byId("coach-variant-prev").onclick=()=>{if(variant){stopVariant();variant.ply=Math.max(0,variant.ply-1);renderVariant();}};
+  byId("coach-variant-next").onclick=()=>{if(variant){stopVariant();variant.ply=Math.min(variant.moves.length,variant.ply+1);renderVariant();}};
+  byId("coach-variant-play").onclick=()=>{if(!variant)return;stopVariant();const epoch=variantEpoch;if(variant.ply===variant.moves.length)variant.ply=0;const step=()=>{if(!variant||epoch!==variantEpoch||dead)return;renderVariant();if(variant.ply<variant.moves.length)variantTimer=window.setTimeout(()=>{if(variant){variant.ply++;step();}},650);};step();};
+  byId("coach-variant-extend").onclick=async()=>{if(!variant||variantWorker||variant.checkmate||variant.draw)return;stopVariant();const epoch=variantEpoch,worker=variantWorker=new StockfishEngine(),v=variant;byId<HTMLButtonElement>("coach-variant-extend").disabled=true;try{
+    const game=new Chess(v.fen);for(const m of v.moves)game.move(m);v.ply=v.moves.length;
+    for(let i=0;i<12&&v.moves.length<40&&!game.isGameOver();i++){const result=await lessonSearch(game.fen(),q=>worker.analyzeLocalPosition(q));if(epoch!==variantEpoch||dead||variant!==v)return;if(!result?.best)break;const m=legalMoveFromUci(game.fen(),result.best);if(!m)break;v.moves.push(game.move(m.san).san);v.positions.push(game.fen());v.ply=v.moves.length;v.checkmate=game.isCheckmate();v.draw=game.isDraw();v.winner=v.checkmate?(game.turn()==="w"?"Black":"White"):null;renderVariant();await new Promise(resolve=>window.setTimeout(resolve,350));}
+    }finally{if(variantWorker===worker){worker.dispose();variantWorker=null;if(variant===v)renderVariant();}}};
+  byId("coach-lesson-continue").onclick=()=>{if(practicePaused){practicePaused=null;hideLesson();renderBoard();void playOpponent();}else resumeGuide();};
+  byId("coach-lesson-retry").onclick=()=>{if(!practicePaused||!coachedMatch)return;const lesson=practicePaused;practicePaused=null;hideLesson();moves=moves.slice(0,-1);fens=fens.slice(0,-1);goto(moves.length);const move=gameAt().move(lesson.alternative);best={from:move.from,to:move.to,san:move.san};renderBoard();byId("coach-match-status").textContent="Your turn · try the highlighted alternative or choose another legal move.";};
   let lastCommentary = -Infinity;
   let lastCommentedVersion = -1;
   const commentOnPracticeMove = (move: {san:string; captured?:string; promotion?:string}, game:Chess) => {
@@ -610,37 +671,36 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     lastCommentedVersion=version;
     reply(message);
   };
-  let lastPracticeEvaluation = -Infinity;
-  const reviewPracticeMove = async (before: string, after: string, san: string) => {
-    const quiet=()=>!chatBusy&&!liveVoice?.turnInProgress&&!readAloudTurn&&!window.speechSynthesis?.speaking
-      &&byId<HTMLInputElement>("coach-practice-commentary").checked;
-    if(busy||!byId<HTMLInputElement>("coach-practice-commentary").checked||performance.now()-lastPracticeEvaluation<1500)return;
-    const snapshot=version, generation=matchGeneration;
-    const request={depth:13,multiPv:1,moveTimeMs:500,timeoutMs:2500};
-    lastPracticeEvaluation=performance.now();
-    busy=true;
+  const stopPracticeSearch=()=>{practiceEpoch++;practiceWorker?.dispose();practiceWorker=null;practiceChecking=false;practiceHintRunning=false;practicePaused=null;};
+  const checkPracticeMove=async(before:string,after:string,san:string)=>{
+    if(practiceHintRunning)stopPracticeSearch();
+    if(!byId<HTMLInputElement>("coach-practice-commentary").checked){void playOpponent();return;}
+    const epoch=++practiceEpoch,generation=matchGeneration,worker=practiceWorker??(practiceWorker=new StockfishEngine());
+    practiceChecking=true;byId("coach-match-status").textContent="Cedar is checking your move…";renderBoard();
     try{
-      const initial=await engine.analyzeLocalPosition({...request,fen:before});
-      if(dead||generation!==matchGeneration||!coachedMatch)return;
-      const played=await engine.analyzeLocalPosition({...request,fen:after});
-      if(dead||generation!==matchGeneration||!coachedMatch)return;
-      const best=initial.candidates.find(candidate=>candidate.move===initial.bestMove);
-      const replyMove=played.candidates.find(candidate=>candidate.move===played.bestMove);
-      if(!best||!replyMove||best.depth<12||replyMove.depth<12||best.mateIn!==null||replyMove.mateIn!==null)return;
-      // Scores are measured from the side to move. The second FEN belongs to the opponent.
-      const loss=best.score+replyMove.score;
-      if(loss<180)return;
-      const board=new Chess(before);
-      const uci=initial.bestMove;
-      const alternative=board.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
-      if(!alternative||alternative.san===san)return;
-      lastCommentary=performance.now();
-      lastCommentedVersion=snapshot;
-      const counter=legalMoveFromUci(after,played.bestMove);
-      const teaching="Let’s revisit "+san+". "+(counter?.captured?"The opponent can capture on "+counter.to+" with "+counter.san+". ":counter?"The opponent has "+counter.san+" available. ":"")+"What changed in your position? Stockfish preferred "+alternative.san+". "+(loss>=250?"That is worth reviewing before your next move.":"It may be a better plan.");
-      if(quiet()&&version===snapshot)reply(teaching);else {messages.push({role:"coach",text:teaching});renderChat();}
-    }catch{ /* A missing or expired search is not grounds for a move verdict. */ }
-    finally{busy=false;}
+      const a=await lessonSearch(before,q=>worker.analyzeLocalPosition(q));
+      if(dead||generation!==matchGeneration||epoch!==practiceEpoch)return;
+      const b=await lessonSearch(after,q=>worker.analyzeLocalPosition(q));
+      if(dead||generation!==matchGeneration||epoch!==practiceEpoch||gameAt().fen()!==after)return;
+      const lesson=compareLesson(a,b,san,level==="advanced"?180:130);
+      if(lesson&&byId<HTMLInputElement>("coach-practice-commentary").checked){
+        practicePaused=lesson;byId("coach-match-status").textContent="Coaching pause · try again or continue with your original move.";showLesson(lesson,true,ply);
+      }
+    }finally{
+      if(epoch===practiceEpoch&&practiceWorker===worker){practiceChecking=false;if(!dead&&generation===matchGeneration){renderBoard();if(!practicePaused)void playOpponent();}}
+    }
+  };
+  const checkPracticeThreat=async()=>{
+    if(dead||!coachedMatch||practiceChecking||practicePaused||practiceHintRunning||!byId<HTMLInputElement>("coach-practice-commentary").checked||performance.now()-lastHintAt<8000)return;
+    if(gameAt().isGameOver()||gameAt().turn()!==(matchSide==="white"?"w":"b"))return;
+    const v=version,generation=matchGeneration,fen=gameAt().fen();
+    const epoch=++practiceEpoch,worker=practiceWorker??(practiceWorker=new StockfishEngine());practiceHintRunning=true;
+    try{
+      const position=await lessonSearch(fen,q=>worker.analyzeLocalPosition(q),2);
+      if(dead||generation!==matchGeneration||epoch!==practiceEpoch||version!==v||!byId<HTMLInputElement>("coach-practice-commentary").checked)return;
+      const hint=proactiveHint(position);if(!hint)return;
+      const m=legalMoveFromUci(fen,hint.uci);if(!m)return;lastHintAt=performance.now();best={from:m.from,to:m.to,san:m.san};renderBoard();coachNote(hint.text);
+    }finally{if(epoch===practiceEpoch)practiceHintRunning=false;}
   };
   const renderBoard = () => {
     const game = gameAt();
@@ -653,7 +713,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       try { const previous=new Chess(fens[ply-1]);last=previous.move(moves[ply-1]); } catch { /* Invalid imported history has no highlight. */ }
     }
     const checked=game.isCheck()?game.board().flat().find(p=>p?.type==="k"&&p.color===game.turn())?.square:null;
-    const canPlay=!coachedMatch||(!opponentBusy&&moves.length<400&&!game.isGameOver()&&game.turn()===(matchSide==="white"?"w":"b"));
+    const canPlay=!importedReplay&&(!coachedMatch||(!opponentBusy&&!practiceChecking&&!practicePaused&&moves.length<400&&!game.isGameOver()&&game.turn()===(matchSide==="white"?"w":"b")));
     const grid = byId("coach-board");
     grid.replaceChildren();
     for (const rank of ranks) for (const file of files) {
@@ -669,7 +729,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         + (last && (last.from===square||last.to===square) ? " last-move" : "")
         + (checked===square ? " in-check" : "")
         + (best?.from === square ? " best-from" : "")
-        + (best?.to === square ? " best-to" : "");
+        + (best?.to === square ? " best-to" : "")
+        + (lessonMark&&(lessonMark.from===square||lessonMark.to===square)?" coach-mistake-square":"");
       cell.dataset.square=square;
       cell.setAttribute("aria-label",square+(piece?", "+(piece.color==="w"?"white":"black")+" "+PIECE_ROLES[piece.type]:", empty"));
       if(file===files[0]||rank===ranks[7]){
@@ -695,12 +756,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           try {
             const candidates = now.moves({ square: selected, verbose: true }).filter(m => m.to === square);
             if (candidates.length) {
+              const beforeMove=now.fen();
               const m = now.move({ from: selected, to: square, promotion: candidates.some(c => c.promotion) ? byId<HTMLSelectElement>("coach-promotion").value : undefined });
               moves = moves.slice(0, ply); fens = fens.slice(0, ply + 1);
               moves.push(m.san); fens.push(now.fen());
               if(!coachedMatch)title = "Exploration board";
               goto(ply + 1);
-              if(coachedMatch){if(now.isGameOver())commentOnPracticeMove(m,now);void playOpponent();}else if(importedHeaders.Result){importedHeaders={};reviewCache=null;byId("coach-review-results").hidden=true;}
+              if(coachedMatch){if(now.isGameOver())commentOnPracticeMove(m,now);else void checkPracticeMove(beforeMove,now.fen(),m.san);}else if(importedHeaders.Result){importedHeaders={};reviewCache=null;byId("coach-review-results").hidden=true;}
               return;
             }
           } catch { /* Keep board unchanged for illegal moves. */ }
@@ -712,6 +774,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     }
     byId("coach-game-title").textContent = title;
     byId("coach-turn").textContent = game.isGameOver() ? (game.isCheckmate()?"Checkmate · "+(game.turn()==="w"?"Black":"White")+" wins":"Game drawn") : (game.turn() === "w" ? "White" : "Black") + " to move";
+    if(importedReplay&&ply===moves.length&&!game.isGameOver()&&importedHeaders.Result&&importedHeaders.Result!=="*")byId("coach-turn").textContent=importedHeaders.Result==="1/2-1/2"?"Recorded result · Draw":importedHeaders.Result==="1-0"?"Recorded result · White wins":"Recorded result · Black wins";
     if(coachedMatch&&game.isGameOver())byId("coach-match-status").textContent="Practice finished · saved in conversation history. Choose Explore to review.";
     if(coachedMatch&&moves.length>=400)byId("coach-match-status").textContent="Practice history limit reached. Choose Explore to review.";
 
@@ -726,20 +789,21 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       b.setAttribute("aria-current",index+1===ply?"step":"false");
       b.className = index + 1 === ply ? "active" : "";
       b.disabled=coachedMatch;
-      b.addEventListener("click", () => goto(index + 1));
+      b.addEventListener("click", () => manualReplay(index + 1));
       history.append(b);
     });
     for (const id of ["coach-first","coach-prev"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === 0;
     for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === moves.length;
   };
   const endPractice=()=>{
+    stopGuide(true);stopPracticeSearch();lastHintAt=-Infinity;
     matchGeneration++;coachedMatch=false;opponentBusy=false;
     opponentEngine?.dispose();opponentEngine=null;
     byId("coach-retry-opponent").hidden=true;
     byId("coach-match-status").textContent="Position study · start a new coached game at any time.";
   };
   const playOpponent=async()=>{
-    if(dead||!coachedMatch||opponentBusy||moves.length>=400)return;
+    if(dead||!coachedMatch||opponentBusy||practiceChecking||practicePaused||moves.length>=400)return;
     const game=gameAt();
     if(game.isGameOver()||game.turn()===(matchSide==="white"?"w":"b"))return;
     const generation=matchGeneration,fen=game.fen();
@@ -761,8 +825,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(game.isGameOver())commentOnPracticeMove(move,game);
       if(!game.isGameOver()){
         byId("coach-match-status").textContent="Your turn · ask Cedar for a hint or play a move.";
-        const previousPly=moves.length-2;
-        if(previousPly>=0)void reviewPracticeMove(fens[previousPly],fens[previousPly+1],moves[previousPly]);
+        // A separate coach search runs after the opponent move.
       }
     }catch{
       if(!dead&&generation===matchGeneration){
@@ -771,7 +834,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         opponentEngine?.dispose();opponentEngine=null;
       }
     }finally{
-      if(!dead&&generation===matchGeneration){opponentBusy=false;renderBoard();}
+      if(!dead&&generation===matchGeneration){opponentBusy=false;renderBoard();void checkPracticeThreat();}
     }
   };
   const startPractice=()=>{
@@ -811,10 +874,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       moves = nextMoves; fens = nextFens;
       studentColour = colour;importedHeaders=reviewHeaders(headers);reviewCache=null;byId("coach-review-results").hidden=true;
       title = [headers.White, headers.Black].filter(Boolean).join(" vs ") || "Imported game";
-      goto(moves.length);
+      importedReplay=true;guideConfirmed=false;flipped=false;guideCache.clear();updateGuide();goto(0);
+      byId("coach-guided-status").textContent="Choose the player you want Cedar to coach. The game will replay from the beginning.";
+      byId("coach-guide-white").textContent="Study White"+(importedHeaders.White?" · "+importedHeaders.White:"");byId("coach-guide-black").textContent="Study Black"+(importedHeaders.Black?" · "+importedHeaders.Black:"");
       notify("Loaded " + moves.length + " plies. " + title);
       const recorded=importedHeaders.Result==="1/2-1/2"?" The recorded result is a draw.":importedHeaders.Result==="1-0"?" White won the recorded game.":importedHeaders.Result==="0-1"?" Black won the recorded game.":"";
-      reply("Game loaded."+recorded+(colour==="unknown"?" Which side would you like to study, White or Black?":" We’ll study "+colour+"’s decisions."));
+      reply("Game loaded."+recorded+" Which player should I coach? "+(colour!=="unknown"?"I found "+colour+" as your side; confirm it or choose the other player.":"Choose White or Black.")+" We’ll replay from the beginning together.");
     } catch { notify("Could not parse PGN. Check its format and try again."); }
   };
   // A game opened from the Cedar Account Hub is passed once through session
@@ -876,7 +941,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const pane=byId("coach-review-results");pane.replaceChildren();pane.hidden=false;
     const summary=document.createElement("p");summary.textContent=reviewSummary(review,importedHeaders.Result);pane.append(summary);
     for(const point of review.points){const button=document.createElement("button");button.type="button";button.textContent="Move "+Math.ceil(point.ply/2)+(point.ply%2?" White: ":" Black: ")+point.san+" → "+point.alternative;
-      button.onclick=()=>{if(coachedMatch)return;goto(point.ply-1);const legal=gameAt().move(point.alternative);best={from:legal.from,to:legal.to,san:legal.san};renderBoard();};pane.append(button);}
+      button.onclick=()=>{if(coachedMatch)return;manualReplay(point.ply-1);const legal=gameAt().move(point.alternative);best={from:legal.from,to:legal.to,san:legal.san};renderBoard();};pane.append(button);}
   };
   const getReview=async(signal:AbortSignal)=>{
     if(coachedMatch||!moves.length) return null;
@@ -893,7 +958,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if (!q || dead || signal?.aborted) return;
     if(chatBusy){byId<HTMLInputElement>("coach-question").value=q;turnStatus().textContent="Cedar is finishing your previous question. Your next question is kept in the input.";return;}
     if (!liveVoice?.active) stopReadAloud();
-    const side=/^(?:i(?:[’\x27]m| am)|i (?:played|play|was)|study)\s+(?:as\s+)?(white|black)[.! ]*$/i.exec(q);
+    const side=/^(?:(?:i(?:[’\x27]m| am)|i (?:played|play|was)|study)\s+(?:as\s+)?)?(white|black)[.! ]*$/i.exec(q);
     if(side&&!coachedMatch)studentColour=side[1].toLowerCase() as "white"|"black";
     const generation=conversationGeneration;
     const context = messages.slice(-8).map(item => ({ role: item.role, text: item.text.slice(0, 400) }));
@@ -901,6 +966,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     messages.push(submitted);
     renderChat();
     byId<HTMLInputElement>("coach-question").value = "";
+    if(side&&!coachedMatch&&importedReplay){confirmGuide(studentColour as "white"|"black");return;}
+    if(guidePlaying){stopGuide();byId("coach-guided-status").textContent="Replay paused for your question. Resume whenever you’re ready.";}
     if(side&&!coachedMatch){reply("Got it. We’ll look at the game from "+studentColour+"’s perspective."+(importedHeaders.Result==="1/2-1/2"?" The game is recorded as a draw.":"")+" Which moment would you like to understand?");return;}
     const intent=questionIntent(q,Boolean(importedHeaders.Result&&importedHeaders.Result!=="*"));
     // Identity questions do not require a paid provider call or theory retrieval.
@@ -1174,6 +1241,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId('coach-batch-cancel').addEventListener('click',()=>batchAbort?.abort());
   byId('coach-batch').addEventListener('click',async()=>{
     if(batchAbort||chatBusy)return;
+    if(guidePlaying)stopGuide();
     if(coachedMatch){turnStatus().textContent="Finish practice or select Explore before reviewing the game.";return;}
     if(!moves.length){turnStatus().textContent="Import or play a game first.";return;}
     const controller=new AbortController();batchAbort=controller;byId('coach-batch-cancel').hidden=false;
@@ -1264,12 +1332,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if ((e.target as HTMLDetailsElement).open) void refreshSavedImports();
   });
 
-  byId("coach-first").addEventListener("click", () => goto(0));
-  byId("coach-prev").addEventListener("click", () => goto(ply - 1));
-  byId("coach-next").addEventListener("click", () => goto(ply + 1));
-  byId("coach-last").addEventListener("click", () => goto(moves.length));
+  byId("coach-first").addEventListener("click", () => manualReplay(0));
+  byId("coach-prev").addEventListener("click", () => manualReplay(ply - 1));
+  byId("coach-next").addEventListener("click", () => manualReplay(ply + 1));
+  byId("coach-last").addEventListener("click", () => manualReplay(moves.length));
   byId("coach-reset").addEventListener("click", () => coachedMatch ? startPractice() : resetConversation());
-  byId("coach-flip").addEventListener("click", () => { flipped = !flipped; renderBoard(); });
+  byId("coach-flip").addEventListener("click", () => { flipped = !flipped; renderBoard();renderVariant(); });
   byId("coach-analyze").addEventListener("click", () => { void analyze(); });
   byId("coach-import-pgn").addEventListener("click", () => loadPgn(byId<HTMLTextAreaElement>("coach-pgn").value));
   byId<HTMLInputElement>("coach-file").addEventListener("change", async e => {
@@ -1286,6 +1354,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-export").addEventListener("click", () => {
     const game = new Chess(fens[0]);
     for (const m of moves) game.move(m);
+    for(const [k,v] of Object.entries(importedHeaders))if(typeof v==="string")game.setHeader(k,v);
     const url = URL.createObjectURL(new Blob([game.pgn()], { type: "application/x-chess-pgn" }));
     const a = document.createElement("a");
     a.href = url; a.download = "cedar-review.pgn"; a.click();
