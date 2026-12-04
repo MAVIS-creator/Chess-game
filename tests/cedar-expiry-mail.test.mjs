@@ -60,3 +60,29 @@ test("expiry notice is private, retry-safe after acceptance, and skips renewed a
     }
   }
 });
+
+test("Brevo SMTP uses verified implicit TLS and retries only explicit temporary rejections",async()=>{
+  const {expirationSmtpOptions,deliverExpirationSmtp}=await import("../supabase/functions/_shared/expiration-smtp.mjs");
+  const options=expirationSmtpOptions("fixture","fixture");
+  assert.equal(options.host,"smtp-relay.brevo.com");
+  assert.equal(options.port,465);
+  assert.equal(options.secure,true);
+  assert.equal(options.tls.rejectUnauthorized,true);
+  const payload=giftMailPayload({id:"notice-1",title:"Your membership expired",body:"Fixture",dedupe_key:"cedar_entitlement_expiry:fixture"},
+    "player@example.invalid","cedar@example.invalid");
+  const deliver=async message=>{
+    assert.equal(message.messageId,"<cedar-expiry-notice-1@chess.klyvex-studios.tech>");
+    assert.equal(message.to[0].email,"player@example.invalid");
+    assert.equal(message.disableFileAccess,true);
+    assert.equal(message.disableUrlAccess,true);
+    return {accepted:["player@example.invalid"],messageId:message.messageId};
+  };
+  assert.equal((await deliverExpirationSmtp({sendMail:deliver},payload)).messageId,"<cedar-expiry-notice-1@chess.klyvex-studios.tech>");
+  for(const [exception,expected] of [
+    [{responseCode:451},{retryable:true,failure:"smtp_response_451"}],
+    [{responseCode:550},{retryable:false,failure:"smtp_response_550"}],
+    [{code:"ETIMEDOUT"},{failure:"provider_result_unknown"}],
+  ]){
+    assert.deepEqual(await deliverExpirationSmtp({sendMail:async()=>{throw exception;}},payload),expected);
+  }
+});

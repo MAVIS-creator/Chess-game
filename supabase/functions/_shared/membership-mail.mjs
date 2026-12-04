@@ -12,10 +12,24 @@ export function giftMailPayload(notification,email,from) {
     textContent:title+"\n"+String(notification.body??"")+"\n"+link
   };
 }
+async function deliverBrevoApi(payload, fetcher, env) {
+  const response=await fetcher("https://api.brevo.com/v3/smtp/email",{
+    method:"POST",headers:{"api-key":env.CEDAR_BREVO_API_KEY,"content-type":"application/json"},
+    body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)
+  });
+  const result=await response.json().catch(()=>null);
+  if(response.ok&&typeof result?.messageId==="string")return {messageId:result.messageId};
+  return {failure:"provider_response_"+response.status,retryable:response.status===429};
+}
+
+export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch,env={}) {
+  if(!env.CEDAR_BREVO_API_KEY||!env.CEDAR_MAIL_FROM)return {emailStatus:"not_configured"};
+  return sendQueuedEmail(db,notificationId,env.CEDAR_MAIL_FROM,payload=>deliverBrevoApi(payload,fetcher,env));
+}
+
 // Owner action or post-grant invocation only. Never accept arbitrary recipients or content.
 // Claim once before network I/O. Unknown delivery is held for review rather than blindly retried.
-export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch, env={}) {
-  if(!env.CEDAR_BREVO_API_KEY||!env.CEDAR_MAIL_FROM)return {emailStatus:"not_configured"};
+async function sendQueuedEmail(db,notificationId,from,deliver) {
   let claimed=false;
   try {
     const {data:claim,error}=await db.from("cedar_email_outbox")
@@ -52,37 +66,31 @@ export async function sendQueuedGiftEmail(db,notificationId,fetcher=fetch, env={
     const recipient=identity?.user;
     if(authError||!recipient?.email||!recipient.email_confirmed_at)
       return await mark("needs_review","verified_email_required");
-    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),6000);
     try {
-      const response=await fetcher("https://api.brevo.com/v3/smtp/email",{
-        method:"POST",headers:{"api-key":env.CEDAR_BREVO_API_KEY,"content-type":"application/json"},
-        body:JSON.stringify(giftMailPayload(n,recipient.email,env.CEDAR_MAIL_FROM)),
-        signal:controller.signal
-      });
-      if(response.status===429 && n.dedupe_key.startsWith("cedar_entitlement_expiry:") && claim.retry_count===0){
+      const result=await deliver(giftMailPayload(n,recipient.email,from));
+      if(result.messageId)return await mark("accepted",null,result.messageId);
+      if(result.retryable&&n.dedupe_key.startsWith("cedar_entitlement_expiry:")&&claim.retry_count===0){
         const {error:retryError}=await db.from("cedar_email_outbox")
-          .update({status:"queued",retry_count:1,failure_code:"provider_response_429"})
+          .update({status:"queued",retry_count:1,failure_code:result.failure})
           .eq("notification_id",notificationId).eq("status","sending");
         return {emailStatus:retryError?"needs_review":"retry_queued"};
       }
-      const result=await response.json().catch(()=>null);
-      if(!response.ok||typeof result?.messageId!=="string")return await mark("needs_review","provider_response_"+response.status);
-      return await mark("accepted",null,result.messageId);
+      return await mark("needs_review",result.failure||"provider_result_unknown");
     }catch{return await mark("needs_review","provider_result_unknown");}
-    finally{clearTimeout(timer);}
+
   }catch{
     // A crash or database error after a claim may leave "sending"; owner must reconcile.
     return {emailStatus:claimed?"needs_review":"queue_unavailable"};
   }
 }
-export async function sendExpiryEmailBatch(db, env) {
-  if(!env.CEDAR_BREVO_API_KEY||!env.CEDAR_MAIL_FROM)return {configured:false,processed:0};
+export async function sendExpiryEmailBatch(db, from, deliver) {
+  if(!from||!deliver)return {configured:false,processed:0};
   const {data,error}=await db.from("cedar_email_outbox")
     .select("notification_id,cedar_notifications!inner(dedupe_key)")
     .eq("status","queued").like("cedar_notifications.dedupe_key","cedar_entitlement_expiry:%")
     .or("attempted_at.is.null,attempted_at.lt."+new Date(Date.now()-15*60_000).toISOString())
     .order("created_at").limit(8);
   if(error)throw Error("Expiration mail queue unavailable");
-  const results=await Promise.all(data.map(({notification_id})=>sendQueuedGiftEmail(db,notification_id,fetch,env)));
+  const results=await Promise.all(data.map(({notification_id})=>sendQueuedEmail(db,notification_id,from,deliver)));
   return {configured:true,processed:results.length,statuses:results.map(result=>result.emailStatus)};
 }
