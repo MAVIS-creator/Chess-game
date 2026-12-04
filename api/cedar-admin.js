@@ -1,11 +1,8 @@
-import {createHash,timingSafeEqual} from "node:crypto";
-import {OAuth2Client} from "google-auth-library";
-import {coachDb} from "../server/cedar/_coachData.js";
 import {adminReadiness} from "../server/cedar/_adminReadiness.js";
 import {pattern as membershipPattern} from "../server/cedar/_membershipRequests.js";
 import { sendJson } from "../server/cedar/_auth.js";
 import { requireCedarAdmin,UUID,cedarAudit } from "../server/cedar/_cedarAdmin.js";
-import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail,sendExpiryEmailBatch} from "../server/cedar/_membership.js";
+import {promotionsEnabled,giftEmailEnabled,promotionCode,promoFields,outboxFields,notifyGiftByReference,sendQueuedGiftEmail} from "../server/cedar/_membership.js";
 
 const sections=new Set(["overview","players","player","matches","ai","finance","plans","support","membership",
   "knowledge","security","staff","audit","infrastructure"]);
@@ -18,20 +15,6 @@ const jsonBody=req=>{
   }
   return req.body && typeof req.body==="object" && !Array.isArray(req.body) ? req.body:null;
 };
-const mailOidc=new OAuth2Client();
-const mailAudience="https://chess.klyvex-studios.tech/api/cedar-admin";
-async function authorizeMailRunner(req){
-  const supplied=req.headers?.authorization;
-  if(typeof supplied!=="string"||!supplied.startsWith("Bearer ")||supplied.length>8192)return false;
-  const secret=process.env.CEDAR_MAIL_CRON_SECRET;
-  const digest=value=>createHash("sha256").update(value).digest();
-  if(secret?.length>=32&&timingSafeEqual(digest(supplied),digest("Bearer "+secret)))return true;
-  try{
-    const ticket=await mailOidc.verifyIdToken({idToken:supplied.slice(7),audience:mailAudience});
-    const claims=ticket.getPayload();
-    return claims?.email_verified===true&&claims.email==="cedar-mail-scheduler@joint-inspection-510310.iam.gserviceaccount.com";
-  }catch{return false;}
-}
 async function records(db,table,fields,limit=40){
   const {data,error}=await db.from(table).select(fields)
     .order("created_at",{ascending:false}).limit(limit);
@@ -54,18 +37,6 @@ async function listUsers(db,page=1){
 }
 
 export default async function handler(req,res) {
-  if(req.method==="POST"&&req.query?.section==="send-expiry-email"){
-    if(!await authorizeMailRunner(req))
-      return sendJson(res,403,{error:"Mail runner authorization required"});
-    const db=coachDb();
-    if(!db)return sendJson(res,503,{error:"Mail queue unavailable"});
-    try{
-      const {data:published,error:publishError}=await db.rpc("cedar_publish_expiration_reminders");
-      if(publishError)return sendJson(res,503,{error:"Expiration reminder publication unavailable"});
-      const result=await sendExpiryEmailBatch(db);
-      return sendJson(res,result.configured?200:503,{...result,published});
-    }catch{return sendJson(res,503,{error:"Mail queue unavailable"});}
-  }
   if(!["GET","POST"].includes(req.method)){
     res.setHeader("Allow","GET, POST");
     return sendJson(res,405,{error:"GET or POST required"});
