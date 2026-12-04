@@ -8,7 +8,7 @@ const steps=[
  ["Import PGN or FEN","⇧",'[data-open-import="pgn"]',"Upload a completed game PGN or paste notation. FEN opens a single position. Choose White or Black for guided replay, or select Manual review to study at your pace."],
  ["Import from Chess.com","↗",'[data-open-import="chesscom"]',"Tap Chess.com games, enter a public player username and select Find games. Pick a recently completed public match and confirm the side to study. No Chess.com password is needed."],
  ["Import from Lichess","↗",'[data-open-import="lichess"]',"Tap Lichess games, enter a public player username and select Find games. Choose a completed public match. If history is unavailable, export a PGN on Lichess and upload it here."],
- ["Replay and saved games","▤",".coach-playback","Step through moves using replay controls. Review full game identifies turning points. My Cedar Games and Previously imported games reopen studies; Saved chats restores conversations."],
+ ["Replay and saved games","▤",".coach-playback","Step through moves using replay controls. Review full game identifies turning points. Tournament Lab analyzes a sample of public completed opponent games for preparation only. My Cedar Games and Previously imported games reopen studies; Saved chats restores conversations."],
  ["Make Cedar your own","◇","#coach-setup","Next, choose how you want to learn. If unsure, take the optional placement check or let Cedar learn from your practice as you play."]
 ] as const;
 export function mountCoachTour(root:HTMLElement,playerId:string,onFinish:()=>void){

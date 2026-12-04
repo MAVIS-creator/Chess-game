@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {parseScoutingGames,splitStudyPgn,summarizeScouting} from "../src/coach/tournamentLab";
+import {emptyLearnerStats,saveLearner,rememberPersonalReview,clearReviewedGames} from "../src/coach/coachLearner";
 import type {GameReview} from "../src/coach/coachReview";
 const pgn='[Event "Fixture"]\n[White "Peter"]\n[Black "Opponent"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1';
 const second='[Event "Fixture 2"]\n[White "Opponent"]\n[Black "Peter"]\n[Result "1/2-1/2"]\n\n1. e4 e5 1/2-1/2';
@@ -11,3 +12,15 @@ const initial=summarizeScouting(games,new Map());assert.equal(initial.wins,1);as
 const review:GameReview={points:[],allPoints:[],examined:4,total:4,complete:true,evaluations:[{ply:1,side:"white",phase:"opening",loss:300,mistake:true,blunder:true,whiteScore:-300},{ply:2,side:"black",phase:"opening",loss:0,mistake:false,blunder:false,whiteScore:-300}]};
 const r=summarizeScouting(games,new Map([[games[0].key,review]]));assert.equal(r.examined,1);assert.equal(r.phases.opening.mistakes,0);
 console.log("Tournament Lab: completed games, identity, deduplication and side-specific coverage passed");
+
+const data=new Map<string,string>();
+Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:(key:string)=>data.get(key)||null,setItem:(key:string,value:string)=>data.set(key,value),removeItem:(key:string)=>data.delete(key)}});
+const prefs={learn:true,piece:"",playStyle:"",learningStyle:""},stats=emptyLearnerStats();
+saveLearner("fixture",prefs,stats);
+const full:GameReview={...review,evaluations:[...review.evaluations,{ply:3,side:"white",phase:"opening",loss:400,mistake:true,blunder:true,whiteScore:null},{ply:4,side:"black",phase:"opening",loss:0,mistake:false,blunder:false,whiteScore:null}]};
+assert.equal(await rememberPersonalReview("fixture",prefs,stats,games[0].initialFen,games[0].moves,"white",full,()=>false),"disabled");
+assert.equal(stats.samples,0);
+assert.equal(await rememberPersonalReview("fixture",prefs,stats,games[0].initialFen,games[0].moves,"white",full),"saved");
+const samples=stats.samples;assert.ok(samples>0);assert.equal(stats.mistakes.opening,2);
+assert.equal(await rememberPersonalReview("fixture",prefs,stats,games[0].initialFen,games[0].moves,"white",full),"duplicate");assert.equal(stats.samples,samples);
+clearReviewedGames("fixture");assert.equal(JSON.parse(data.get("cedar:learner:v1:fixture")!).reviewedGameIds.length,0);
