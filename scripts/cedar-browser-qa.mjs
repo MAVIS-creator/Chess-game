@@ -20,6 +20,7 @@ try{
     boardRequests.push(route.request().postDataJSON());
     return route.fulfill({json:{answer:'Board context captured.'}});
    }
+   if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Show a teaching example')return route.fulfill({json:{answer:'Here is an example game.',examples:[{type:'game',title:'Example White vs Example Black',pgn:'1. e4 e5 *'}]}});
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Usage limit fixture')return route.fulfill({status:429,json:{code:'daily_chat_limit'}});
    if(path==='/api/coach'||path==='/api/coach-research'||path==='/api/coach-voice')return route.fulfill({status:503,json:{error:'Inactive provider (offline QA)',fallback:true}});
    if(path==='/api/coach-account')return route.fulfill({json:{tier:'lite',aiEnabled:false,neuralVoiceReady:false,wallet:{available:0,regular:0,bonus:0,reserved:0,dailyGrantPending:true,dailyGrant:10},usage:{messages:0,messageLimit:8,deepReviews:0,deepReviewLimit:2,voiceSeconds:0,voiceSecondsLimit:0,resetsAt:'UTC'},plans:[],models:[],products:[],paymentsEnabled:false,manualEnabled:false,bachsEnabled:false,manualBank:null}});
@@ -47,6 +48,7 @@ try{
    }
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
+    if(await page.locator('#coach-library-search, #coach-library-query, #coach-library').count())throw Error('Manual knowledge search is still visible');
     const setup=page.getByRole('dialog',{name:'Set up your coach'});
     await setup.waitFor({timeout:10000});
     if(await page.locator('#coach-model').count())throw Error('Manual AI model selector is still exposed');
@@ -79,6 +81,8 @@ try{
     const question=page.getByRole('textbox',{name:'Ask Cedar a chess question'});
     await question.fill('Usage limit fixture');
     const send=page.getByRole('button',{name:'Send question'});
+    await question.fill('Show a teaching example');await send.click();await page.locator('#coach-messages .coach-teaching-examples').getByText('Example White vs Example Black').waitFor();
+    await question.fill('Usage limit fixture');
     await send.click();
     const limit=page.getByRole('dialog',{name:"You've reached your daily coaching limit"});
     await limit.waitFor();
