@@ -50,7 +50,7 @@
       ]
     },
     {
-      "source": "/(login|signup|forgot-password|reset-password|app-shell|admin|503)",
+      "source": "/(app|login|signup|forgot-password|reset-password|app-shell|admin|503)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -87,6 +87,19 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/cedar-sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
     }
   ],
   "functions": {
@@ -107,6 +120,10 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/app",
+      "destination": "/app-shell"
+    },
     {
       "source": "/login",
       "destination": "/app-shell"

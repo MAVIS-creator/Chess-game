@@ -1,5 +1,6 @@
 import "./styles.css";
 import "./cedarTheme.css";
+import {setSignedInInstall,refreshCedarInstall} from "./pwa/cedarInstall";
 import { renderPublicLanding, renderPublicAuth, renderPublicRecovery, renderBoardPreview } from "./public/PublicPages";
 import { mountCedarHub } from "./hub/CedarHub";
 import { archiveCedarGame } from "./coach/cedarGames";
@@ -67,7 +68,7 @@ const logoutCedar=async()=>{
  const buttons=Array.from(app.querySelectorAll<HTMLButtonElement>('button[data-cedar-logout]'));
  buttons.forEach(b=>b.disabled=true);
  try{await signOutPlayer();}catch{signingOut=false;buttons.forEach(b=>b.disabled=false);window.alert('Could not sign out. Please check your connection and try again.');return;}
- activePlayer=null;playerName="";passwordRecoveryAuthorized=false;
+ activePlayer=null;playerName="";passwordRecoveryAuthorized=false;setSignedInInstall(false);
  try{activeSessionCleanup?.();}finally{activeSessionCleanup=null;window.location.replace('/login');}
 };
 
@@ -75,6 +76,7 @@ const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 const renderAuth = () => {
+  setSignedInInstall(false);
   const pathname=window.location.pathname.replace(/\/+$/,"")||"/";
   const staffEntry=pathname==="/admin"||new URLSearchParams(window.location.search).get("mode")==="admin";
   const authQuery=new URLSearchParams(window.location.search);
@@ -292,8 +294,10 @@ const ensureCedarAccess=async (scope:"site"|"coach_arena")=>{
       renderCedarRestriction(access.coachReason||"Coach Arena access is restricted.",access.coachExpiresAt);
       return false;
     }
+    if(activePlayer)setSignedInInstall(true);
     return true;
   }catch(error){
+    setSignedInInstall(false);
     const expired=error instanceof Error&&error.message==="CEDAR_SESSION_EXPIRED";
     document.body.classList.remove("game-mode");
     app.innerHTML='<main class="cedar-public-site cedar-access-error"><section role="alert">'+
@@ -316,7 +320,7 @@ const renderCedarSupport=()=>{
   document.body.classList.remove("game-mode");
   const membership=new URLSearchParams(window.location.search).get("membership")||"";
   const selected=["advanced_daily","advanced_weekly","master_daily","master_weekly"].includes(membership)?membership:"";
-  window.history.replaceState(null,"","/?mode=support"+(selected?"&membership="+selected:""));
+  window.history.replaceState(null,"","/app?mode=support"+(selected?"&membership="+selected:""));
   activeSessionCleanup=mountCedarSupport(app,()=>{
     activeSessionCleanup=null;
     window.history.replaceState(null,"","/");
@@ -344,7 +348,7 @@ const renderCedarHub=async(tab:"overview"|"billing"|"progress"|"library"|"privac
   if(!(await ensureCedarAccess("site")))return;
   const player=activePlayer;
   document.body.classList.remove("game-mode");
-  window.history.replaceState(null,"","/?mode=hub&tab="+tab);
+  window.history.replaceState(null,"","/app?mode=hub&tab="+tab);
   const leaveHub=()=>{
     activeSessionCleanup?.();
     activeSessionCleanup=null;
@@ -373,7 +377,7 @@ const renderCoach = async () => {
   const currentView=app.firstElementChild;
   const {mountCoachClassroom}=await import("./coach/CoachClassroom");
   if(activePlayer!==player || app.firstElementChild!==currentView)return;
-  window.history.replaceState(null, "", "/?mode=coach-arena");
+  window.history.replaceState(null, "", "/app?mode=coach-arena");
   activeSessionCleanup = mountCoachClassroom(app, activePlayer.displayName, activePlayer.id, () => {
     activeSessionCleanup = null;
     window.history.replaceState(null, "", "/");
@@ -390,6 +394,7 @@ const renderMenu = () => {
     return;
   }
   playerName = activePlayer.displayName;
+  window.history.replaceState(null,"","/app");
   document.body.classList.remove("game-mode");
   app.innerHTML = `
     <main class="menu-shell cedar-public-home">
@@ -485,14 +490,16 @@ const renderMenu = () => {
           <button class="account-link-button" id="open-cedar-billing" type="button">Billing &amp; Credits</button>
           <button class="account-link-button" id="open-cedar-library" type="button">Game Library</button>
           <button class="account-link-button" id="open-cedar-support" type="button">Help &amp; Support</button>
+          <button class="account-link-button" data-cedar-install type="button" hidden>Install Cedar Chess</button>
         </div>
+        <p id="cedar-install-status" role="status" aria-live="polite"></p>
         <button class="account-link-button" id="open-cedar-admin" type="button" hidden>♜ Cedar Administration</button>
         <button class="account-link-button" id="open-account-settings" type="button">♔ Account settings · Change email or password</button>
       </aside>
     </main>
   `;
 
-  renderBoardPreview(app, "initial");
+  refreshCedarInstall();renderBoardPreview(app, "initial");
   document.querySelector<HTMLButtonElement>("#cedar-top-coach")?.addEventListener("click",()=>{
     void renderCoach();
   });
@@ -1284,7 +1291,7 @@ const initApp = async () => {
         }
       : null;
 
-    if(event==="SIGNED_OUT"&&!signingOut){queueMicrotask(()=>{try{activeSessionCleanup?.();}finally{activeSessionCleanup=null;window.location.replace("/login");}});return;}
+    if(event==="SIGNED_OUT"&&!signingOut){setSignedInInstall(false);queueMicrotask(()=>{try{activeSessionCleanup?.();}finally{activeSessionCleanup=null;window.location.replace("/login");}});return;}
     if (event === "PASSWORD_RECOVERY" && activePlayer) {
       passwordRecoveryAuthorized = true;
       renderPasswordRecovery();
@@ -1332,7 +1339,7 @@ const initApp = async () => {
   }
 
   const publicPath=window.location.pathname.replace(/\/+$/,"")||"/";
-  if(publicPath==="/login"||publicPath==="/signup"||publicPath==="/admin"||
+  if(publicPath==="/app"||publicPath==="/login"||publicPath==="/signup"||publicPath==="/admin"||
      searchParams.get("mode")==="admin"||searchParams.get("mode")==="hub"||
      ["coach","coach-arena"].includes(searchParams.get("mode")||"")||searchParams.get("mode")==="support"){
     renderAuth();

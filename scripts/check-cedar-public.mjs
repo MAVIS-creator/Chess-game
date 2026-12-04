@@ -68,3 +68,9 @@ assert.match(await readFile('src/public/PublicPages.ts','utf8'),/import siteFoot
 
 for(const [slug] of pages){const html=await readFile(slug?'dist/'+slug+'.html':'dist/index.html','utf8');assert.match(html,/class="cedar-editorial"/,slug+' distinct editorial content');}
 assert.doesNotMatch(await readFile('src/public/PublicPages.ts','utf8'),/protected by Supabase Authentication/);
+
+const manifest=JSON.parse(await readFile('dist/cedar-app.webmanifest','utf8'));
+assert.equal(manifest.start_url,'/app');assert.equal(manifest.display,'standalone');
+assert.ok(config.rewrites.some(r=>r.source==='/app'&&r.destination==='/app-shell'));
+for(const n of [192,512]){const png=await readFile('dist/cedar-icon-'+n+'.png');assert.equal(png.readUInt32BE(16),n);assert.equal(png.readUInt32BE(20),n);}
+assert.doesNotMatch(await readFile('dist/index.html','utf8'),/<link[^>]+rel=["']manifest["']/i);
