@@ -1,0 +1,45 @@
+{
+  "id": "/app",
+  "name": "Cedar Chess",
+  "short_name": "Cedar Chess",
+  "description": "Your personal chess workspace, practice games and Coach Arena.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#f4f9fc",
+  "theme_color": "#f4f9fc",
+  "icons": [
+    {
+      "src": "/cedar-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/cedar-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Coach Arena",
+      "url": "/app?mode=coach-arena"
+    },
+    {
+      "name": "My Dashboard",
+      "url": "/app?mode=hub&tab=overview"
+    }
+  ]
+}

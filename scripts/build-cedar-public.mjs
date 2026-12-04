@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import './build-cedar-pwa-icons.mjs';
 import { pages } from './cedar-public-pages.mjs';
 import { publicContent } from './cedar-public-content.mjs';
 import { releaseHistory } from './cedar-release-history.mjs';

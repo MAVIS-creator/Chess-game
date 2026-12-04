@@ -133,7 +133,7 @@ export function mountCedarHub(root:HTMLElement,controls:Controls,initial:View="o
     heading.textContent=p[1];subtitle.textContent=p[2].toUpperCase();
     document.title=p[1]+" | Cedar Chess";
     announce("");
-    window.history.replaceState(null,"","/?mode=hub&tab="+view);
+    window.history.replaceState(null,"","/app?mode=hub&tab="+view);
     for(const b of root.querySelectorAll<HTMLButtonElement>("[data-view]")){
       const selected=b.dataset.view===view;
       b.classList.toggle("active",selected);
