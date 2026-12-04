@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {coachReplyHtml,coachSpeechText,coachArrowPoints} from "../src/coach/coachPresentation";
+assert.equal(coachReplyHtml("Try **c3**. <script>"),"Try <strong>c3</strong>. &lt;script&gt;");
+assert.equal(coachSpeechText("Try **c3**. [chuckle]"),"Try c3.");
+assert.equal(coachSpeechText("Try **c3**. [chuckle]",true),"Try c3. [chuckle]");
+assert.deepEqual(coachArrowPoints("e2","e4",false),[{x:4.5,y:6.5},{x:4.5,y:4.5}]);
+assert.deepEqual(coachArrowPoints("e2","e4",true),[{x:3.5,y:1.5},{x:3.5,y:3.5}]);
+assert.deepEqual(coachArrowPoints("g1","f3",false),[{x:6.5,y:7.5},{x:6.5,y:5.5},{x:5.5,y:5.5}]);
+assert.deepEqual(coachArrowPoints("z9","e4",false),[]);
+console.log("Coach presentation: safe Markdown, clean speech and oriented arrows passed");

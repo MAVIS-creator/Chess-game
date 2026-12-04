@@ -21,6 +21,7 @@ try{
     boardRequests.push(route.request().postDataJSON());
     return route.fulfill({json:{answer:'Board context captured.'}});
    }
+   if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Arrow fixture')return route.fulfill({json:{answer:'Try **Nf3**.',boardAction:{fen:route.request().postDataJSON().fen,uci:'g1f3'}}});
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Show a teaching example')return route.fulfill({json:{answer:'Here is an example game.',examples:[{type:'game',title:'Example White vs Example Black',pgn:'1. e4 e5 *'}]}});
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Usage limit fixture')return route.fulfill({status:429,json:{code:'daily_chat_limit'}});
    if(path==='/api/coach'||path==='/api/coach-research'||path==='/api/coach-voice')return route.fulfill({status:503,json:{error:'Inactive provider (offline QA)',fallback:true}});
@@ -103,6 +104,14 @@ try{
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
     if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
     const question=page.getByRole('textbox',{name:'Ask Cedar a chess question'});
+    if(await page.locator('#coach-read-aloud').count())throw Error('Read replies aloud checkbox still exists');
+    await question.fill('Arrow fixture');await page.getByRole('button',{name:'Send question'}).click();
+    await page.locator('#coach-messages .coach-bubble.coach strong').getByText('Nf3',{exact:true}).waitFor();
+    const arrow=page.locator('#coach-board .coach-move-arrow');await arrow.waitFor();
+    if(await arrow.getAttribute('data-from')!=='g1'||await arrow.getAttribute('data-to')!=='f3')throw Error('Recommendation arrow missing');
+    await page.locator('#coach-flip').click();
+    if(await arrow.getAttribute('data-to')!=='f3')throw Error('Arrow lost after flip');
+    await page.locator('#coach-flip').click();
     await question.fill('Usage limit fixture');
     const send=page.getByRole('button',{name:'Send question'});
     await question.fill('Show a teaching example');await send.click();await page.locator('#coach-messages .coach-teaching-examples').getByText('Example White vs Example Black').waitFor();

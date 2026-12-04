@@ -1,3 +1,4 @@
+import {coachSpeechText} from "./coachPresentation";
 type RecognizedAlternative = { transcript: string };
 type RecognitionResult = ArrayLike<RecognizedAlternative> & { isFinal?: boolean };
 type RecognitionEvent = { results: ArrayLike<RecognitionResult>; resultIndex?: number };
@@ -122,7 +123,7 @@ export class CoachLiveVoice {
 
   private speakBrowser(text:string,epoch:number):void {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear throat|shush)\]/gi,"").trim());
+    const utterance = new SpeechSynthesisUtterance(coachSpeechText(text));
     utterance.lang = "en-US";
     utterance.rate = 1.02;
     const voices = window.speechSynthesis.getVoices();

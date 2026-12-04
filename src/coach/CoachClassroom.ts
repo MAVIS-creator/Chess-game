@@ -21,6 +21,7 @@ import { questionIntent, reviewGame, reviewHeaders, reviewSummary, legalMoveFrom
 import { lessonSearch, compareLesson, legalVariation, proactiveHint, type Lesson, type LessonPosition } from "./coachLesson";
 import {mountCoachTour} from "./coachOnboarding";
 import {readLearner,saveLearner,emptyLearnerStats,observeMove,observeQuality,learnerSummary,cleanLearnerPreferences} from "./coachLearner";
+import {coachReplyHtml,coachSpeechText,displayCoachText,drawCoachArrow} from "./coachPresentation";
 import "./coach.css";
 
 const PIECE_ROLES: Record<string, PieceRole> = {
@@ -78,6 +79,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     text: "Welcome to Coach Arena! Ask me about a position, an opening or a tactic. I can bring up real games and puzzles to help you learn, or coach you as you play."
   }];
   const exampleCards = new WeakMap<Message,HTMLElement>();
+  const boardActions = new WeakMap<Message,{fen:string;uci:string}>();
   const gameAt = () => {
     const game=new Chess(fens[0]);
     for(const san of moves.slice(0,ply))game.move(san);
@@ -90,7 +92,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
-    '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div>',
+    '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div><p id="coach-arrow-note" class="coach-arrow-note" role="status" hidden></p>',
     '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Analysis ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<section id="coach-guided" class="coach-guided" hidden><strong>Guided game replay</strong><p id="coach-guided-status" role="status"></p><div id="coach-guided-side" class="coach-lesson-actions"><button id="coach-guide-white" type="button">Study White</button><button id="coach-guide-black" type="button">Study Black</button></div><div class="coach-lesson-actions"><button id="coach-guide-toggle" type="button" hidden>Pause replay</button><button id="coach-guide-restart" type="button" hidden>Restart replay</button><button id="coach-guide-skip" type="button">Manual review</button></div></section>',
@@ -130,7 +132,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<div class="coach-suggestions"><button data-question="What is the best move?">Best move?</button><button data-question="Explain the opening principles.">Opening ideas</button><button data-question="What is a knight fork?">Knight forks</button><button id="coach-find-videos" type="button">Find chess videos</button><button id="coach-research" type="button">Research public chess sources</button></div>',
     '<div id="coach-video-results" class="coach-video-results" hidden><p>Verified YouTube search listings; Cedar has not watched these videos.</p><div id="coach-video-list"></div></div>',
     `<form id="coach-form" class="coach-composer"><input id="coach-question" aria-label="Ask Cedar a chess question" maxlength="500" placeholder="Ask Cedar about this position…" /><button type="button" id="coach-mic" aria-label="Dictate one question" title="Dictate one question">${MIC_ICON}</button><button type="submit" id="coach-send" aria-label="Send question">➤</button></form>`,
-    '<label class="coach-speak"><input id="coach-read-aloud" type="checkbox" /> Read replies aloud</label><button type="button" id="coach-replay-voice">Play last reply</button><span id="coach-audio-status" role="status"></span>',
+    '<p class="coach-audio-hint">Cedar speaks new replies automatically. Use Interrupt reply to stop, or replay a message anytime.</p><button type="button" id="coach-replay-voice">Play last reply</button><span id="coach-audio-status" role="status"></span>',
     '<p class="coach-preview-note">Chess questions use an optional, server-controlled conversational model when enabled, with an offline study fallback. Enhanced voice requires verified plan, provider and spending controls. Expressive cues are best-effort; browser speech may differ. Do not use engine help during competitive games.</p>',
     '</aside></section></main>'
   ].join("");
@@ -150,6 +152,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let expressivePreparation = false;
   let expressiveTurn: AbortController|null = null;
   let readAloudTurn: AbortController | null = null;
+  let voiceEngaged=false, noteTimer:number|null=null;
+  const pendingNotes:string[]=[];
   let neuralPreparation: AbortController | null = null;
   let preparationAttempted = false;
   let liveVoice: CoachLiveVoice | null = null;
@@ -233,7 +237,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId<HTMLSelectElement>("coach-voice-style").addEventListener("change",e=>{
     conversationStyle=(e.target as HTMLSelectElement).value==="expressive"&&premiumVoice()?"expressive":"natural";
     saveExperience();renderExperienceControls();
-    if(wantsExpressive()){if(readAloud.checked||liveVoice?.active)startExpressivePreparation();}
+    if(wantsExpressive()){if(voiceEngaged||liveVoice?.active)startExpressivePreparation();}
     else{expressiveTurn?.abort();byId("coach-expressive-status").textContent="";}
   });
   const updateAccountDisplay = (data: CoachAccountState) => {
@@ -312,7 +316,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         voicePreparation = voice.neuralVoicePreparation === true;
         expressiveReady = voice.neuralVoiceModes?.includes("expressive") === true;
         expressivePreparation = voice.expressivePreparation === true;
-        if(readAloud.checked||liveVoice?.active)startVoicePreparation();
+        if(voiceEngaged||liveVoice?.active)startVoicePreparation();
       }
     } catch {
       if (current()) {
@@ -490,30 +494,52 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const container = byId("coach-messages");
     container.innerHTML = messages.map(m => '<div class="coach-bubble ' + m.role + '"><small>'
       + (m.role === "coach" ? "✦ Cedar" : escapeHtml(playerName))
-      + '</small><p>' + escapeHtml(m.text) + "</p></div>").join("");
-    messages.forEach((message,index)=>{const card=exampleCards.get(message);if(card)container.children[index]?.append(card);});
+      + '</small><p>' + (m.role==="coach"?coachReplyHtml(m.text):escapeHtml(m.text)) + "</p></div>").join("");
+    messages.forEach((message,index)=>{
+      const bubble=container.children[index];if(!bubble)return;
+      if(message.role==="coach"){
+        const actions=document.createElement("div");actions.className="coach-bubble-actions";
+        const play=document.createElement("button");play.type="button";play.className="coach-message-play";play.textContent="▶ Listen";play.setAttribute("aria-label","Play Cedar message");
+        play.onclick=()=>say(message.text,performance.now(),true);actions.append(play);
+        const action=boardActions.get(message);
+        if(action){
+          const show=document.createElement("button");show.type="button";show.textContent="↗ Show on board";
+          show.onclick=()=>{
+            if(gameAt().fen()!==action.fen){turnStatus().textContent="This suggestion belongs to an earlier position. Revisit that position first.";return;}
+            if(guidePlaying)stopGuide();
+            const move=legalMoveFromUci(action.fen,action.uci);if(!move)return;
+            best={from:move.from,to:move.to,san:move.san};renderBoard();
+            byId("coach-board").scrollIntoView({behavior:"auto",block:"center"});
+          };actions.append(show);
+        }
+        bubble.append(actions);
+      }
+      const card=exampleCards.get(message);if(card)bubble.append(card);
+    });
     container.scrollTop = container.scrollHeight;
     persistSaved();
   };
-  const cleanSpeech=(text:string)=>text.replace(/\[(laugh|chuckle|sigh|gasp|cough|groan|sniff|clear[ _]throat|shush|advertisement|angry|crying|dramatic|fear|happy|narration|sarcastic|surprised|whispering)\]/gi,"").replace(/ {2,}/g," ").trim();
+  const cleanSpeech=displayCoachText;
   const sayOnDevice = (text: string) => {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(cleanSpeech(text));
+    const utterance = new SpeechSynthesisUtterance(coachSpeechText(text));
     utterance.lang = "en-US";
     const available = window.speechSynthesis.getVoices();
     const voice = available.find(v => /Samantha|Jenny|Aria|Zira|Victoria|female/i.test(v.name) && v.lang.startsWith("en"))
       || available.find(v => v.lang.startsWith("en"));
     if (voice) utterance.voice = voice;
     utterance.rate = 1.02;
-    window.speechSynthesis.speak(utterance);
+    utterance.onend=()=>{if(!dead&&!readAloudTurn)audioStatus.textContent="Playback complete";};
+    utterance.onerror=()=>{if(!dead&&!readAloudTurn)audioStatus.textContent="Audio interrupted or blocked. Tap Listen on the message to replay.";};
+    try{window.speechSynthesis.speak(utterance);}catch{audioStatus.textContent="Audio blocked. Tap Listen to replay."; }
   };
-  const stopReadAloud = () => {
+  const stopReadAloud = (clearNotes=true) => {
+    if(clearNotes){pendingNotes.length=0;if(noteTimer!==null)window.clearTimeout(noteTimer);noteTimer=null;}
     readAloudTurn?.abort();
     readAloudTurn = null;
     window.speechSynthesis?.cancel();
   };
-  const readAloud = byId<HTMLInputElement>("coach-read-aloud");
   const audioStatus = byId("coach-audio-status");
   const startExpressivePreparation = () => {
     if (!wantsExpressive() || !expressivePreparation || expressiveTurn) return;
@@ -547,18 +573,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (neuralPreparation === preparation) neuralPreparation = null;
     });
   };
-  readAloud.addEventListener("change", () => {
-    if (readAloud.checked) startVoicePreparation();
-    else {
-      stopReadAloud();
-      if (!liveVoice?.active) {neuralPreparation?.abort();expressiveTurn?.abort();}
-      audioStatus.textContent = "";
-    }
-  });
   const say = (text: string, requestedAt = performance.now(), replay = false) => {
-    if (liveVoice?.active) { liveVoice.speakReply(text); return; }
-    if (!readAloud.checked && !replay) return;
-    stopReadAloud();
+    if(dead)return;
+    voiceEngaged=true;startVoicePreparation();
+    const spoken=coachSpeechText(text,wantsExpressive());
+    if(!spoken)return;
+    if (liveVoice?.active) { if(replay){pendingNotes.length=0;} liveVoice.speakReply(spoken); return; }
+    stopReadAloud(replay);
     delete audioStatus.dataset.firstPlaybackMs;
     delete audioStatus.dataset.voiceMode;
     if (!voiceReady) {
@@ -569,7 +590,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const turn = new AbortController();
     readAloudTurn = turn;
     audioStatus.textContent = "Generating audio…";
-    void speakNeural(text, turn.signal, voicePreference(), (mode) => {
+    void speakNeural(spoken, turn.signal, voicePreference(), (mode) => {
       if (readAloudTurn !== turn) return;
       audioStatus.dataset.voiceMode = mode;
       audioStatus.dataset.firstPlaybackMs = String(Math.round(performance.now() - requestedAt));
@@ -588,7 +609,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const latest = [...messages].reverse().find(message => message.role === "coach");
     if (latest) say(latest.text, performance.now(), true);
   });
-  const reply = (text: string, requestedAt?: number) => { if(dead)return; messages.push({ role: "coach", text:cleanSpeech(text) }); renderChat(); say(text, requestedAt); };
+  const reply = (text: string, requestedAt?: number, action?:{fen:string;uci:string}) => {
+    if(dead)return;
+    const message:Message={role:"coach",text:cleanSpeech(text)};
+    if(action)boardActions.set(message,action);
+    messages.push(message);renderChat();say(text,requestedAt);
+  };
   const addEvidencePlayback = (pane: HTMLElement, label: string, text: string) => {
     if (!text.trim()) return;
     const play = document.createElement("button");
@@ -596,11 +622,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     play.textContent = label;
     play.addEventListener("click", () => {
       if (dead || !play.isConnected) return;
-      if (!liveVoice?.active && !byId<HTMLInputElement>("coach-read-aloud").checked) {
-        notify("Start Live Talk or enable Read aloud to hear this result.");
-        return;
-      }
-      say(text.slice(0, 590));
+      say(text.slice(0, 590),performance.now(),true);
     });
     pane.append(play);
   };
@@ -611,13 +633,27 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     renderBoard();
     persistSaved();
   };
-  const quietCoach=()=>!chatBusy&&!liveVoice?.turnInProgress&&!readAloudTurn&&!window.speechSynthesis?.speaking;
-  const coachNote=(text:string)=>{if(quietCoach())reply(text);else{messages.push({role:"coach",text:cleanSpeech(text)});renderChat();}};
+  const audioIdle=()=>!chatBusy&&!liveVoice?.turnInProgress&&!readAloudTurn&&!window.speechSynthesis?.speaking;
+  const quietCoach=()=>audioIdle()&&!pendingNotes.length;
+  const drainNotes=()=>{
+    if(dead||!pendingNotes.length){noteTimer=null;return;}
+    if(audioIdle())say(pendingNotes.shift()!);
+    if(pendingNotes.length)noteTimer=window.setTimeout(drainNotes,250);
+    else noteTimer=null;
+  };
+  const coachNote=(text:string)=>{
+    if(quietCoach())reply(text);
+    else{messages.push({role:"coach",text:cleanSpeech(text)});renderChat();
+      pendingNotes.push(text);if(noteTimer===null)noteTimer=window.setTimeout(drainNotes,250);}
+  };
   const stopVariant=()=>{variantEpoch++;if(variantTimer!==null)window.clearTimeout(variantTimer);variantTimer=null;variantWorker?.dispose();variantWorker=null;};
   const hideLesson=()=>{stopVariant();variant=null;lessonMark=null;byId("coach-lesson").hidden=true;};
   const renderVariant=()=>{
     if(!variant)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-variant-board");grid.replaceChildren();
     const {ranks,files}=boardOrientation(flipped?"black":"white");for(const rank of ranks)for(const file of files){const square=(file+rank) as Square,p=game.get(square),cell=document.createElement("div");cell.className="coach-square "+(("abcdefgh".indexOf(file)+Number(rank))%2===0?"light":"dark");if(p){const slot=document.createElement("span");slot.className="flat-piece-slot";slot.innerHTML=renderFlatPiece(p.color==="w"?"white":"black",PIECE_ROLES[p.type]);cell.append(slot);}grid.append(cell);}
+    if(variant.ply<variant.moves.length){
+      try{const m=game.move(variant.moves[variant.ply]);drawCoachArrow(grid,m.from,m.to,flipped,"suggestion");}catch{}
+    }
     byId("coach-variant-status").textContent=(variant.ply?variant.moves.slice(0,variant.ply).join(" "):"Starting position")+" · "+variant.ply+" / "+variant.moves.length+(variant.ply===variant.moves.length?(variant.checkmate?" · Checkmate, "+variant.winner+" wins this hypothetical line":variant.draw?" · Draw in this line":" · Search-limited continuation"):"");
     byId<HTMLButtonElement>("coach-variant-prev").disabled=variant.ply===0;byId<HTMLButtonElement>("coach-variant-next").disabled=variant.ply===variant.moves.length;byId<HTMLButtonElement>("coach-variant-extend").disabled=variant.checkmate||variant.draw||variant.moves.length>=40||variantWorker!==null;
   };
@@ -783,6 +819,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       });
       grid.append(cell);
     }
+    const arrow=lessonMark?{...lessonMark,kind:"mistake" as const,label:"Mistake in the original game"}:best?{...best,kind:"suggestion" as const,label:"Cedar suggests "+best.san}:importedReplay&&last?{...last,kind:"replay" as const,label:"Original move "+moves[ply-1]}:null;
+    const note=byId("coach-arrow-note");note.hidden=!arrow;
+    if(arrow){drawCoachArrow(grid,arrow.from,arrow.to,flipped,arrow.kind);note.textContent=arrow.label+" · "+arrow.from+" → "+arrow.to;note.dataset.kind=arrow.kind;}
     byId("coach-game-title").textContent = title;
     byId("coach-turn").textContent = game.isGameOver() ? (game.isCheckmate()?"Checkmate · "+(game.turn()==="w"?"Black":"White")+" wins":"Game drawn") : (game.turn() === "w" ? "White" : "Black") + " to move";
     if(importedReplay&&ply===moves.length&&!game.isGameOver()&&importedHeaders.Result&&importedHeaders.Result!=="*")byId("coach-turn").textContent=importedHeaders.Result==="1/2-1/2"?"Recorded result · Draw":importedHeaders.Result==="1-0"?"Recorded result · White wins":"Recorded result · Black wins";
@@ -1010,7 +1049,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const candidate=result.candidates.find(x=>x.move===uci);
       const next=new Chess(fen);next.move(legalMove.san);
       const counter=candidate?.pv[1]&&legalMoveFromUci(next.fen(),candidate.pv[1]);
-      reply("Try "+legalMove.san+". "+(legalMove.captured?"It captures on "+legalMove.to+". ":next.isCheck()?"It gives check. ":"Look at what the piece on "+legalMove.to+" controls. ")+(counter?"One possible reply is "+counter.san+". ":"")+"Can you see what that changes? I’ve highlighted it on the board.");
+      reply("Try "+legalMove.san+". "+(legalMove.captured?"It captures on "+legalMove.to+". ":next.isCheck()?"It gives check. ":"Look at what the piece on "+legalMove.to+" controls. ")+(counter?"One possible reply is "+counter.san+". ":"")+"Can you see what that changes? I’ve drawn an arrow on the board.",undefined,{fen,uci});
     } catch {
       if (!dead && !signal?.aborted && v === version) reply("The engine is unavailable right now. Try again or continue studying the moves locally.");
     } finally {
@@ -1108,8 +1147,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           historyStartFen:fens[Math.max(0,ply-24)],
           level:automaticLevel?estimatedLevel:level,style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
           assistedPractice:coachedMatch,autoCoaching:automaticLevel||automaticStyle,
-          expressiveVoice:Boolean(wantsExpressive()&&(liveVoice?.active||readAloud.checked)&&voiceReady&&expressiveReady),
-          voiceConversation:Boolean(liveVoice?.active||readAloud.checked),
+          expressiveVoice:Boolean(wantsExpressive()&&(liveVoice?.active||voiceEngaged)&&voiceReady&&expressiveReady),
+          voiceConversation:true,
           studentColour,modelKey:routeModel(),reasoningEffort:reasoningFor(q),requestKey:crypto.randomUUID(),
           recentMoves:moves.slice(Math.max(0,ply-24),ply),bestMove:best?best.from+best.to:null,dialogue:context,
           gameContext:{initialFen:fens[0],moves:moves.slice(0,400),ply,headers:importedHeaders},
@@ -1118,12 +1157,19 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       });
       if(!current())return;
       if(response.ok){
-        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[]};
+        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[];boardAction?:{fen:string;uci:string}};
         if(!current())return;
         if(typeof result.answer==="string"&&result.answer.trim()){
           if(queryVersion!==version&&intent==="position"){
             reply("About the position you asked about before the board changed: "+result.answer.trim().slice(0,1650),requestedAt);
-          }else reply(result.answer.trim().slice(0,1800),requestedAt);
+          }else{
+            let action:{fen:string;uci:string}|undefined;
+            if(queryVersion===version&&result.boardAction?.fen===queryFen){
+              const m=legalMoveFromUci(queryFen,result.boardAction.uci);
+              if(m){best={from:m.from,to:m.to,san:m.san};renderBoard();action=result.boardAction;}
+            }
+            reply(result.answer.trim().slice(0,1800),requestedAt,action);
+          }
           if(result.examples?.length)showTeachingExamples(result.examples);
           turnStatus().textContent="Online coach";
           return;
@@ -1184,11 +1230,11 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   );
   byId("coach-live-interrupt").addEventListener("click",()=>{ activeQuestion?.abort();stopReadAloud(); audioStatus.textContent = "Playback stopped"; liveVoice?.interrupt(); });
   byId("coach-live-toggle").addEventListener("click", () => {
-    if (liveVoice?.active) {liveVoice.stop();if(!readAloud.checked)expressiveTurn?.abort();}
+    if (liveVoice?.active) {liveVoice.stop();expressiveTurn?.abort();}
     else {
       window.speechSynthesis?.cancel();
  
-      if (liveVoice?.start()) startVoicePreparation();
+      if (liveVoice?.start()) {voiceEngaged=true;startVoicePreparation();}
     }
   });
   byId("coach-saved-toggle").addEventListener("click", () => {
