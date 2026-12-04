@@ -156,7 +156,9 @@ export default async function handler(req, res) {
   // Passage retrieval is server-owned. No paid embeddings or PDF processing
   // runs during a student interaction; the curated source collection can grow.
   const theory = retrieveChessTheory(question, 3);
-  const libraryRequest = intent === "conversation" ? null : retrieveCedarKnowledge(question, {oidcToken,playerId:player.id});
+  const libraryTopic = /\b(chess|games?|puzzles?|practice|exercises?|examples?|tactics?|replay|openings?|middlegame|endgame|forks?|pins?|skewers?|castling|gambits?|promotions?)\b/i;
+  const libraryRequest = intent !== "conversation" || libraryTopic.test(question)
+    ? retrieveCedarKnowledge(question, {oidcToken,playerId:player.id}) : null;
 
   // Optionally ground positional claims in an actual Stockfish result.
   // Engine time is capped; the client-provided move is never labelled verified.
