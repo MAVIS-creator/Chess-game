@@ -19,3 +19,28 @@ export async function retrieveCedarKnowledge(question,{rating=1500,theme,limit=3
   return {context,examples};
  }catch{return null;}
 }
+
+/** Recover short follow-ups without treating every casual chat as a search. */
+export function teachingKnowledgeQuery(question,dialogue=[],intent="conversation"){
+ const q=String(question).trim().slice(0,500);
+ const topic=/\b(chess|games?|puzzles?|practice|exercises?|examples?|tactics?|replay|openings?|middlegame|endgame|forks?|pins?|skewers?|castl\w*|gambits?|promotions?|sacrific\w*|checkmates?|king|queen|rook|bishop|knight|pawns?|defen[cs]\w*|attack\w*|position\w*|strategy|strategic|grandmaster|fischer|kasparov|carlsen|capablanca|polgar|stalemate|development|initiative|zugzwang|opposition|discovered|traps?|combinations?)\b/i;
+ const follow=/^(?:yes(?:[, ]+please)?|sure|okay|ok|go ahead|show me(?: one| that| how)?|give me one|let me try|demonstrate(?: it| that)?|what about (?:that|it)|how does (?:that|it) work|explain (?:that|it)|another one)[.!? ]*$/i;
+ const prior=[...dialogue].reverse().find(m=>m.role==="student"&&topic.test(m.text||""));
+ if(follow.test(q)&&prior)return (q+" — "+prior.text).slice(0,500);
+ return intent!=="conversation"||topic.test(q)?q:null;
+}
+/** Only offer records included in this turn's prompt. Model tags are never speech or UI text. */
+export function selectTeachingExamples(answer,library,question){
+ const examples=Array.isArray(library?.examples)?library.examples:[];
+ const allowed=new Set([...(library?.context?.games||[]),...(library?.context?.puzzles||[])].map(x=>x.id));
+ const found=[];
+ const clean=String(answer).replace(/\[\[example:([^\]\r\n]{1,150})\]\]/gi,(_,id)=>{if(allowed.has(id)&&!found.includes(id))found.push(id);return "";}).trim();
+ const selected=found.map(id=>examples.find(x=>x.id===id)).filter(Boolean);
+ if(!selected.length){
+  const q=String(question);
+  const kind=/\b(puzzle|exercise|challenge|quiz|test me|let me try)\b/i.test(q)?"puzzle":/\b(?:show|demonstrate|bring up|find|teach|study|replay|example|illustrat\w*)\b/i.test(q)?"game":null;
+  const first=kind&&examples.find(x=>x.type===kind&&allowed.has(x.id));
+  if(first)selected.push(first);
+ }
+ return {answer:clean,examples:selected.slice(0,2)};
+}
