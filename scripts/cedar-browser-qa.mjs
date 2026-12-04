@@ -13,6 +13,7 @@ try{
   });
   await page.route('**/api/**',async route=>{
    const url=new URL(route.request().url());const path=url.pathname;
+   if(path==='/api/coach-games'){const platform=url.searchParams.get('platform');if(platform==='chesscom')await new Promise(resolve=>setTimeout(resolve,450));return route.fulfill({json:{games:[{id:platform,white:platform==='chesscom'?'ChessCom Fixture':'Lichess Fixture',black:'QA Opponent',date:'2026-01-01',result:'1/2-1/2',pgn:'[White "'+(platform==='chesscom'?'ChessCom Fixture':'Lichess Fixture')+'"]\n[Black "QA Opponent"]\n[Result "1/2-1/2"]\n\n1. e4 e5 1/2-1/2'}]}}).catch(()=>{});}
    if(path==='/api/cedar-access')return route.fulfill({json:{siteRestricted:false,coachRestricted:false,adminRole:null}});
    if(path==='/api/ai'||path==='/api/engine')return route.fulfill({status:503,json:{fallback:true,error:'Offline QA'}});
    if(path.includes('admin'))return route.fulfill({status:403,json:{error:'Staff role required.',allowed:false}});
@@ -66,6 +67,23 @@ try{
     if(!fits)throw Error('Coaching setup exceeds viewport');
     await setup.getByRole('button',{name:'Save preferences'}).click();
     await setup.waitFor({state:'hidden'});
+    await page.locator('[data-open-import="pgn"]').click();
+    for(const selector of ['#coach-import-pgn','#coach-export','#coach-import-fen','[data-open-import="chesscom"]','[data-import-tab="lichess"]']){
+      const style=await page.locator(selector).evaluate(el=>({height:el.getBoundingClientRect().height,radius:parseFloat(getComputedStyle(el).borderRadius),cursor:getComputedStyle(el).cursor}));
+      if(style.height<43||style.radius<6||style.cursor!=='pointer')throw Error('Unstyled or undersized study button: '+selector);
+    }
+    await page.locator('[data-open-import="chesscom"]').click();
+    if(await page.locator('[data-import-tab="chesscom"]').getAttribute('aria-pressed')!=='true')throw Error('Import source state missing');
+    await page.locator('#coach-online-username').fill('fixture');
+    await page.locator('#coach-online-fetch').click();
+    await page.locator('[data-import-tab="lichess"]').click();
+    if(await page.locator('[data-open-import="lichess"]').getAttribute('aria-pressed')!=='true')throw Error('Import shortcut state missing');
+    await page.locator('#coach-online-fetch').click();
+    await page.locator('#coach-online-list').getByText('Lichess Fixture',{exact:false}).waitFor();
+    await page.waitForTimeout(550);
+    if(await page.locator('#coach-online-list').getByText('ChessCom Fixture',{exact:false}).count())throw Error('Stale Chess.com result appeared in Lichess');
+    await page.locator('[data-open-import="pgn"]').click();
+    await page.locator('#coach-import-panel > summary').click();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar:coach-practice-preferences:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'null')?.focus==='tactics'))throw Error('Coach preferences were not saved locally');
     await page.locator('#coach-board [data-square="e2"]').click();
     await page.locator('#coach-board [data-square="e4"]').click();
