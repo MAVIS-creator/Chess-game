@@ -944,7 +944,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           item.append(link);
         }
       }
-      if(example.license){const credit=document.createElement("small");credit.textContent=example.license;item.append(credit);}
+      if(example.license){
+        const credit=document.createElement("small");
+        const broadcast=typeof example.source==="string"&&example.source.startsWith("https://database.lichess.org/broadcast/lichess_db_broadcast_");
+        credit.textContent=broadcast?"Lichess broadcast · Mainline PGN · "+example.license:example.license;
+        if(broadcast){
+          const source=document.createElement("a");
+          source.href="https://database.lichess.org/#broadcasts";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Source and license";
+          credit.append(" · ",source);
+        }
+        item.append(credit);
+      }
       results.append(item);
     }
     if(!examples.length)results.textContent="No matching games or puzzles.";
