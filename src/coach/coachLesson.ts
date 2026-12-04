@@ -1,6 +1,9 @@
 import { Chess } from "chess.js";
 import type { EngineAnalysisRequest, EngineAnalysisResult } from "../engine/stockfish";
-import { legalMoveFromUci } from "./coachReview";
+function legalMoveFromUci(fen:string,uci:string){
+ if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))return null;
+ try{return new Chess(fen).move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});}catch{return null;}
+}
 export type Search=(request:EngineAnalysisRequest)=>Promise<EngineAnalysisResult>;
 export type LessonPosition={fen:string;score:number;mate:number|null;best:string|null;pv:string[];depth:number;second:number|null};
 export type Lesson={kind:"mistake"|"blunder"|"missed-mate";played:string;alternative:string;fen:string;pv:string[];message:string};
