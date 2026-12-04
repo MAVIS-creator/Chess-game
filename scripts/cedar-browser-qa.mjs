@@ -36,7 +36,7 @@ try{
     if(view==='home')(await import('/src/public/PublicPages.ts')).renderPublicLanding(root);
     else if(['login','signup'].includes(view))(await import('/src/public/PublicPages.ts')).renderPublicAuth(root,{mode:view,staff:false,playerName:'',error:'',notice:''});
     else if(view==='play'){supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});history.replaceState(null,'','/?autostart=1');await import('/src/main.ts');}
-    else if(view==='coach'){window.SpeechRecognition=class{start(){if(window.__qaAllowMic){window.__qaRecognition=this;}else{queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back,logout);}
+    else if(view==='coach'){window.SpeechRecognition=class{start(){window.__qaMicStarts=(window.__qaMicStarts||0)+1;if(window.__qaAllowMic){window.__qaRecognition=this;}else{queueMicrotask(()=>this.onerror?.({error:'not-allowed'}));}}stop(){this.onend?.();}};(await import('/src/coach/CoachClassroom.ts')).mountCoachClassroom(root,'QA Player','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',back,logout);}
     else if(view==='admin')(await import('/src/admin/CedarAdmin.ts')).mountCedarAdmin(root,back,logout);
     else if(view==='support')(await import('/src/support/CedarSupport.ts')).mountCedarSupport(root,back,"",logout);
     else (await import('/src/hub/CedarHub.ts')).mountCedarHub(root,{userId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',onBack:back,onCoach:back,onSupport:back,onAccount:back,onLogout:logout},view);
@@ -165,12 +165,17 @@ try{
       await page.locator('#coach-reset').click();
     }
 
+    if(await page.locator('#coach-live-interrupt').count())throw Error('Manual interruption button remains');
+    if(await page.evaluate(()=>window.__qaMicStarts||0))throw Error('Board moves or typed messages activated microphone');
     await page.locator('#coach-live-toggle').click();await page.getByText('Microphone permission was denied.',{exact:false}).waitFor();
     await page.evaluate(()=>{window.__qaAllowMic=true;});
     await page.locator('#coach-live-toggle').click();
     await page.waitForFunction(()=>Boolean(window.__qaRecognition));
     await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Explain a pin'}]]}));
     await page.getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
+    if(await page.evaluate(()=>window.__qaMicStarts)!==2)throw Error('A reply restarted the microphone');
+    await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Wait please'}]]}));
+    if(await page.evaluate(()=>window.__qaMicStarts)!==2)throw Error('Interruption restarted the microphone');
     await page.locator('#coach-live-toggle').click();
 
    }

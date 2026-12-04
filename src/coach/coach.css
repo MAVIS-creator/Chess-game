@@ -701,12 +701,7 @@ body.coach-mode #app {
 }
 #coach-live-toggle:hover { background: #0D6148; border-color: #0D6148; }
 #coach-live-toggle.is-active { background: #0B4A37; border-color: #0B4A37; }
-#coach-live-interrupt {
-  background: #FFFFFF;
-  color: #176DA5;
-  border: 1px solid #C3D5E1;
-}
-#coach-live-interrupt:hover { background: #E7F2F9; border-color: #176DA5; }
+
 .coach-live-control label {
   display: inline-flex;
   align-items: center;
@@ -1230,3 +1225,5 @@ body.coach-mode summary:focus-visible {
 .coach-bubble-actions button{min-height:36px;padding:6px 12px;border-radius:8px;background:#fff;border:1px solid #b5d5c6;color:#14694c;font-size:12px;font-weight:650;cursor:pointer}
 .coach-bubble p strong{font-weight:800;color:inherit}.coach-bubble p code{font-family:inherit;font-weight:700}
 .coach-audio-hint{font-size:12px;line-height:1.45;color:#405f70;margin:8px 0 4px}
+
+.coach-live-control #coach-live-toggle{flex:1}.coach-composer #coach-mic:disabled{opacity:.55;cursor:not-allowed}
