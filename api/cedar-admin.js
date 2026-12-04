@@ -270,7 +270,8 @@ export default async function handler(req,res) {
       if(!giftEmailEnabled())return sendJson(res,403,{error:"Transactional mail not configured"});
       if(!UUID.test(String(body.notificationId||"")))return sendJson(res,400,{error:"Invalid notification"});
       const result=await sendQueuedGiftEmail(db,body.notificationId);
-      return sendJson(res,result.emailStatus==="accepted"?200:409,result.emailStatus==="accepted"?{ok:true,...result}:{error:"Email status: "+result.emailStatus});
+      const submitted=["accepted","queued","sending"].includes(result.emailStatus);
+      return sendJson(res,submitted?200:409,submitted?{ok:true,...result}:{error:"Email status: "+result.emailStatus});
     }
     if(action==="staff_grant"||action==="staff_revoke"){
       if(!UUID.test(target)||!["moderator","support"].includes(body.role)||
