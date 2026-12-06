@@ -48,25 +48,13 @@ try{
    await page.waitForTimeout(180);
    if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32||await page.locator('.flat-board .flat-square').count()!==64||await page.locator('.flat-board-shell .flat-coordinate').count()!==16)throw Error('2D initial position is not ready');
     await page.getByRole('button',{name:'Open game options'}).click();await page.getByRole('button',{name:'↻ Flip board'}).click();if(await page.locator('.flat-square').first().getAttribute('data-square')!=='h1')throw Error('2D flip orientation');
+    const matchAppearance=page.getByRole('combobox',{name:'Appearance'});await matchAppearance.waitFor();await matchAppearance.selectOption('dark');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');await matchAppearance.selectOption('light');
     await page.getByRole('button',{name:'Close settings'}).click();
     await page.evaluate(()=>{const d=window.__WOODEN_CHESS_DEBUG__;for(const move of ['f2f3','e7e5','g2g4','d8h4'])if(!d.controller.applyUciMove(move))throw Error('Fixture move rejected');d.sync();});
     await page.locator('.cedar-match-result').waitFor();if(!await page.getByRole('button',{name:'Review with Cedar'}).isVisible())throw Error('Post-match Cedar review missing');const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
    }
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
-    const appearance=page.getByRole('combobox',{name:'Appearance'});await appearance.waitFor();
-    const square=page.locator('#coach-board .coach-square.light').first();
-    const beforeSquare=await square.evaluate(e=>getComputedStyle(e).backgroundColor);
-    await appearance.selectOption('dark');
-    if(await page.locator('html').getAttribute('data-cedar-theme')!=='dark')throw Error('Dark appearance not applied');
-    if(await page.locator('.coach-latest').evaluate(e=>getComputedStyle(e).backgroundColor)!=='rgb(25, 43, 36)')throw Error('Coach card did not adopt dark surface');
-    if(await square.evaluate(e=>getComputedStyle(e).backgroundColor)!==beforeSquare)throw Error('Appearance changed the chessboard squares');
-    if(await page.evaluate(()=>localStorage.getItem('cedar:appearance:v1'))!=='dark')throw Error('Appearance was not persisted');
-    await page.emulateMedia({colorScheme:'light'});await appearance.selectOption('auto');
-    await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
-    await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');
-    await appearance.selectOption('light');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
-    await page.emulateMedia({colorScheme:'light'});
     if(await page.locator('#coach-library-search, #coach-library-query, #coach-library').count())throw Error('Manual knowledge search is still visible');
     const tour=page.locator('#coach-tour-dialog');await tour.waitFor({timeout:100100});
     const visited=[];for(let i=0;i<10;i++){visited.push(await tour.locator('#coach-tour-title').textContent());await tour.locator('#coach-tour-next').click();}
@@ -85,6 +73,19 @@ try{
     if(!fits)throw Error('Coaching setup exceeds viewport');
     await setup.getByRole('button',{name:'Save preferences'}).click();
     await setup.waitFor({state:'hidden'});
+    const appearance=page.getByRole('combobox',{name:'Appearance'});await appearance.waitFor();
+    const square=page.locator('#coach-board .coach-square.light').first();
+    const beforeSquare=await square.evaluate(e=>getComputedStyle(e).backgroundColor);
+    await appearance.selectOption('dark');
+    if(await page.locator('html').getAttribute('data-cedar-theme')!=='dark')throw Error('Dark appearance not applied');
+    if(await page.locator('.coach-latest').evaluate(e=>getComputedStyle(e).backgroundColor)!=='rgb(25, 43, 36)')throw Error('Coach card did not adopt dark surface');
+    if(await square.evaluate(e=>getComputedStyle(e).backgroundColor)!==beforeSquare)throw Error('Appearance changed the chessboard squares');
+    if(await page.evaluate(()=>localStorage.getItem('cedar:appearance:v1'))!=='dark')throw Error('Appearance was not persisted');
+    await page.emulateMedia({colorScheme:'light'});await appearance.selectOption('auto');
+    await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
+    await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');
+    await appearance.selectOption('light');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
+    await page.emulateMedia({colorScheme:'light'});
     await page.locator('[data-open-import="pgn"]').click();
     for(const selector of ['#coach-import-pgn','#coach-export','#coach-import-fen','[data-open-import="chesscom"]','[data-import-tab="lichess"]']){
       const style=await page.locator(selector).evaluate(el=>({height:el.getBoundingClientRect().height,radius:parseFloat(getComputedStyle(el).borderRadius),cursor:getComputedStyle(el).cursor}));
