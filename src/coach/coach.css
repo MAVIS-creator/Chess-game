@@ -1257,3 +1257,28 @@ body.coach-mode summary:focus-visible {
   .coach-latest-text{max-height:6em}
   .coach-messages{max-height:55dvh;overflow:auto}
 }
+
+/* Approved Cedar Live Coach Bar: white surface, mint avatar, compact centered waveform. */
+.coach-board-side .coach-latest{background:#fff;border:0;border-radius:16px;box-shadow:none;padding:12px 14px;color:#294b40;margin-bottom:12px}
+.coach-latest .coach-latest-head{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.coach-live-avatar{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:#dcefe3;color:#28865f}
+.coach-live-avatar svg{width:21px;height:21px}
+.coach-latest-identity{flex:1;min-width:0;display:grid;gap:2px}
+.coach-latest-identity strong{font-size:13px;font-weight:650;color:#17241e;line-height:1.2}
+#coach-latest-state{color:#168052;font-size:11px;line-height:1.3}
+#coach-latest-toggle{display:grid;place-items:center;background:transparent;color:#426453;border:0;border-radius:8px;min-width:36px;min-height:36px;padding:8px}
+#coach-latest-toggle svg{width:17px;height:17px;transition:transform .15s}
+#coach-latest-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
+#coach-latest-body[hidden]{display:none!important}
+.coach-latest-text{font-size:13px;color:#294b40;line-height:1.6;margin-top:8px;max-height:8em}
+.coach-latest-wave{height:28px;display:flex;align-items:center;justify-content:center;gap:2px;margin:4px auto 0;max-width:180px;overflow:hidden}
+.coach-latest-wave i{display:block;width:2px;height:2px;flex:0 0 2px;border-radius:2px;background:#6ab68e;opacity:.7}
+.coach-latest[data-state="speaking"].has-wave .coach-latest-wave i{height:calc(2px + 25px * var(--wave-level,0));opacity:.85}
+.coach-latest[data-state="speaking"]:not(.has-wave) .coach-latest-wave i:nth-child(3n){height:7px}
+.coach-latest[data-state="listening"] .coach-live-avatar{outline:2px solid #82bca0;outline-offset:2px}
+.coach-latest-actions{display:flex;justify-content:center;gap:14px;margin-top:2px}
+.coach-latest-actions button{border:0;border-radius:6px;background:transparent;color:#287b57;font-size:11px;font-weight:650;padding:4px 8px;min-height:32px}
+.coach-latest-actions button:disabled{opacity:.45}
+.coach-latest-actions button:hover:not(:disabled),#coach-latest-toggle:hover{background:#edf5ef}
+@media(max-width:520px){.coach-board-side .coach-latest{padding:10px 12px}.coach-latest-text{max-height:6.4em}.coach-latest-actions button,#coach-latest-toggle{min-height:44px}}
+@media(prefers-reduced-motion:reduce){#coach-latest-toggle svg{transition:none}.coach-latest[data-state="speaking"].has-wave .coach-latest-wave i{height:4px}}
