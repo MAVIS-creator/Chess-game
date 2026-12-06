@@ -610,6 +610,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   const say = (text: string, requestedAt = performance.now(), replay = false, message?:Message) => {
     if(dead)return;
+    if(root.querySelector("#coach-tour-dialog[open]")){if(message)renderChat();return;}
     voiceEngaged=true;startVoicePreparation();
     const spoken=coachSpeechText(text,wantsExpressive());
     if(!spoken){if(message)renderChat();return;}
@@ -900,7 +901,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   };
   const disposeDrag=bindPieceDrag(byId("coach-board"),raw=>{
     const from=raw as Square,game=gameAt(),piece=game.get(from);
-    if(dead||variantView||importedReplay||!piece||piece.color!==game.turn()||game.isGameOver()||(coachedMatch&&(opponentBusy||practiceChecking||practicePaused||moves.length>=400||game.turn()!==(matchSide==="white"?"w":"b"))))return null;
+    if(dead||root.querySelector("#coach-tour-dialog[open]")||variantView||importedReplay||!piece||piece.color!==game.turn()||game.isGameOver()||(coachedMatch&&(opponentBusy||practiceChecking||practicePaused||moves.length>=400||game.turn()!==(matchSide==="white"?"w":"b"))))return null;
     const dragVersion=version,fen=game.fen(),targets=game.moves({square:from,verbose:true}).map(m=>m.to);
     return {targets,drop:rawTo=>{
       const to=rawTo as Square;
@@ -1740,7 +1741,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     setupStatus.textContent = "";
     if (!setup.open) setup.showModal();
   };
-  const tour=mountCoachTour(root,playerId,openSetup);
+  const tour=mountCoachTour(root,playerId,openSetup,()=>{if(liveVoice?.active){liveVoice.interrupt();liveVoice.stop();}if(recognition){const r=recognition;recognition=null;r.onresult=null;r.onerror=null;r.onend=null;try{r.stop();}catch{}}stopReadAloud();});
   const startOnboarding=()=>{if(dead||setup.open||tour.open)return;if(tour.completed)openSetup();else tour.start();};
   byId("coach-tour-open").addEventListener("click",()=>{if(!setup.open)tour.start();});
   byId("coach-setup").addEventListener("click", openSetup);
