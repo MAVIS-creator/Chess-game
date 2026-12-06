@@ -66,7 +66,20 @@ try{
    if(view==='coach'){
     if(await page.locator('#coach-library-search, #coach-library-query, #coach-library').count())throw Error('Manual knowledge search is still visible');
     const tour=page.locator('#coach-tour-dialog');await tour.waitFor({timeout:100100});
-    const visited=[];for(let i=0;i<10;i++){visited.push(await tour.locator('#coach-tour-title').textContent());await tour.locator('#coach-tour-next').click();}
+    const visited=[];for(let i=0;i<10;i++){
+      visited.push(await tour.locator('#coach-tour-title').textContent());
+      if(await page.locator('.coach-tour-highlight').count()!==1)throw Error('Tour must highlight exactly one interface target');
+      if(await tour.evaluate(e=>e.matches(':modal')))throw Error('Tour obscures the whole interface with a modal');
+      if(i===1){
+        const before=await page.locator('#coach-ply').textContent();
+        if(await tour.locator('.coach-tour-demo-square').count()!==64)throw Error('Sample board does not have 64 squares');
+        await tour.locator('#coach-tour-demo-next').click();
+        if(await tour.locator('.coach-tour-demo-board .coach-move-arrow').getAttribute('data-to')!=='e4')throw Error('Sample arrow missing');
+        if(await page.locator('#coach-ply').textContent()!==before)throw Error('Tutorial modified the actual game');
+        await tour.locator('#coach-tour-mute').click();if(await tour.locator('#coach-tour-mute').getAttribute('aria-pressed')!=='true')throw Error('Narration mute not applied');
+      }
+      await tour.locator('#coach-tour-next').click();
+    }
     if(!visited.includes('Import from Chess.com')||!visited.includes('Import from Lichess'))throw Error('Import tutorials missing');
     const setup=page.getByRole('dialog',{name:'Set up your coach'});
     await setup.waitFor({timeout:10000});
