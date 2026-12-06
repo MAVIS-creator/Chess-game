@@ -99,7 +99,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
-    '<section class="coach-latest" aria-label="Latest Cedar reply"><div class="coach-latest-head"><strong>✦ Cedar AI · Latest reply</strong><button id="coach-latest-listen" type="button">Listen</button><button id="coach-latest-chat" type="button">Chat</button></div><div id="coach-latest-text" class="coach-latest-text" tabindex="0"></div></section>',
+    '<section class="coach-latest" aria-label="Cedar Live Coach" data-state="idle"><div class="coach-latest-head"><span class="coach-live-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 10v4M6 7v10M9 4v16M12 8v8M15 5v14M18 9v6M21 11v2"/></svg></span><div class="coach-latest-identity"><strong>Cedar AI</strong><span id="coach-latest-state" role="status">Ready to coach</span></div><button id="coach-latest-toggle" type="button" aria-label="Collapse Cedar reply" aria-expanded="true" aria-controls="coach-latest-body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="coach-latest-body"><div id="coach-latest-text" class="coach-latest-text" tabindex="0"></div><div class="coach-latest-wave" aria-hidden="true">'+Array.from({length:32},()=>'<i></i>').join("")+'</div><div class="coach-latest-actions"><button id="coach-latest-listen" type="button">Listen</button><button id="coach-latest-chat" type="button">Chat</button></div></div></section>',
     '<section id="coach-lesson" class="coach-guided coach-lesson" aria-labelledby="coach-lesson-title" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text" role="status"></p><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div><div id="coach-lesson-variant" hidden><button id="coach-variant-toggle" type="button" aria-pressed="false">Explore suggested line</button><div id="coach-variant-controls" hidden><small>Preview on the main board · original game unchanged</small><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div></div></section>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div><p id="coach-arrow-note" class="coach-arrow-note" role="status" hidden></p>',
     '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Analysis ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div><details class="coach-scout-panel"><summary>♜ Tournament preparation · Opponent analysis</summary><section id="coach-tournament-lab" class="coach-scout-content"></section></details>',
@@ -526,10 +526,20 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     });
     container.scrollTop = container.scrollHeight;
     const latest=[...messages].reverse().find(m=>m.role==="coach");
-    byId("coach-latest-text").textContent=latest?.text||"Ask Cedar about your position.";
+    const latestText=byId("coach-latest-text");const nextText=latest?.text||"Ask Cedar about your position.";
+    if(latestText.textContent!==nextText){latestText.textContent=nextText;latestText.scrollTop=0;setCoachCollapsed(false);}
     byId<HTMLButtonElement>("coach-latest-listen").disabled=!latest;
     persistSaved();
   };
+  const liveCard=byId("coach-latest-state").closest<HTMLElement>(".coach-latest")!;
+  const waveBars=Array.from(liveCard.querySelectorAll<HTMLElement>(".coach-latest-wave i"));
+  const paintWave=(levels:number[])=>{if(dead)return;liveCard.classList.toggle("has-wave",levels.length>0);waveBars.forEach((bar,i)=>bar.style.setProperty("--wave-level",String(levels[i]??0)));};
+  const coachState=(state:"idle"|"thinking"|"preparing"|"listening"|"speaking")=>{
+    if(dead)return;liveCard.dataset.state=state;byId("coach-latest-state").textContent={idle:"Ready to coach",thinking:"Thinking…",preparing:"Preparing voice…",listening:"Listening to you",speaking:"Speaking naturally"}[state];
+    if(state!=="speaking")paintWave([]);
+  };
+  const setCoachCollapsed=(collapsed:boolean)=>{byId("coach-latest-body").hidden=collapsed;const toggle=byId("coach-latest-toggle");toggle.setAttribute("aria-expanded",String(!collapsed));toggle.setAttribute("aria-label",collapsed?"Expand Cedar reply":"Collapse Cedar reply");};
+  byId("coach-latest-toggle").onclick=()=>setCoachCollapsed(!byId("coach-latest-body").hidden);
   byId("coach-latest-listen").onclick=()=>{const latest=[...messages].reverse().find(m=>m.role==="coach");if(latest)say(latest.text,performance.now(),true);};
   byId("coach-latest-chat").onclick=()=>{const input=byId<HTMLInputElement>("coach-question");input.scrollIntoView({block:"center"});input.focus({preventScroll:true});};
   const cleanSpeech=displayCoachText;
@@ -543,15 +553,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       || available.find(v => v.lang.startsWith("en"));
     if (voice) utterance.voice = voice;
     utterance.rate = 1.02;
-    utterance.onend=()=>{if(!dead&&!readAloudTurn)audioStatus.textContent="Playback complete";};
-    utterance.onerror=()=>{if(!dead&&!readAloudTurn)audioStatus.textContent="Audio interrupted or blocked. Tap Listen on the message to replay.";};
-    try{window.speechSynthesis.speak(utterance);}catch{audioStatus.textContent="Audio blocked. Tap Listen to replay."; }
+    utterance.onstart=()=>coachState("speaking");
+    utterance.onend=()=>{if(!dead&&!readAloudTurn){audioStatus.textContent="Playback complete";coachState("idle");}};
+    utterance.onerror=()=>{if(!dead&&!readAloudTurn){audioStatus.textContent="Audio interrupted or blocked. Tap Listen on the message to replay.";coachState("idle");}};
+    try{window.speechSynthesis.speak(utterance);}catch{audioStatus.textContent="Audio blocked. Tap Listen to replay.";coachState("idle"); }
   };
   const stopReadAloud = (clearNotes=true) => {
     if(clearNotes){pendingNotes.length=0;if(noteTimer!==null)window.clearTimeout(noteTimer);noteTimer=null;}
     readAloudTurn?.abort();
     readAloudTurn = null;
-    window.speechSynthesis?.cancel();
+    window.speechSynthesis?.cancel();coachState("idle");
   };
   const audioStatus = byId("coach-audio-status");
   const startExpressivePreparation = () => {
@@ -593,6 +604,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if(!spoken)return;
     if (liveVoice?.active) { if(replay){pendingNotes.length=0;} liveVoice.speakReply(spoken); return; }
     stopReadAloud(replay);
+    coachState("preparing");
     delete audioStatus.dataset.firstPlaybackMs;
     delete audioStatus.dataset.voiceMode;
     if (!voiceReady) {
@@ -605,17 +617,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     audioStatus.textContent = "Generating audio…";
     void speakNeural(spoken, turn.signal, voicePreference(), (mode) => {
       if (readAloudTurn !== turn) return;
-      audioStatus.dataset.voiceMode = mode;
+      coachState("speaking");audioStatus.dataset.voiceMode = mode;
       audioStatus.dataset.firstPlaybackMs = String(Math.round(performance.now() - requestedAt));
       audioStatus.textContent = mode === "expressive" ? "Enhanced voice connected" : "Standard voice connected";
-    }).then(() => {
-      if (readAloudTurn === turn) audioStatus.textContent = "Playback complete";
+    },levels=>{if(readAloudTurn===turn&&!turn.signal.aborted)paintWave(levels);}).then(() => {
+      if (readAloudTurn === turn) {audioStatus.textContent = "Playback complete";coachState("idle");}
     }).catch(error => {
       if (turn.signal.aborted || readAloudTurn !== turn) return;
       if (error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       const started = error instanceof NeuralVoiceError && error.played;
       audioStatus.textContent = started ? "Playback stopped" : "Using device speech";
-      if (!started) sayOnDevice(text);
+      if (!started) sayOnDevice(text);else coachState("idle");
     }).finally(() => { if (readAloudTurn === turn) readAloudTurn = null; });
   };
   byId("coach-replay-voice").addEventListener("click", () => {
@@ -1167,7 +1179,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     }
     const queryFen = gameAt().fen();
     const queryVersion = version;
-    chatBusy = true;
+    chatBusy = true;coachState("thinking");
     byId<HTMLButtonElement>("coach-send").disabled = true;
     const abort=new AbortController();activeQuestion=abort;
     const cancel=()=>abort.abort();signal?.addEventListener("abort",cancel,{once:true});
@@ -1256,7 +1268,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if(timer!==undefined)window.clearTimeout(timer);
       signal?.removeEventListener("abort",cancel);
       if(batchAbort===abort){batchAbort=null;if(!dead)byId("coach-batch-cancel").hidden=true;}
-      if(activeQuestion===abort){activeQuestion=null;chatBusy=false;if(!dead){byId<HTMLButtonElement>("coach-send").disabled=false;void refreshAccount();}}
+      if(activeQuestion===abort){activeQuestion=null;chatBusy=false;if(!dead){if(liveCard.dataset.state==="thinking")coachState(liveVoice?.active?"listening":"idle");byId<HTMLButtonElement>("coach-send").disabled=false;void refreshAccount();}}
     }
   };
 
@@ -1275,12 +1287,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const statusNode = byId("coach-live-status");
       label.textContent = active ? "End Live Talk" : "Start Live Talk";
       statusNode.textContent = status;
+      coachState(!active?"idle":/^Speaking/i.test(status)?"speaking":/^Preparing/i.test(status)?"preparing":/^Thinking/i.test(status)?"thinking":/^Listening/i.test(status)?"listening":"idle");
       byId("coach-live-toggle").classList.toggle("is-active", active);
       const mic=byId<HTMLButtonElement>("coach-mic");mic.disabled=active;mic.title=active?"Live Talk is already listening":"Dictate one question";
     },
     () => voiceReady ? (text, signal) => speakNeural(text, signal, voicePreference(),mode=>{
-      if(!signal.aborted){byId("coach-live-status").textContent=mode==="expressive"?"Speaking · Chatterbox":"Speaking · Kokoro";audioStatus.dataset.voiceMode=mode;}
-    }).catch(error => {
+      if(!signal.aborted){coachState("speaking");byId("coach-live-status").textContent=mode==="expressive"?"Speaking · Chatterbox":"Speaking · Kokoro";audioStatus.dataset.voiceMode=mode;}
+    },levels=>{if(!signal.aborted)paintWave(levels);}).catch(error => {
       if (!signal.aborted && error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       throw error;
     }) : null,
