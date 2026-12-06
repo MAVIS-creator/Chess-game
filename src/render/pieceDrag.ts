@@ -13,6 +13,7 @@ export function bindPieceDrag(board:HTMLElement,offer:(from:string)=>DragOffer|n
  }
  board.addEventListener("pointerdown",e=>{
   if(active||!e.isPrimary||e.button!==0)return;
+  suppressUntil=0;
   const cell=(e.target as Element)?.closest<HTMLElement>("button[data-square]");
   if(!cell||!board.contains(cell)||!cell.dataset.square)return;
   const slot=cell.querySelector<HTMLElement>(".flat-piece-slot");if(!slot?.firstElementChild)return;
@@ -35,7 +36,7 @@ export function bindPieceDrag(board:HTMLElement,offer:(from:string)=>DragOffer|n
  },{...options,passive:false});
  window.addEventListener("pointerup",e=>{
   const a=active;if(!a||e.pointerId!==a.id)return;
-  const to=a.ghost?squareAt(e.clientX,e.clientY)?.dataset.square:undefined;
+  const to=a.ghost&&a.cell.isConnected?squareAt(e.clientX,e.clientY)?.dataset.square:undefined;
   if(a.ghost){suppressUntil=performance.now()+400;e.preventDefault();}
   clear();
   if(to&&to!==a.from&&a.offer.targets.includes(to))a.offer.drop(to);
