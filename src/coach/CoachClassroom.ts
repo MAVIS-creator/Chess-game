@@ -1198,6 +1198,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if(signal?.aborted)abort.abort();
     const current=()=>!dead&&!abort.signal.aborted&&generation===conversationGeneration;
     let timer:number|undefined,review:GameReview|null=null;
+    let incremental=false,streamMessage:Message|null=null;
     const fallback=async()=>{
       if(!current())return;
       if(review){reply(reviewSummary(review,importedHeaders.Result),requestedAt);return;}
@@ -1228,7 +1229,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           level:automaticLevel?estimatedLevel:level,style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
           assistedPractice:coachedMatch,autoCoaching:automaticLevel||automaticStyle,
           expressiveVoice:Boolean(wantsExpressive()&&(liveVoice?.active||voiceEngaged)&&voiceReady&&expressiveReady),
-          voiceConversation:true,
+          voiceConversation:true,streamReply:true,
           studentColour,modelKey:routeModel(),reasoningEffort:reasoningFor(q),requestKey:crypto.randomUUID(),
           recentMoves:moves.slice(Math.max(0,ply-24),ply),bestMove:best?best.from+best.to:null,dialogue:context,
           gameContext:{initialFen:fens[0],moves:moves.slice(0,400),ply,headers:importedHeaders},
@@ -1237,7 +1238,92 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       });
       if(!current())return;
       if(response.ok){
-        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[];boardAction?:{fen:string;uci:string}};
+        type CoachAnswer={answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[];boardAction?:{fen:string;uci:string}};
+        let result:CoachAnswer;
+        if(response.headers.get("content-type")?.includes("application/x-ndjson")&&response.body){
+          incremental=true;
+          const reader=response.body.getReader(),decoder=new TextDecoder();
+          const playback=new AbortController();let liveSession:ReturnType<CoachLiveVoice["beginProgressive"]>=null;
+          const streamSignal=AbortSignal.any([abort.signal,playback.signal]);
+          let pending="",prefix="",visible="",final:CoachAnswer|null=null,early=false,deviceOnly=!voiceReady;
+          let queue=Promise.resolve();
+          const reveal=(part:string)=>{
+            if(!current()||streamSignal.aborted)return;
+            visible=(visible+" "+cleanSpeech(part)).trim();
+            if(!streamMessage){streamMessage={role:"coach",text:visible};messages.push(streamMessage);}
+            else streamMessage.text=visible;
+            renderChat();
+          };
+          const playDevice=(text:string,onStart:()=>void)=>new Promise<void>(resolve=>{
+            if(streamSignal.aborted||!("speechSynthesis" in window)){resolve();return;}
+            const u=new SpeechSynthesisUtterance(coachSpeechText(text));u.lang="en-US";u.rate=1.02;
+            const voices=window.speechSynthesis.getVoices();u.voice=voices.find(v=>/^(en)/i.test(v.lang)&&/Samantha|Jenny|Aria|Zira|Victoria|female/i.test(v.name))||voices.find(v=>/^en/i.test(v.lang))||null;
+            let ended=false;let timeout:number;
+            const finish=()=>{if(ended)return;ended=true;window.clearTimeout(timeout);streamSignal.removeEventListener("abort",cancel);u.onstart=null;u.onend=null;u.onerror=null;resolve();};
+            const cancel=()=>{window.speechSynthesis.cancel();finish();};
+            timeout=window.setTimeout(cancel,45000);
+            u.onstart=()=>{if(!streamSignal.aborted)onStart();};u.onend=finish;u.onerror=finish;
+            streamSignal.addEventListener("abort",cancel,{once:true});
+            try{window.speechSynthesis.speak(u);}catch{finish();}
+          });
+          const enqueue=(part:string)=>{
+            if(!part.trim())return;
+            queue=queue.then(async()=>{
+              if(!current()||streamSignal.aborted)return;
+              liveSession?.segment(part);
+              coachState("preparing");let revealed=false;
+              const show=()=>{if(!revealed){revealed=true;reveal(part);}};
+              const started=()=>{if(!current()||streamSignal.aborted)return;coachState("speaking");show();};
+              if(!byId<HTMLInputElement>("coach-sync-caption").checked)show();
+              const limit=window.setTimeout(show,6000);
+              try{
+                if(deviceOnly)await playDevice(part,started);
+                else{
+                  try{await speakNeural(coachSpeechText(part,wantsExpressive()),streamSignal,voicePreference(),()=>started(),levels=>{if(!streamSignal.aborted)paintWave(levels);});}
+                  catch(error){if(streamSignal.aborted)return;if(error instanceof NeuralVoiceError&&error.played)return;deviceOnly=true;await playDevice(part,started);}
+                }
+              }finally{window.clearTimeout(limit);show();}
+            });
+          };
+          const row=(line:string)=>{
+            if(!line.trim())return;
+            const event=JSON.parse(line);
+            if(event.type==="error")throw Error(event.code||"Coach stream failed");
+            if(event.type==="sentence"&&typeof event.text==="string"&&!early&&current()){
+              prefix=(prefix+" "+event.text).trim();
+              // Start one useful sentence early; avoid spending a voice reservation on tiny fragments.
+              if(prefix.length>=24&&prefix.length<=580){
+                early=true;liveSession=liveVoice?.beginProgressive()||null;
+                if(liveSession)liveSession.signal.addEventListener("abort",()=>playback.abort(),{once:true});
+                readAloudTurn=playback;enqueue(prefix);
+              }
+            }else if(event.type==="done")final=event as CoachAnswer;
+          };
+          try{
+            while(true){const {value,done}=await reader.read();if(done)break;pending+=decoder.decode(value,{stream:true});if(pending.length>65536)throw Error("Coach stream too large");let i;while((i=pending.indexOf("\n"))>=0){row(pending.slice(0,i));pending=pending.slice(i+1);}}
+            pending+=decoder.decode();if(pending.trim())row(pending);
+            const complete=final as CoachAnswer|null;if(!complete?.answer||!current())throw Error("Incomplete coach stream");
+            result=complete;
+            if(timer!==undefined){window.clearTimeout(timer);timer=undefined;}
+            if(early){
+              const canonical=complete.answer.trim().replace(/\s+/g," "),spokenPrefix=prefix.trim().replace(/\s+/g," ");
+              if(canonical.startsWith(spokenPrefix))enqueue(canonical.slice(spokenPrefix.length).trim());
+              await queue;
+              if(!current()||streamSignal.aborted)return;
+              if(!streamMessage){streamMessage={role:"coach",text:cleanSpeech(complete.answer)};messages.push(streamMessage);}else streamMessage.text=cleanSpeech(complete.answer);
+              if(complete.boardAction?.fen===gameAt().fen()&&legalMoveFromUci(complete.boardAction.fen,complete.boardAction.uci))boardActions.set(streamMessage,complete.boardAction);
+              renderChat();
+              if(complete.examples?.length)showTeachingExamples(complete.examples);
+              turnStatus().textContent="Online coach";
+              return;
+            }
+          }finally{
+            playback.abort();await reader.cancel().catch(()=>{});reader.releaseLock();
+            if(readAloudTurn===playback)readAloudTurn=null;
+            liveSession?.finish();
+            if(early&&!dead&&!abort.signal.aborted&&!liveVoice?.active)coachState("idle");
+          }
+        }else result=await response.json() as CoachAnswer;
         if(!current())return;
         if(typeof result.answer==="string"&&result.answer.trim()){
           if(queryVersion!==version&&intent==="position"){
@@ -1272,6 +1358,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       await fallback();
     }catch{
       if(!dead&&generation===conversationGeneration&&activeQuestion===abort&&!signal?.aborted){
+        if(incremental){if(streamMessage){streamMessage.text+="\n[Response interrupted before completion.]";renderChat();}turnStatus().textContent="Online response interrupted. Ask again when ready.";return;}
         // A timed-out online response must not be silently dropped.
         if(abort.signal.aborted){turnStatus().textContent="Online request timed out. Your question remains in the chat.";reply("I couldn’t finish the online response in time. Ask again, or select a local position review.",requestedAt);}
         else{turnStatus().textContent="Connection interrupted · local coaching";await fallback();}
