@@ -1,13 +1,13 @@
 /* Cedar Public — unified white/emerald/blue site matching cedar-site-shell.css */
 body:has(.cedar-public-site) {
-  color-scheme: light;
-  background: #F5F8FA !important;
-  color: #183747 !important;
+  color-scheme: var(--cedar-scheme, light);
+  background: var(--cedar-tone-canvas, #F5F8FA) !important;
+  color: var(--cedar-tone-ink, #183747) !important;
   overflow-y: auto;
 }
 body:has(.cedar-public-site) #app {
   min-height: 100dvh;
-  background: #F5F8FA !important;
+  background: var(--cedar-tone-canvas, #F5F8FA) !important;
 }
 
 .cedar-public-site,
@@ -19,7 +19,7 @@ body:has(.cedar-public-site) #app {
   --cedar-blue: #176DA5;
   --cedar-ink: #183747;
   --cedar-text: #45616f;
-  --cedar-border: #DCE6ED;
+  --cedar-border: var(--cedar-tone-border, #DCE6ED);
   min-height: 100dvh;
   color: var(--cedar-ink);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -44,8 +44,8 @@ body:has(.cedar-public-site) #app {
   left: 12px;
   top: -120px;
   z-index: 100;
-  background: #FFFFFF;
-  color: #183747;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  color: var(--cedar-tone-ink, #183747);
   border: 2px solid #176DA5;
   border-radius: 8px;
   padding: 8px 14px;
@@ -73,8 +73,8 @@ body:has(.cedar-public-site) #app {
   gap: 8px;
   padding: 5px 11px;
   border-radius: 999px;
-  background: #E6F4EF;
-  color: #0B4A37;
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  color: var(--cedar-tone-green-text, #0B4A37);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -93,17 +93,17 @@ body:has(.cedar-public-site) #app {
   letter-spacing: -0.025em;
   line-height: 1.12;
   font-weight: 700;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 16px 0 14px;
 }
 .cedar-public-hero h1 em {
   font-style: normal;
-  color: #13795B;
+  color: var(--cedar-tone-green-text, #13795B);
 }
 .cedar-public-hero-copy > p {
   font-size: clamp(15px, 1.25vw, 17px);
   line-height: 1.65;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   max-width: 58ch;
   margin: 0 0 24px;
 }
@@ -139,28 +139,28 @@ body:has(.cedar-public-site) #app {
   border-color: #0D6148;
 }
 .cedar-public-secondary {
-  background: #FFFFFF;
-  color: #176DA5 !important;
-  border-color: #C3D5E1;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  color: var(--cedar-tone-blue-text, #176DA5) !important;
+  border-color: var(--cedar-tone-border-strong, #C3D5E1);
 }
 .cedar-public-secondary:hover {
-  background: #E7F2F9;
+  background: var(--cedar-tone-blue-soft, #E7F2F9);
   border-color: #176DA5;
 }
 .cedar-public-benefits {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   font-size: 13px;
   font-weight: 600;
 }
 
 .cedar-public-visual {
   padding: clamp(14px, 2vw, 22px);
-  border: 1px solid #DCE6ED;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 16px;
-  background: #FFFFFF;
+  background: var(--cedar-tone-surface, #FFFFFF);
   box-shadow: 0 4px 16px rgba(24, 55, 71, 0.06);
   min-width: 0;
 }
@@ -208,13 +208,13 @@ body:has(.cedar-public-site) #app {
   gap: 10px;
   margin-top: 14px;
   font-size: 12.5px;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   font-weight: 600;
   flex-wrap: wrap;
 }
 .cedar-public-preview-note {
-  color: #0E476E;
-  background: #E7F2F9;
+  color: var(--cedar-tone-blue-text, #0E476E);
+  background: var(--cedar-tone-blue-soft, #E7F2F9);
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 12px;
@@ -225,7 +225,7 @@ body:has(.cedar-public-site) #app {
   width: min(1200px, calc(100% - 32px));
   margin: 0 auto;
   padding: clamp(32px, 4.5vw, 56px) 0;
-  border-top: 1px solid #DCE6ED;
+  border-top: 1px solid var(--cedar-tone-border, #DCE6ED);
 }
 .cedar-public-section-intro {
   max-width: 680px;
@@ -239,7 +239,7 @@ body:has(.cedar-public-site) #app {
   font-size: clamp(1.5rem, 2.6vw, 2rem);
   font-family: Inter, system-ui, sans-serif;
   letter-spacing: -0.015em;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   line-height: 1.2;
   font-weight: 700;
   margin: 12px 0 8px;
@@ -248,7 +248,7 @@ body:has(.cedar-public-site) #app {
 .cedar-public-plan-section p,
 .cedar-public-contact p,
 .cedar-public-updates p {
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   line-height: 1.65;
   font-size: 14.5px;
   margin: 0 0 14px;
@@ -260,8 +260,8 @@ body:has(.cedar-public-site) #app {
   gap: 14px;
 }
 .cedar-public-feature {
-  background: #FFFFFF;
-  border: 1px solid #DCE6ED;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 12px;
   padding: 20px;
   box-shadow: 0 1px 3px rgba(24, 55, 71, 0.05);
@@ -275,38 +275,38 @@ body:has(.cedar-public-site) #app {
   display: grid;
   place-items: center;
   font-size: 22px;
-  color: #13795B;
-  background: #E6F4EF;
+  color: var(--cedar-tone-green-text, #13795B);
+  background: var(--cedar-tone-green-soft, #E6F4EF);
   border-radius: 10px;
 }
 .cedar-feature-icon.blue {
-  background: #E7F2F9;
-  color: #176DA5;
+  background: var(--cedar-tone-blue-soft, #E7F2F9);
+  color: var(--cedar-tone-blue-text, #176DA5);
 }
 .cedar-public-feature h3 {
   font-size: 15.5px;
   font-weight: 700;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 14px 0 6px;
 }
 .cedar-public-feature p {
   font-size: 13.5px;
   line-height: 1.6;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   margin: 0 0 14px;
   flex: 1;
 }
 .cedar-feature-link {
   display: inline-block;
-  color: #176DA5;
+  color: var(--cedar-tone-blue-text, #176DA5);
   font-weight: 600;
   font-size: 13.5px;
 }
 .cedar-feature-link:hover { text-decoration: underline; }
 
 .cedar-public-steps-section {
-  background: #FFFFFF;
-  border: 1px solid #DCE6ED;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 16px;
   padding: clamp(24px, 3.5vw, 40px);
   margin-bottom: 24px;
@@ -317,8 +317,8 @@ body:has(.cedar-public-site) #app {
   gap: 16px;
 }
 .cedar-public-step-grid > div {
-  background: #F5F8FA;
-  border: 1px solid #DCE6ED;
+  background: var(--cedar-tone-canvas, #F5F8FA);
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 12px;
   padding: 20px;
 }
@@ -326,16 +326,16 @@ body:has(.cedar-public-site) #app {
   font-weight: 700;
   font-size: 1.25rem;
   font-family: var(--cedar-mono-font, ui-monospace, monospace);
-  color: #13795B;
+  color: var(--cedar-tone-green-text, #13795B);
 }
 .cedar-public-step-grid h3 {
   font-size: 15px;
   font-weight: 700;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 10px 0 6px;
 }
 .cedar-public-step-grid p {
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   line-height: 1.6;
   font-size: 13.5px;
   margin: 0;
@@ -348,8 +348,8 @@ body:has(.cedar-public-site) #app {
   align-items: center;
 }
 .cedar-public-plan-preview {
-  background: #E6F4EF;
-  border: 1px solid #C2E2D4;
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  border: 1px solid var(--cedar-tone-border, #C2E2D4);
   border-radius: 12px;
   padding: 22px;
   display: grid;
@@ -357,13 +357,13 @@ body:has(.cedar-public-site) #app {
   gap: 10px;
 }
 .cedar-public-plan-preview strong {
-  color: #0B4A37;
+  color: var(--cedar-tone-green-text, #0B4A37);
   font-size: 17px;
   font-weight: 700;
 }
 .cedar-public-plan-preview span {
   font-size: 13.5px;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
 }
 
 .cedar-public-learning-links {
@@ -373,9 +373,9 @@ body:has(.cedar-public-site) #app {
 }
 .cedar-public-learning-links a {
   padding: 14px 16px;
-  border: 1px solid #DCE6ED;
-  background: #FFFFFF;
-  color: #176DA5;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
+  background: var(--cedar-tone-surface, #FFFFFF);
+  color: var(--cedar-tone-blue-text, #176DA5);
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
@@ -383,10 +383,10 @@ body:has(.cedar-public-site) #app {
 }
 .cedar-public-learning-links a:hover {
   border-color: #176DA5;
-  background: #E7F2F9;
+  background: var(--cedar-tone-blue-soft, #E7F2F9);
 }
 
-.cedar-public-updates { border-top: 1px solid #DCE6ED; }
+.cedar-public-updates { border-top: 1px solid var(--cedar-tone-border, #DCE6ED); }
 .cedar-public-updates .cedar-public-secondary {
   display: inline-flex;
   margin: 4px 8px 4px 0;
@@ -415,12 +415,12 @@ body:has(.cedar-public-site) #app {
 }
 .cedar-public-contact .cedar-public-secondary {
   flex-shrink: 0;
-  background: #FFFFFF;
+  background: var(--cedar-tone-surface, #FFFFFF);
   border-color: #FFFFFF;
-  color: #0B4A37 !important;
+  color: var(--cedar-tone-green-text, #0B4A37) !important;
 }
 .cedar-public-contact .cedar-public-secondary:hover {
-  background: #E6F4EF;
+  background: var(--cedar-tone-green-soft, #E6F4EF);
 }
 
 /* Auth & Recovery pages */
@@ -441,12 +441,12 @@ body:has(.cedar-public-site) #app {
   letter-spacing: -0.02em;
   font-weight: 700;
   margin: 14px 0 12px;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
 }
 .cedar-public-auth-intro > p {
   font-size: 15px;
   line-height: 1.65;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   max-width: 52ch;
   margin: 0 0 22px;
 }
@@ -457,7 +457,7 @@ body:has(.cedar-public-site) #app {
   column-gap: 12px;
   align-items: center;
   padding: 10px 0;
-  border-bottom: 1px solid #DCE6ED;
+  border-bottom: 1px solid var(--cedar-tone-border, #DCE6ED);
 }
 .cedar-public-auth-points > div > span {
   grid-row: span 2;
@@ -466,23 +466,23 @@ body:has(.cedar-public-site) #app {
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  background: #E6F4EF;
-  color: #13795B;
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  color: var(--cedar-tone-green-text, #13795B);
   font-size: 19px;
 }
 .cedar-public-auth-points strong {
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   font-size: 13.5px;
   font-weight: 700;
 }
 .cedar-public-auth-points small {
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   font-size: 12.5px;
   margin-top: 2px;
 }
 .cedar-public-auth-home {
   display: inline-block;
-  color: #176DA5 !important;
+  color: var(--cedar-tone-blue-text, #176DA5) !important;
   font-size: 13.5px;
   font-weight: 600;
   margin-top: 22px;
@@ -491,34 +491,34 @@ body:has(.cedar-public-site) #app {
 
 .cedar-public-auth-card {
   padding: clamp(22px, 3vw, 32px);
-  border: 1px solid #DCE6ED;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 14px;
-  background: #FFFFFF;
+  background: var(--cedar-tone-surface, #FFFFFF);
   box-shadow: 0 4px 16px rgba(24, 55, 71, 0.06);
   min-width: 0;
 }
 .cedar-public-auth-heading > span {
   font-size: 11px;
   letter-spacing: 0.08em;
-  color: #13795B;
+  color: var(--cedar-tone-green-text, #13795B);
   font-weight: 700;
 }
 .cedar-public-auth-heading h2 {
   font-size: clamp(1.35rem, 2.3vw, 1.75rem);
   font-weight: 700;
   letter-spacing: -0.015em;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   line-height: 1.2;
   margin: 8px 0;
 }
 .cedar-public-auth-heading p {
   font-size: 13.5px;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   margin: 0 0 18px;
 }
 .cedar-public-auth-heading a {
   font-weight: 600;
-  color: #176DA5;
+  color: var(--cedar-tone-blue-text, #176DA5);
   text-decoration: underline;
 }
 .cedar-public-auth-form {
@@ -528,16 +528,16 @@ body:has(.cedar-public-site) #app {
 .cedar-public-auth-form label {
   font-size: 13px;
   font-weight: 600;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin-top: 8px;
 }
 .cedar-public-input {
   width: 100%;
   height: 44px;
   border-radius: 8px;
-  border: 1px solid #C3D5E1;
-  color: #183747;
-  background: #FFFFFF;
+  border: 1px solid var(--cedar-tone-border-strong, #C3D5E1);
+  color: var(--cedar-tone-ink, #183747);
+  background: var(--cedar-tone-surface, #FFFFFF);
   padding: 10px 12px;
   font-size: 14px;
 }
@@ -550,7 +550,7 @@ body:has(.cedar-public-site) #app {
   padding: 4px 0;
   font-size: 13px;
   font-weight: 600;
-  color: #176DA5;
+  color: var(--cedar-tone-blue-text, #176DA5);
 }
 .cedar-public-form-help a:hover { text-decoration: underline; }
 .cedar-public-form-submit {
@@ -581,18 +581,18 @@ body:has(.cedar-public-site) #app {
   margin: 6px 0 0;
 }
 .cedar-public-auth-error {
-  color: #991B1B;
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
+  color: var(--cedar-tone-danger-text, #991B1B);
+  background: var(--cedar-tone-danger-soft, #FEF2F2);
+  border: 1px solid var(--cedar-tone-danger-border, #FECACA);
 }
 .cedar-public-auth-success {
-  color: #0B4A37;
-  background: #E6F4EF;
-  border: 1px solid #B6DFCE;
+  color: var(--cedar-tone-green-text, #0B4A37);
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  border: 1px solid var(--cedar-tone-border, #B6DFCE);
 }
 .cedar-public-auth-footnote {
   font-size: 12.5px;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
   line-height: 1.55;
   margin: 14px 0 0;
 }
@@ -606,19 +606,19 @@ body:has(.cedar-public-site) #app {
 .cedar-access-error section {
   width: min(100%, 540px);
   padding: clamp(22px, 4vw, 36px);
-  background: #FFFFFF;
-  border: 1px solid #DCE6ED;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 14px;
   box-shadow: 0 4px 16px rgba(24, 55, 71, 0.06);
 }
 .cedar-access-error h1 {
   font: 700 clamp(1.5rem, 4vw, 2rem)/1.2 Inter, system-ui, sans-serif;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 14px 0 10px;
 }
 .cedar-access-error p {
   font: 400 15px/1.65 Inter, system-ui, sans-serif;
-  color: #45616f;
+  color: var(--cedar-tone-muted, #45616f);
 }
 .cedar-access-actions {
   display: grid;
