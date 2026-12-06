@@ -1282,3 +1282,6 @@ body.coach-mode summary:focus-visible {
 .coach-latest-actions button:hover:not(:disabled),#coach-latest-toggle:hover{background:#edf5ef}
 @media(max-width:520px){.coach-board-side .coach-latest{padding:10px 12px}.coach-latest-text{max-height:6.4em}.coach-latest-actions button,#coach-latest-toggle{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#coach-latest-toggle svg{transition:none}.coach-latest[data-state="speaking"].has-wave .coach-latest-wave i{height:4px}}
+
+/* Pale green board workspace makes the white coach card distinct, as in the approved mock-up. */
+.coach-board-side{background:#eef4f0}
