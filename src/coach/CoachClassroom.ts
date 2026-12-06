@@ -6,6 +6,7 @@ import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
 import { renderFlatPiece } from "../render/flatPieceArtwork";
 import { boardOrientation, moveNotationLabel } from "../render/boardCoordinates";
+import {bindPieceDrag} from "../render/pieceDrag";
 import type { PieceRole } from "../game/types";
 import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
 import { CoachCloudHistory } from "./coachCloudHistory";
@@ -897,6 +898,19 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === moves.length;
     if(variantView&&variant)renderVariant();
   };
+  const disposeDrag=bindPieceDrag(byId("coach-board"),raw=>{
+    const from=raw as Square,game=gameAt(),piece=game.get(from);
+    if(dead||variantView||importedReplay||!piece||piece.color!==game.turn()||game.isGameOver()||(coachedMatch&&(opponentBusy||practiceChecking||practicePaused||moves.length>=400||game.turn()!==(matchSide==="white"?"w":"b"))))return null;
+    const dragVersion=version,fen=game.fen(),targets=game.moves({square:from,verbose:true}).map(m=>m.to);
+    return {targets,drop:rawTo=>{
+      const to=rawTo as Square;
+      if(dead||variantView||importedReplay||version!==dragVersion||gameAt().fen()!==fen||(coachedMatch&&(opponentBusy||practiceChecking||practicePaused)))return;
+      if(!gameAt().moves({square:from,verbose:true}).some(m=>m.to===to))return;
+      const cell=byId("coach-board").querySelector<HTMLButtonElement>('button[data-square="'+to+'"]');
+      if(!cell||cell.getAttribute("aria-disabled")==="true")return;
+      selected=from;cell.click();
+    }};
+  });
   const endPractice=()=>{
     stopGuide(true);stopPracticeSearch();lastHintAt=-Infinity;ownReviewSide=null;opponentStudy=false;opponentStyle=null;tournamentLab?.cancel();
     matchGeneration++;coachedMatch=false;opponentBusy=false;
@@ -1845,7 +1859,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     tour.dispose();setup.close();
     neuralPreparation?.abort();expressiveTurn?.abort();
     document.removeEventListener("visibilitychange",stopHiddenVoice);window.removeEventListener("pagehide",onPageHide);
-    dead = true; paymentControls?.dispose(); liveVoice?.stop(); stopDictation();
+    disposeDrag();dead = true; paymentControls?.dispose(); liveVoice?.stop(); stopDictation();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
   };
