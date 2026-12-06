@@ -120,17 +120,27 @@ try{
     const boardRect=await page.locator('#coach-board').boundingBox();if(!boardRect||Math.abs(boardRect.width-boardRect.height)>2)throw Error('Coach board is not square');
     // Other fixture checks exercise text-only delivery without depending on browser speech availability.
     if(width===1280){
-      await page.evaluate(()=>{const synth=window.speechSynthesis;window.__qaOriginalSpeak=synth.speak;window.__qaStreamUtterances=[];synth.speak=u=>window.__qaStreamUtterances.push(u);});
+      await page.evaluate(()=>{
+        const synth=window.speechSynthesis;window.__qaOriginalSpeak=synth.speak;window.__qaStreamUtterances=[];synth.speak=u=>window.__qaStreamUtterances.push(u);
+        const originalFetch=window.fetch;window.__qaOriginalFetch=originalFetch;
+        window.fetch=(input,init)=>{if(String(input).endsWith('/api/coach')&&JSON.parse(init?.body||'{}').question==='Streaming fixture'){
+          if(!JSON.parse(init.body).streamReply)throw Error('Streaming not requested');
+          const encoder=new TextEncoder();return Promise.resolve(new Response(new ReadableStream({start(controller){
+            controller.enqueue(encoder.encode(JSON.stringify({type:'sentence',text:'A knight can attack two pieces at once.'})+'\n'));
+            window.__qaReleaseFinal=()=>{controller.enqueue(encoder.encode(JSON.stringify({type:'done',answer:'A knight can attack two pieces at once. That tactic is called a fork.'})+'\n'));controller.close();};
+          }}),{headers:{'Content-Type':'application/x-ndjson'}}));
+        }return originalFetch(input,init);};
+      });
       await page.locator('#coach-question').fill('Streaming fixture');await page.locator('#coach-send').click();
       await page.waitForFunction(()=>window.__qaStreamUtterances.length===1);
       await page.evaluate(()=>window.__qaStreamUtterances[0].onstart?.());
       if(!(await page.locator('#coach-latest-text').textContent()).includes('A knight can attack two pieces at once.'))throw Error('First streaming sentence not displayed');
       if((await page.locator('#coach-latest-text').textContent()).includes('That tactic'))throw Error('Second caption appeared before playback');
-      await page.evaluate(()=>window.__qaStreamUtterances[0].onend?.());
+      await page.evaluate(()=>{window.__qaReleaseFinal();window.__qaStreamUtterances[0].onend?.();});
       await page.waitForFunction(()=>window.__qaStreamUtterances.length===2);
       await page.evaluate(()=>window.__qaStreamUtterances[1].onstart?.());
       if(!(await page.locator('#coach-latest-text').textContent()).includes('That tactic is called a fork.'))throw Error('Second streaming sentence not displayed');
-      await page.evaluate(()=>{window.__qaStreamUtterances[1].onend?.();window.speechSynthesis.speak=window.__qaOriginalSpeak;});
+      await page.evaluate(()=>{window.__qaStreamUtterances[1].onend?.();window.speechSynthesis.speak=window.__qaOriginalSpeak;window.fetch=window.__qaOriginalFetch;});
       await page.locator('#coach-send').waitFor();await page.waitForFunction(()=>!document.querySelector('#coach-send').disabled);
     }
     await page.locator('#coach-sync-caption').uncheck();
