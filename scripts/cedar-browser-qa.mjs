@@ -2,7 +2,7 @@
 import {createServer} from 'vite';import {chromium} from 'playwright';import fs from 'node:fs/promises';
 const output=process.env.CEDAR_QA_OUTPUT||'/tmp/cedar-browser-qa';await fs.mkdir(output,{recursive:true});
 process.env.VITE_SUPABASE_URL='https://cedar-fixture.supabase.co';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-public';
-const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title><link rel="stylesheet" href="/cedar-site-shell.css"></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
+const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title><script src="/cedar-appearance.js"></script><link rel="stylesheet" href="/cedar-site-shell.css"></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});const results=[];let failures=0;
 try{
  for(const width of [360,390,430,768,1280]){
@@ -54,6 +54,19 @@ try{
    }
    if(view==='home'){const grid=await page.locator('[data-landing-demo]').evaluate(el=>{const cells=[...el.querySelectorAll('[data-square]')];const boxes=cells.map(c=>c.getBoundingClientRect());return {count:cells.length,pieces:el.querySelectorAll('.flat-piece-svg').length,heights:boxes.map(b=>b.height),widths:boxes.map(b=>b.width)};});if(grid.count!==64||grid.pieces!==32||Math.max(...grid.heights)-Math.min(...grid.heights)>1||Math.max(...grid.widths)-Math.min(...grid.widths)>1)throw Error('Preview grid must have 64 equal squares and 32 pieces');}
    if(view==='coach'){
+    const appearance=page.getByRole('combobox',{name:'Appearance'});await appearance.waitFor();
+    const square=page.locator('#coach-board .coach-square.light').first();
+    const beforeSquare=await square.evaluate(e=>getComputedStyle(e).backgroundColor);
+    await appearance.selectOption('dark');
+    if(await page.locator('html').getAttribute('data-cedar-theme')!=='dark')throw Error('Dark appearance not applied');
+    if(await page.locator('.coach-latest').evaluate(e=>getComputedStyle(e).backgroundColor)!=='rgb(25, 43, 36)')throw Error('Coach card did not adopt dark surface');
+    if(await square.evaluate(e=>getComputedStyle(e).backgroundColor)!==beforeSquare)throw Error('Appearance changed the chessboard squares');
+    if(await page.evaluate(()=>localStorage.getItem('cedar:appearance:v1'))!=='dark')throw Error('Appearance was not persisted');
+    await page.emulateMedia({colorScheme:'light'});await appearance.selectOption('auto');
+    await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
+    await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');
+    await appearance.selectOption('light');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
+    await page.emulateMedia({colorScheme:'light'});
     if(await page.locator('#coach-library-search, #coach-library-query, #coach-library').count())throw Error('Manual knowledge search is still visible');
     const tour=page.locator('#coach-tour-dialog');await tour.waitFor({timeout:100100});
     const visited=[];for(let i=0;i<10;i++){visited.push(await tour.locator('#coach-tour-title').textContent());await tour.locator('#coach-tour-next').click();}
