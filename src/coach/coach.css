@@ -1231,3 +1231,29 @@ body.coach-mode summary:focus-visible {
 .coach-scout-panel{margin:12px 0;border:1px solid #aecfc4;border-radius:12px;background:#f8fcfa;overflow:hidden}.coach-scout-panel summary{padding:12px;font-weight:700;cursor:pointer;color:#14694c}.coach-scout-content{display:grid;gap:10px;padding:12px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.coach-scout-content p,.coach-scout-content h3,.coach-scout-content h4{margin:0 0 6px}.coach-scout-content label{display:grid;gap:5px}.coach-scout-content input,.coach-scout-content textarea{width:100%;min-width:0;border:1px solid #b5cfc6;border-radius:8px;padding:10px;background:white;color:#183747;font:inherit;box-sizing:border-box}.coach-scout-content button{min-height:44px;border:1px solid #9ec9b5;border-radius:8px;padding:8px 12px;background:white;color:#126444;font:inherit;font-weight:650;cursor:pointer}.coach-scout-content button:disabled{opacity:.5;cursor:not-allowed}.coach-scout-actions{display:flex;gap:8px;flex-wrap:wrap}.coach-scout-evidence{display:grid;gap:6px;margin:8px 0;padding:12px;border:1px solid #c4dfd6;border-radius:10px;background:#fff}.coach-review-stats{display:grid;gap:6px}.coach-review-results svg{width:100%;max-width:460px;background:#fff;border-radius:8px}
 
 .coach-dna-sync{display:grid;gap:8px;padding:10px;border:1px solid #b5d5c6;border-radius:10px}.coach-scout-content select{min-height:44px;padding:8px;border:1px solid #b5cfc6;border-radius:8px;color:#183747;background:#fff}
+
+/* Live coaching: keep the board, controls and most recent reply in normal flow. */
+.coach-board-side .coach-board-wrap{box-sizing:border-box;max-width:600px;height:auto;min-height:0;aspect-ratio:1/1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.coach-board-side #coach-board{width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1/1;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr))}
+.coach-board-side #coach-board .coach-square{box-sizing:border-box;min-width:0;min-height:0;width:100%;height:100%;aspect-ratio:1/1;padding:0;margin:0}
+.coach-latest{box-sizing:border-box;min-width:0;max-width:600px;margin:0 auto 12px;padding:12px;border:1px solid #b5d5c6;border-radius:12px;background:#f5fbf7;color:#183747}
+.coach-latest-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.coach-latest-head strong{flex:1 1 130px;font-size:14px;color:#0b4a37}
+.coach-latest-head button,#coach-variant-toggle{border:1px solid #9ec9b5;border-radius:8px;padding:8px 12px;min-height:44px;background:#fff;color:#126444;font-size:12px;font-weight:700}
+.coach-latest-text{max-height:7.5em;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px;line-height:1.5;margin-top:7px;scrollbar-width:thin}
+.coach-board-side .coach-lesson{box-sizing:border-box;max-width:600px;margin:0 auto 12px;border-left:4px solid #b74b31}
+.coach-lesson #coach-lesson-title{color:#9b3425;font-size:16px}
+.coach-lesson-actions{align-items:stretch}
+.coach-lesson-actions button{min-width:0;white-space:normal}
+#coach-variant-controls:not([hidden]){display:grid;gap:8px;margin-top:8px}
+.coach-board-side .coach-playback{position:static;display:flex;flex-wrap:wrap;min-width:0;margin:12px 0 0}
+.coach-board-side .coach-playback>div{position:static;display:flex;flex-wrap:wrap;max-width:100%;gap:6px}
+.coach-board-side .coach-moves{position:static;box-sizing:border-box;min-width:0;margin-top:12px}
+@media(max-width:520px){
+  .coach-board-side .coach-playback>div{margin-left:0;width:100%}
+  .coach-board-side .coach-playback>div button{flex:1 1 44px}
+  .coach-lesson-actions button{flex:1 1 125px}
+  .coach-latest{padding:10px}
+  .coach-latest-text{max-height:6em}
+  .coach-messages{max-height:55dvh;overflow:auto}
+}
