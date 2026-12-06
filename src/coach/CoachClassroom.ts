@@ -75,6 +75,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let practiceWorker:StockfishEngine|null=null,practiceChecking=false,practiceHintRunning=false,practicePaused:Lesson|null=null,practiceEpoch=0,lastHintAt=-Infinity;
   let lessonMark:{from:Square;to:Square}|null=null;
   let variantWorker:StockfishEngine|null=null,variantEpoch=0,variantTimer:number|null=null;
+  let variantView=false;
   let variant:{fen:string;positions:string[];moves:string[];ply:number;checkmate:boolean;draw:boolean;winner:string|null}|null=null;
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
@@ -98,11 +99,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
+    '<section class="coach-latest" aria-label="Latest Cedar reply"><div class="coach-latest-head"><strong>✦ Cedar AI · Latest reply</strong><button id="coach-latest-listen" type="button">Listen</button><button id="coach-latest-chat" type="button">Chat</button></div><div id="coach-latest-text" class="coach-latest-text" tabindex="0"></div></section>',
+    '<section id="coach-lesson" class="coach-guided coach-lesson" aria-labelledby="coach-lesson-title" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text" role="status"></p><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div><div id="coach-lesson-variant" hidden><button id="coach-variant-toggle" type="button" aria-pressed="false">Explore suggested line</button><div id="coach-variant-controls" hidden><small>Preview on the main board · original game unchanged</small><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div></div></section>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div><p id="coach-arrow-note" class="coach-arrow-note" role="status" hidden></p>',
     '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Analysis ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div><details class="coach-scout-panel"><summary>♜ Tournament preparation · Opponent analysis</summary><section id="coach-tournament-lab" class="coach-scout-content"></section></details>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<section id="coach-guided" class="coach-guided" hidden><strong>Guided game replay</strong><p id="coach-guided-status" role="status"></p><div id="coach-guided-side" class="coach-lesson-actions"><button id="coach-guide-white" type="button">Study White</button><button id="coach-guide-black" type="button">Study Black</button></div><div class="coach-lesson-actions"><button id="coach-guide-toggle" type="button" hidden>Pause replay</button><button id="coach-guide-restart" type="button" hidden>Restart replay</button><button id="coach-guide-skip" type="button">Manual review</button></div></section>',
-    '<section id="coach-lesson" class="coach-guided coach-lesson" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text"></p><div id="coach-lesson-variant" hidden><small>Separate practice continuation · original game unchanged</small><div id="coach-variant-board" class="coach-board coach-variant-board" role="img" aria-label="Suggested continuation board"></div><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div></section>',
     '<div class="coach-moves" id="coach-moves"></div>',
     '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar" aria-controls="coach-import-panel" aria-pressed="false">My Cedar Games</button><button type="button" data-open-import="pgn" aria-controls="coach-import-panel" aria-pressed="true" class="active">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom" aria-controls="coach-import-panel" aria-pressed="false">Chess.com games</button><button type="button" data-open-import="lichess" aria-controls="coach-import-panel" aria-pressed="false">Lichess games</button></nav>',
     '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
@@ -523,8 +525,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const card=exampleCards.get(message);if(card)bubble.append(card);
     });
     container.scrollTop = container.scrollHeight;
+    const latest=[...messages].reverse().find(m=>m.role==="coach");
+    byId("coach-latest-text").textContent=latest?.text||"Ask Cedar about your position.";
+    byId<HTMLButtonElement>("coach-latest-listen").disabled=!latest;
     persistSaved();
   };
+  byId("coach-latest-listen").onclick=()=>{const latest=[...messages].reverse().find(m=>m.role==="coach");if(latest)say(latest.text,performance.now(),true);};
+  byId("coach-latest-chat").onclick=()=>{const input=byId<HTMLInputElement>("coach-question");input.scrollIntoView({block:"center"});input.focus({preventScroll:true});};
   const cleanSpeech=displayCoachText;
   const sayOnDevice = (text: string) => {
     if (!("speechSynthesis" in window)) return;
@@ -653,13 +660,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       pendingNotes.push(text);if(noteTimer===null)noteTimer=window.setTimeout(drainNotes,250);}
   };
   const stopVariant=()=>{variantEpoch++;if(variantTimer!==null)window.clearTimeout(variantTimer);variantTimer=null;variantWorker?.dispose();variantWorker=null;};
-  const hideLesson=()=>{stopVariant();variant=null;lessonMark=null;byId("coach-lesson").hidden=true;};
+  const hideLesson=()=>{stopVariant();variant=null;variantView=false;lessonMark=null;byId("coach-lesson").hidden=true;byId("coach-variant-controls").hidden=true;const toggle=byId("coach-variant-toggle");toggle.textContent="Explore suggested line";toggle.setAttribute("aria-pressed","false");};
   const renderVariant=()=>{
-    if(!variant)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-variant-board");grid.replaceChildren();
+    if(!variant||!variantView)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-board");grid.replaceChildren();grid.setAttribute("aria-label","Suggested continuation preview, read only");
     const {ranks,files}=boardOrientation(flipped?"black":"white");for(const rank of ranks)for(const file of files){const square=(file+rank) as Square,p=game.get(square),cell=document.createElement("div");cell.className="coach-square "+(("abcdefgh".indexOf(file)+Number(rank))%2===0?"light":"dark");if(p){const slot=document.createElement("span");slot.className="flat-piece-slot";slot.innerHTML=renderFlatPiece(p.color==="w"?"white":"black",PIECE_ROLES[p.type]);cell.append(slot);}grid.append(cell);}
     if(variant.ply<variant.moves.length){
       try{const m=game.move(variant.moves[variant.ply]);drawCoachArrow(grid,m.from,m.to,flipped,"suggestion");}catch{}
     }
+    byId("coach-game-title").textContent="Suggested continuation · preview";
+    byId("coach-turn").textContent=(game.turn()==="w"?"White":"Black")+" to move in preview";
+    byId("coach-arrow-note").hidden=true;
     byId("coach-variant-status").textContent=(variant.ply?variant.moves.slice(0,variant.ply).join(" "):"Starting position")+" · "+variant.ply+" / "+variant.moves.length+(variant.ply===variant.moves.length?(variant.checkmate?" · Checkmate, "+variant.winner+" wins this hypothetical line":variant.draw?" · Draw in this line":" · Search-limited continuation"):"");
     byId<HTMLButtonElement>("coach-variant-prev").disabled=variant.ply===0;byId<HTMLButtonElement>("coach-variant-next").disabled=variant.ply===variant.moves.length;byId<HTMLButtonElement>("coach-variant-extend").disabled=variant.checkmate||variant.draw||variant.moves.length>=40||variantWorker!==null;
   };
@@ -705,6 +715,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-guide-toggle").onclick=()=>{if(guidePlaying){stopGuide();byId("coach-guided-status").textContent="Replay paused.";}else resumeGuide();};
   byId("coach-guide-restart").onclick=()=>{stopGuide();hideLesson();goto(0);resumeGuide();};
   byId("coach-guide-skip").onclick=()=>{stopGuide();hideLesson();renderBoard();byId("coach-guided-status").textContent="Manual review. Use the replay controls to explore, or resume guided playback.";};
+  byId("coach-variant-toggle").onclick=()=>{if(!variant)return;stopVariant();variantView=!variantView;const toggle=byId("coach-variant-toggle");toggle.setAttribute("aria-pressed",String(variantView));toggle.textContent=variantView?"Return to original position":"Explore suggested line";byId("coach-variant-controls").hidden=!variantView;renderBoard();};
   byId("coach-variant-prev").onclick=()=>{if(variant){stopVariant();variant.ply=Math.max(0,variant.ply-1);renderVariant();}};
   byId("coach-variant-next").onclick=()=>{if(variant){stopVariant();variant.ply=Math.min(variant.moves.length,variant.ply+1);renderVariant();}};
   byId("coach-variant-play").onclick=()=>{if(!variant)return;stopVariant();const epoch=variantEpoch;if(variant.ply===variant.moves.length)variant.ply=0;const step=()=>{if(!variant||epoch!==variantEpoch||dead)return;renderVariant();if(variant.ply<variant.moves.length)variantTimer=window.setTimeout(()=>{if(variant){variant.ply++;step();}},650);};step();};
@@ -777,6 +788,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const checked=game.isCheck()?game.board().flat().find(p=>p?.type==="k"&&p.color===game.turn())?.square:null;
     const canPlay=!importedReplay&&(!coachedMatch||(!opponentBusy&&!practiceChecking&&!practicePaused&&moves.length<400&&!game.isGameOver()&&game.turn()===(matchSide==="white"?"w":"b")));
     const grid = byId("coach-board");
+    grid.setAttribute("aria-label","Interactive chessboard");
     grid.replaceChildren();
     for (const rank of ranks) for (const file of files) {
       const square = (file + rank) as Square;
@@ -860,6 +872,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     });
     for (const id of ["coach-first","coach-prev"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === 0;
     for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === moves.length;
+    if(variantView&&variant)renderVariant();
   };
   const endPractice=()=>{
     stopGuide(true);stopPracticeSearch();lastHintAt=-Infinity;ownReviewSide=null;opponentStudy=false;opponentStyle=null;tournamentLab?.cancel();
