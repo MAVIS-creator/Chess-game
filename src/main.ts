@@ -29,6 +29,7 @@ import { AiMoveController } from "./game/aiMoveController";
 import { ChessController } from "./game/ChessController";
 import type { GamePieceState, MoveSummary, PieceColor, PieceRole, SquareId } from "./game/types";
 import { FlatChessBoard } from "./render/FlatChessBoard";
+import type {DragOffer} from "./render/pieceDrag";
 import { Hud, type BoardPreferences } from "./ui/Hud";
 import { isMobileChessDevice } from "./ui/deviceLayout";
 
@@ -723,6 +724,7 @@ const difficultyDescription = (difficulty: BotDifficulty) => {
 type BoardRenderer = {
   loadScene: () => Promise<{ pieceCount: number; squareCount: number }>;
   setSquareSelectHandler: (handler: (square: SquareId) => void) => void;
+  setDragOfferHandler?: (handler:(from:SquareId)=>DragOffer|null)=>void;
   syncBoardState: (pieces: GamePieceState[], animateMove: MoveSummary | null) => void;
   highlightSquares: (
     selected: SquareId | null,
@@ -1208,6 +1210,28 @@ const startGame = async () => {
   });
   hud.bindLogout(()=>{if(window.confirm("Sign out? Your current match will end."))void logoutCedar();});
 
+  chessScene.setDragOfferHandler?.(from=>{
+    const before=controller.getSnapshot();
+    const blocked=()=>!sessionActive||!!timedOutSide||!!externalResult||reviewPly!==null;
+    if(blocked()||before.gameOver||before.pendingPromotion||!before.pieces.some(p=>!p.captured&&p.square===from&&p.color===playerColor))return null;
+    const ownTurn=before.currentTurn===playerColor;
+    if(ownTurn&&!aiController.canPlayerInteract()||!ownTurn&&!hud.getPreferences().premoves)return null;
+    const targets=ownTurn?controller.dragTargets(from):controller.getPremoveTargets(from,playerColor);
+    if(!ownTurn)for(const corner of ["a1","h1","a8","h8"] as SquareId[]){const dest=controller.resolveCastleDestination(from,corner);if(dest&&targets.includes(dest))targets.push(corner);}
+    return {targets,drop:raw=>{
+      const to=raw as SquareId,now=controller.getSnapshot();
+      if(blocked()||now.gameOver||now.pendingPromotion||now.moveCount!==before.moveCount||now.currentTurn!==before.currentTurn||!now.pieces.some(p=>!p.captured&&p.square===from&&p.color===playerColor))return;
+      if(ownTurn){
+        if(!aiController.canPlayerInteract()||!controller.hasLegalMove(from,to))return;
+        queuedPremove=null;premoveSelected=null;
+        const moved=controller.dragMove(from,to);
+        if(moved)aiController.reactToPlayerMove();sync();if(moved)void syncAndRunBotTurn();
+      }else if(hud.getPreferences().premoves){
+        const dest=controller.resolveCastleDestination(from,to)??to;
+        if(controller.getPremoveTargets(from,playerColor).includes(dest)){queuedPremove={from,to:dest};premoveSelected=null;sync();}
+      }
+    }};
+  });
   chessScene.setSquareSelectHandler((square) => {
     const snapshot = controller.getSnapshot();
     if (!sessionActive || timedOutSide || externalResult || snapshot.gameOver ||
