@@ -100,7 +100,22 @@ try{
     if(await page.locator('#coach-board button').first().getAttribute('data-square')!=='h1')throw Error('Black board orientation');
     if((await labels()).length!==16)throw Error('Flipped board lost coordinates');
     await page.locator('#coach-flip').click();
-    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
+    // Hold device playback to verify that both reply surfaces wait for the real start event.
+    await page.evaluate(()=>{const synth=window.speechSynthesis;window.__qaOriginalSpeak=synth.speak;synth.speak=u=>{window.__qaHeldUtterance=u;};});
+    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();
+    await page.locator('#coach-caption-read').waitFor();
+    await page.waitForFunction(()=>Boolean(window.__qaHeldUtterance));
+    if(await page.locator('#coach-latest-text').textContent()!=='Preparing voice…')throw Error('Caption appeared before playback');
+    if(await page.locator('#coach-messages').getByText('A fork attacks two or more targets with one piece.',{exact:false}).count())throw Error('Chat reply appeared before playback');
+    await page.evaluate(()=>window.__qaHeldUtterance.onstart?.());
+    await page.locator('#coach-messages').getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
+    if(!(await page.locator('#coach-latest-text').textContent()).includes('A fork attacks two or more targets with one piece.'))throw Error('Coach bar caption was not revealed with speech');
+    await page.evaluate(()=>{window.__qaHeldUtterance.onend?.();window.speechSynthesis.speak=window.__qaOriginalSpeak;});
+    await page.locator('#coach-latest-toggle').click();if(await page.locator('#coach-latest-body').isVisible())throw Error('Coach card failed to collapse');
+    await page.locator('#coach-latest-toggle').click();if(!await page.locator('#coach-latest-body').isVisible())throw Error('Coach card failed to expand');
+    const boardRect=await page.locator('#coach-board').boundingBox();if(!boardRect||Math.abs(boardRect.width-boardRect.height)>2)throw Error('Coach board is not square');
+    // Other fixture checks exercise text-only delivery without depending on browser speech availability.
+    await page.locator('#coach-sync-caption').uncheck();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
     if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
     const question=page.getByRole('textbox',{name:'Ask Cedar a chess question'});
@@ -178,7 +193,7 @@ try{
     await page.locator('#coach-live-toggle').click();
     await page.waitForFunction(()=>Boolean(window.__qaRecognition));
     await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Explain a pin'}]]}));
-    await page.getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
+    await page.locator('#coach-messages').getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
     if(await page.evaluate(()=>window.__qaMicStarts)!==2)throw Error('A reply restarted the microphone');
     await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Wait please'}]]}));
     if(await page.evaluate(()=>window.__qaMicStarts)!==2)throw Error('Interruption restarted the microphone');
