@@ -43,7 +43,7 @@ export function bindPieceDrag(board:HTMLElement,offer:(from:string)=>DragOffer|n
  },options);
  window.addEventListener("pointercancel",e=>{if(active?.id===e.pointerId)clear();},options);
  window.addEventListener("blur",clear,options);
- board.addEventListener("lostpointercapture",e=>{if(active?.id===e.pointerId)clear();},options);
+ board.addEventListener("lostpointercapture",e=>{if(e.target===board&&active?.id===e.pointerId)clear();},options);
  board.addEventListener("click",e=>{if(e.detail!==0&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0;}},{...options,capture:true});
  return ()=>{clear();lifetime.abort();};
 }
