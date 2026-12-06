@@ -664,11 +664,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   const renderVariant=()=>{
     if(!variant||!variantView)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-board");grid.replaceChildren();grid.setAttribute("aria-label","Suggested continuation preview, read only");
     const {ranks,files}=boardOrientation(flipped?"black":"white");for(const rank of ranks)for(const file of files){const square=(file+rank) as Square,p=game.get(square),cell=document.createElement("div");cell.className="coach-square "+(("abcdefgh".indexOf(file)+Number(rank))%2===0?"light":"dark");if(p){const slot=document.createElement("span");slot.className="flat-piece-slot";slot.innerHTML=renderFlatPiece(p.color==="w"?"white":"black",PIECE_ROLES[p.type]);cell.append(slot);}grid.append(cell);}
+    const previewTurn=game.turn();
     if(variant.ply<variant.moves.length){
       try{const m=game.move(variant.moves[variant.ply]);drawCoachArrow(grid,m.from,m.to,flipped,"suggestion");}catch{}
     }
     byId("coach-game-title").textContent="Suggested continuation · preview";
-    byId("coach-turn").textContent=(game.turn()==="w"?"White":"Black")+" to move in preview";
+    byId("coach-turn").textContent=(previewTurn==="w"?"White":"Black")+" to move in preview";
     byId("coach-arrow-note").hidden=true;
     byId("coach-variant-status").textContent=(variant.ply?variant.moves.slice(0,variant.ply).join(" "):"Starting position")+" · "+variant.ply+" / "+variant.moves.length+(variant.ply===variant.moves.length?(variant.checkmate?" · Checkmate, "+variant.winner+" wins this hypothetical line":variant.draw?" · Draw in this line":" · Search-limited continuation"):"");
     byId<HTMLButtonElement>("coach-variant-prev").disabled=variant.ply===0;byId<HTMLButtonElement>("coach-variant-next").disabled=variant.ply===variant.moves.length;byId<HTMLButtonElement>("coach-variant-extend").disabled=variant.checkmate||variant.draw||variant.moves.length>=40||variantWorker!==null;
