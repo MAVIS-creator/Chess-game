@@ -137,6 +137,17 @@ export class CoachLiveVoice {
     }
     this.speakBrowser(text,epoch);
   }
+  /** A streaming answer shares the existing recognition turn. Do not abort
+   * the model request when the first audio segment begins. */
+  beginProgressive():{signal:AbortSignal;segment:(text:string)=>void;finish:()=>void}|null {
+    if(!this.enabled)return null;
+    if(!this.turn||this.turn.signal.aborted)this.turn=new AbortController();
+    const signal=this.turn.signal,epoch=this.epoch;
+    const current=()=>this.enabled&&this.epoch===epoch&&!signal.aborted;
+    this.thinking=false;this.speaking=true;
+    this.onStatus("Preparing voice…",true);
+    return {signal,segment:text=>{if(!current())return;this.playbackText=coachSpeechText(text);this.lastPlaybackAt=Date.now();},finish:()=>{if(current())this.finishSpeaking();}};
+  }
   private finishSpeaking(){
     this.speaking=false;this.lastPlaybackAt=Date.now();
     this.onStatus(this.listening?"Listening · go ahead":"Microphone reconnecting",true);
