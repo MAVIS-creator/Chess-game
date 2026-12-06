@@ -21,6 +21,10 @@ try{
     boardRequests.push(route.request().postDataJSON());
     return route.fulfill({json:{answer:'Board context captured.'}});
    }
+   if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Streaming fixture'){
+    if(!route.request().postDataJSON().streamReply)throw Error('Missing opt-in to streaming');
+    return route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'sentence',text:'A knight can attack two pieces at once.'})+'\n'+JSON.stringify({type:'done',answer:'A knight can attack two pieces at once. That tactic is called a fork.'})+'\n'});
+   }
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Arrow fixture')return route.fulfill({json:{answer:'Try **Nf3**.',boardAction:{fen:route.request().postDataJSON().fen,uci:'g1f3'}}});
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Show a teaching example')return route.fulfill({json:{answer:'Here is an example game.',examples:[{type:'game',title:'Example White vs Example Black',pgn:'1. e4 e5 *'}]}});
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Usage limit fixture')return route.fulfill({status:429,json:{code:'daily_chat_limit'}});
@@ -115,6 +119,20 @@ try{
     await page.locator('#coach-latest-toggle').click();if(!await page.locator('#coach-latest-body').isVisible())throw Error('Coach card failed to expand');
     const boardRect=await page.locator('#coach-board').boundingBox();if(!boardRect||Math.abs(boardRect.width-boardRect.height)>2)throw Error('Coach board is not square');
     // Other fixture checks exercise text-only delivery without depending on browser speech availability.
+    if(width===1280){
+      await page.evaluate(()=>{const synth=window.speechSynthesis;window.__qaOriginalSpeak=synth.speak;window.__qaStreamUtterances=[];synth.speak=u=>window.__qaStreamUtterances.push(u);});
+      await page.locator('#coach-question').fill('Streaming fixture');await page.locator('#coach-send').click();
+      await page.waitForFunction(()=>window.__qaStreamUtterances.length===1);
+      await page.evaluate(()=>window.__qaStreamUtterances[0].onstart?.());
+      if(!(await page.locator('#coach-latest-text').textContent()).includes('A knight can attack two pieces at once.'))throw Error('First streaming sentence not displayed');
+      if((await page.locator('#coach-latest-text').textContent()).includes('That tactic'))throw Error('Second caption appeared before playback');
+      await page.evaluate(()=>window.__qaStreamUtterances[0].onend?.());
+      await page.waitForFunction(()=>window.__qaStreamUtterances.length===2);
+      await page.evaluate(()=>window.__qaStreamUtterances[1].onstart?.());
+      if(!(await page.locator('#coach-latest-text').textContent()).includes('That tactic is called a fork.'))throw Error('Second streaming sentence not displayed');
+      await page.evaluate(()=>{window.__qaStreamUtterances[1].onend?.();window.speechSynthesis.speak=window.__qaOriginalSpeak;});
+      await page.locator('#coach-send').waitFor();await page.waitForFunction(()=>!document.querySelector('#coach-send').disabled);
+    }
     await page.locator('#coach-sync-caption').uncheck();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
     if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
