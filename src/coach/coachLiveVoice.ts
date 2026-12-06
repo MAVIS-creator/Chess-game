@@ -123,7 +123,7 @@ export class CoachLiveVoice {
     const synth=this.neural?.();
     this.speaking=true;
     if(synth){
-      this.onStatus("Speaking · you can say wait or ask a question",true);
+      this.onStatus("Preparing voice…",true);
       const current=()=>this.enabled&&epoch===this.epoch&&!signal.aborted;
       const done=()=>{if(current())this.finishSpeaking();};
       void synth(text,signal).then(done,error=>{
@@ -152,7 +152,8 @@ export class CoachLiveVoice {
       /samantha|jenny|aria|zira|victoria|female|ava/i.test(v.name));
     utterance.voice = preferred || voices.find(v => /^en/i.test(v.lang)) || null;
     this.speaking = true;
-    this.onStatus("Speaking · device speech fallback", true);
+    this.onStatus("Preparing device voice…", true);
+    utterance.onstart=()=>{if(this.enabled&&epoch===this.epoch)this.onStatus("Speaking · device speech fallback",true);};
     const done = () => {
       if (!this.enabled || epoch!==this.epoch) return;
       this.finishSpeaking();
