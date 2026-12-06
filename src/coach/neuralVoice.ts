@@ -41,8 +41,31 @@ function measure(name: string, start: number) {
  }catch{ /* Audio playback must work without User Timing support. */ }
 }
 
+// Derive the visible waveform from the PCM samples being played, not a timer animation.
+// Unsupported WAV formats simply keep the indicator in its static speaking state.
+function pcmWaveform(bytes:Uint8Array):((time:number)=>number[])|null {
+ try {
+  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const tag=(p:number)=>String.fromCharCode(...bytes.subarray(p,p+4));
+  if(tag(0)!=="RIFF"||tag(8)!=="WAVE")return null;
+  let rate=0,channels=0,bits=0,format=0,align=0,start=0,length=0;
+  for(let p=12;p+8<=v.byteLength;){
+   const size=v.getUint32(p+4,true),at=p+8;if(size>v.byteLength-at)return null;
+   if(tag(p)==="fmt "&&size>=16){format=v.getUint16(at,true);channels=v.getUint16(at+2,true);rate=v.getUint32(at+4,true);align=v.getUint16(at+12,true);bits=v.getUint16(at+14,true);}
+   if(tag(p)==="data"){start=at;length=size;break;}
+   p=at+size+(size%2);
+  }
+  if(format!==1||bits!==16||!rate||!channels||align!==channels*2||!start||length<align)return null;
+  const frames=Math.floor(length/align);
+  return time=>Array.from({length:32},(_,i)=>{
+   const frame=Math.max(0,Math.floor((time+(i-16)*.006)*rate));let peak=0;
+   for(let j=0;j<12;j++){const n=frame+Math.floor(j*rate*.0005);if(n>=frames)break;peak=Math.max(peak,Math.abs(v.getInt16(start+n*align,true))/32768);}
+   return Math.min(1,Math.sqrt(peak)*1.45);
+  });
+ }catch{return null;}
+}
 // No cross-user audio cache or public audio URL. Playback is short WAV chunks.
-async function speakNeuralChunk(text:string,callerSignal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
+async function speakNeuralChunk(text:string,callerSignal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void,onWaveform?:(levels:number[])=>void):Promise<void>{
  let played=false;
  let code: string | undefined;
  const deadline = new AbortController();
@@ -82,15 +105,17 @@ async function speakNeuralChunk(text:string,callerSignal:AbortSignal,preference=
    }
    const bytes=Uint8Array.from(atob(row.wav),(c)=>c.charCodeAt(0));
    const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));const audio=new Audio(url);
+   const waveform=onWaveform?pcmWaveform(bytes):null;let frame=0;
+   const tick=()=>{if(signal.aborted||audio.paused||audio.ended)return;if(waveform)onWaveform?.(waveform(audio.currentTime));frame=window.requestAnimationFrame(tick);};
    try{await new Promise<void>((resolve,reject)=>{
      const stop=()=>{audio.pause();finish(new DOMException('Stopped','AbortError'));};
      const finish=(error?:Error)=>{signal.removeEventListener('abort',stop);audio.onended=null;audio.onerror=null;audio.onplaying=null;error?reject(error):resolve();};
      audio.onended=()=>finish();audio.onerror=()=>finish(Error('Audio playback failed'));
-     audio.onplaying=()=>{if(!played){played=true;window.clearTimeout(firstAudioLimit);measure('cedar.voice.first-playback',sent);onPlayback?.(mode,performance.now()-sent);}};
+     audio.onplaying=()=>{if(waveform){window.cancelAnimationFrame(frame);tick();}if(!played){played=true;window.clearTimeout(firstAudioLimit);measure('cedar.voice.first-playback',sent);onPlayback?.(mode,performance.now()-sent);}};
      signal.addEventListener('abort',stop,{once:true});
      if(signal.aborted){signal.removeEventListener('abort',stop);stop();return;}
      void audio.play().catch(e=>finish(e));
-    });}finally{audio.pause();URL.revokeObjectURL(url);}
+    });}finally{window.cancelAnimationFrame(frame);onWaveform?.([]);audio.pause();URL.revokeObjectURL(url);}
   }}
   if(!done||pending.trim())throw Error('Incomplete voice turn');
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
@@ -99,7 +124,7 @@ async function speakNeuralChunk(text:string,callerSignal:AbortSignal,preference=
 }
 
 /** Long replies are played in order, with no repeated already-played segment. */
-export async function speakNeural(text:string,signal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void):Promise<void>{
+export async function speakNeural(text:string,signal:AbortSignal,preference="auto",onPlayback?:(mode:string,firstAudioMs:number)=>void,onWaveform?:(levels:number[])=>void):Promise<void>{
   const chunks:string[]=[];let remaining=text.trim();
   while(remaining.length>580){
     let cut=remaining.lastIndexOf(". ",580);
@@ -111,7 +136,7 @@ export async function speakNeural(text:string,signal:AbortSignal,preference="aut
   let played=false;const started=performance.now();
   for(const chunk of chunks){
     if(signal.aborted)throw new NeuralVoiceError(played,new DOMException("Stopped","AbortError"));
-    try{await speakNeuralChunk(chunk,signal,preference,(mode)=>{if(!played)onPlayback?.(mode,performance.now()-started);played=true;});}
+    try{await speakNeuralChunk(chunk,signal,preference,(mode)=>{if(!played)onPlayback?.(mode,performance.now()-started);played=true;},onWaveform);}
     catch(error){throw new NeuralVoiceError(played||(error instanceof NeuralVoiceError&&error.played),error,error instanceof NeuralVoiceError?error.code:undefined);}
   }
 }
