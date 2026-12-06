@@ -100,6 +100,26 @@ export class ChessController {
     return false;
   }
 
+  /** Drag commits an explicit source/destination, never a previously selected piece. */
+  dragMove(from: SquareId,to: SquareId) {
+    if(this.pendingPromotion||this.chess.isGameOver())return false;
+    const destination=this.resolveCastleDestination(from,to)??to;
+    if(!this.hasLegalMove(from,destination))return false;
+    if(this.requiresPromotion(from,destination)){
+      this.pendingPromotion={from,to:destination};return false;
+    }
+    return this.performMove(from,destination);
+  }
+
+  dragTargets(from:SquareId):SquareId[]{
+    const targets=this.chess.moves({square:from,verbose:true}).map(m=>m.to as SquareId);
+    for(const corner of ["a1","h1","a8","h8"] as SquareId[]){
+      const castle=this.resolveCastleDestination(from,corner);
+      if(castle&&targets.includes(castle))targets.push(corner);
+    }
+    return targets;
+  }
+
   promotePiece(role: PieceRole) {
     if (!this.pendingPromotion) {
       return false;
