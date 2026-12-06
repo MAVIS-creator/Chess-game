@@ -8,6 +8,23 @@ const play = (game: ChessController, ...moves: string[]) => {
 const pieceAt = (game: ChessController, square: string) =>
   game.getSnapshot().pieces.find(piece => !piece.captured && piece.square === square);
 
+// Drag never commits a previous selection and invalid drops preserve history.
+const dragged=new ChessController();
+assert.deepEqual(dragged.dragTargets("e2").sort(),["e3","e4"]);
+dragged.selectSquare("g1");
+assert.equal(dragged.dragMove("e2","e5"),false);
+assert.equal(dragged.getSnapshot().moveCount,0);
+assert.equal(dragged.dragMove("e2","e4"),true);
+assert.equal(pieceAt(dragged,"e4")?.role,"pawn");
+assert.equal(pieceAt(dragged,"g1")?.role,"knight");
+assert.equal(dragged.getSnapshot().moveCount,1);
+assert.equal(dragged.dragMove("d2","d4"),false);
+const dragCastle=new ChessController();
+play(dragCastle,"e2e4","a7a6","g1f3","a6a5","f1e2","b7b6");
+assert.equal(dragCastle.dragTargets("e1").includes("h1"),true);
+assert.equal(dragCastle.dragMove("e1","h1"),true);
+assert.equal(pieceAt(dragCastle,"g1")?.role,"king");
+
 // Standard kingside castling.
 const white = new ChessController();
 play(white, "e2e4", "a7a6", "g1f3", "a6a5", "f1e2", "b7b6");
