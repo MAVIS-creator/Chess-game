@@ -1198,7 +1198,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if(signal?.aborted)abort.abort();
     const current=()=>!dead&&!abort.signal.aborted&&generation===conversationGeneration;
     let timer:number|undefined,review:GameReview|null=null;
-    let incremental=false,streamMessage:Message|null=null;
+    let incremental=false;const streamed:{message:Message|null;complete:boolean}={message:null,complete:false};
     const fallback=async()=>{
       if(!current())return;
       if(review){reply(reviewSummary(review,importedHeaders.Result),requestedAt);return;}
@@ -1243,15 +1243,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
         if(response.headers.get("content-type")?.includes("application/x-ndjson")&&response.body){
           incremental=true;
           const reader=response.body.getReader(),decoder=new TextDecoder();
-          const playback=new AbortController();let liveSession:ReturnType<CoachLiveVoice["beginProgressive"]>=null;
+          const playback=new AbortController();const session:{value:ReturnType<CoachLiveVoice["beginProgressive"]>}={value:null};
           const streamSignal=AbortSignal.any([abort.signal,playback.signal]);
           let pending="",prefix="",visible="",final:CoachAnswer|null=null,early=false,deviceOnly=!voiceReady;
           let queue=Promise.resolve();
           const reveal=(part:string)=>{
             if(!current()||streamSignal.aborted)return;
             visible=(visible+" "+cleanSpeech(part)).trim();
-            if(!streamMessage){streamMessage={role:"coach",text:visible};messages.push(streamMessage);}
-            else streamMessage.text=visible;
+            if(!streamed.message){streamed.message={role:"coach",text:visible};messages.push(streamed.message);}
+            else streamed.message.text=visible;
             renderChat();
           };
           const playDevice=(text:string,onStart:()=>void)=>new Promise<void>(resolve=>{
@@ -1270,7 +1270,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
             if(!part.trim())return;
             queue=queue.then(async()=>{
               if(!current()||streamSignal.aborted)return;
-              liveSession?.segment(part);
+              session.value?.segment(part);
               coachState("preparing");let revealed=false;
               const show=()=>{if(!revealed){revealed=true;reveal(part);}};
               const started=()=>{if(!current()||streamSignal.aborted)return;coachState("speaking");show();};
@@ -1293,8 +1293,8 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
               prefix=(prefix+" "+event.text).trim();
               // Start one useful sentence early; avoid spending a voice reservation on tiny fragments.
               if(prefix.length>=24&&prefix.length<=580){
-                early=true;liveSession=liveVoice?.beginProgressive()||null;
-                if(liveSession)liveSession.signal.addEventListener("abort",()=>playback.abort(),{once:true});
+                early=true;session.value=liveVoice?.beginProgressive()||null;
+                if(session.value)session.value.signal.addEventListener("abort",()=>playback.abort(),{once:true});
                 readAloudTurn=playback;enqueue(prefix);
               }
             }else if(event.type==="done")final=event as CoachAnswer;
@@ -1310,9 +1310,9 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
               if(canonical.startsWith(spokenPrefix))enqueue(canonical.slice(spokenPrefix.length).trim());
               await queue;
               if(!current()||streamSignal.aborted)return;
-              if(!streamMessage){streamMessage={role:"coach",text:cleanSpeech(complete.answer)};messages.push(streamMessage);}else streamMessage.text=cleanSpeech(complete.answer);
-              if(complete.boardAction?.fen===gameAt().fen()&&legalMoveFromUci(complete.boardAction.fen,complete.boardAction.uci))boardActions.set(streamMessage,complete.boardAction);
-              renderChat();
+              if(!streamed.message){streamed.message={role:"coach",text:cleanSpeech(complete.answer)};messages.push(streamed.message);}else streamed.message.text=cleanSpeech(complete.answer);
+              if(complete.boardAction?.fen===gameAt().fen()&&legalMoveFromUci(complete.boardAction.fen,complete.boardAction.uci))boardActions.set(streamed.message,complete.boardAction);
+              streamed.complete=true;renderChat();
               if(complete.examples?.length)showTeachingExamples(complete.examples);
               turnStatus().textContent="Online coach";
               return;
@@ -1320,7 +1320,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           }finally{
             playback.abort();await reader.cancel().catch(()=>{});reader.releaseLock();
             if(readAloudTurn===playback)readAloudTurn=null;
-            liveSession?.finish();
+            session.value?.finish();
             if(early&&!dead&&!abort.signal.aborted&&!liveVoice?.active)coachState("idle");
           }
         }else result=await response.json() as CoachAnswer;
@@ -1358,12 +1358,13 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       await fallback();
     }catch{
       if(!dead&&generation===conversationGeneration&&activeQuestion===abort&&!signal?.aborted){
-        if(incremental){if(streamMessage){streamMessage.text+="\n[Response interrupted before completion.]";renderChat();}turnStatus().textContent="Online response interrupted. Ask again when ready.";return;}
+        if(incremental){turnStatus().textContent="Online response interrupted. Ask again when ready.";return;}
         // A timed-out online response must not be silently dropped.
         if(abort.signal.aborted){turnStatus().textContent="Online request timed out. Your question remains in the chat.";reply("I couldn’t finish the online response in time. Ask again, or select a local position review.",requestedAt);}
         else{turnStatus().textContent="Connection interrupted · local coaching";await fallback();}
       }
     }finally{
+      if(incremental&&!streamed.complete&&streamed.message&&!dead&&generation===conversationGeneration&&messages.includes(streamed.message)){streamed.message.text+="\n[Response interrupted before completion.]";renderChat();}
       if(timer!==undefined)window.clearTimeout(timer);
       signal?.removeEventListener("abort",cancel);
       if(batchAbort===abort){batchAbort=null;if(!dead)byId("coach-batch-cancel").hidden=true;}
