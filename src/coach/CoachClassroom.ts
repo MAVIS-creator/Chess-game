@@ -6,6 +6,7 @@ import { StockfishEngine } from "../engine/stockfish";
 import { getApiAuthHeaders } from "../auth/apiSession";
 import { renderFlatPiece } from "../render/flatPieceArtwork";
 import { boardOrientation, moveNotationLabel } from "../render/boardCoordinates";
+import {bindPieceDrag} from "../render/pieceDrag";
 import type { PieceRole } from "../game/types";
 import { CoachHistoryStore, type SavedCoachChat } from "./coachHistory";
 import { CoachCloudHistory } from "./coachCloudHistory";
@@ -75,6 +76,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   let practiceWorker:StockfishEngine|null=null,practiceChecking=false,practiceHintRunning=false,practicePaused:Lesson|null=null,practiceEpoch=0,lastHintAt=-Infinity;
   let lessonMark:{from:Square;to:Square}|null=null;
   let variantWorker:StockfishEngine|null=null,variantEpoch=0,variantTimer:number|null=null;
+  let variantView=false;
   let variant:{fen:string;positions:string[];moves:string[];ply:number;checkmate:boolean;draw:boolean;winner:string|null}|null=null;
   let recognition: Recognition | null = null;
   const historyStore = new CoachHistoryStore(playerId);
@@ -84,6 +86,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     role: "coach",
     text: "Welcome to Coach Arena! Ask me about a position, an opening or a tactic. I can bring up real games and puzzles to help you learn, or coach you as you play."
   }];
+  let awaitingCaption:Message|null=null,captionTimer:number|null=null,deviceSpeechEpoch=0;
   const exampleCards = new WeakMap<Message,HTMLElement>();
   const boardActions = new WeakMap<Message,{fen:string;uci:string}>();
   const gameAt = () => {
@@ -98,11 +101,12 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     '<section class="coach-layout"><div class="coach-board-side">',
     '<div class="coach-match-setup"><label>Practice side <select id="coach-match-side"><option value="white">White</option><option value="black">Black</option></select></label><label>Opponent <select id="coach-match-difficulty">'+BOT_DIFFICULTIES.map(d=>'<option'+(d==="Normal"?' selected':'')+'>'+d+'</option>').join("")+'</select></label><button type="button" id="coach-start-match">Start coached game</button><button type="button" id="coach-explore">Explore position</button><button type="button" id="coach-retry-opponent" hidden>Retry opponent</button><label>Promote to <select id="coach-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><p id="coach-match-status" role="status">Untimed assisted practice · separate from ordinary match results.</p></div>',
     '<div class="coach-card-head"><div><strong id="coach-game-title">Exploration board</strong><small id="coach-turn">White to move</small></div><div><button id="coach-flip">⇅ Flip</button><button id="coach-reset">↺ Reset</button></div></div>',
+    '<section class="coach-latest" aria-label="Cedar Live Coach" data-state="idle"><div class="coach-latest-head"><span class="coach-live-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 10v4M6 7v10M9 4v16M12 8v8M15 5v14M18 9v6M21 11v2"/></svg></span><div class="coach-latest-identity"><strong>Cedar AI</strong><span id="coach-latest-state" role="status">Ready to coach</span></div><button id="coach-latest-toggle" type="button" aria-label="Collapse Cedar reply" aria-expanded="true" aria-controls="coach-latest-body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="coach-latest-body"><div id="coach-latest-text" class="coach-latest-text" tabindex="0"></div><div class="coach-latest-wave" aria-hidden="true">'+Array.from({length:32},()=>'<i></i>').join("")+'</div><div class="coach-latest-actions"><button id="coach-caption-read" type="button" hidden>Read now</button><button id="coach-latest-listen" type="button">Listen</button><button id="coach-latest-chat" type="button">Chat</button></div></div></section>',
+    '<section id="coach-lesson" class="coach-guided coach-lesson" aria-labelledby="coach-lesson-title" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text" role="status"></p><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div><div id="coach-lesson-variant" hidden><button id="coach-variant-toggle" type="button" aria-pressed="false">Explore suggested line</button><div id="coach-variant-controls" hidden><small>Preview on the main board · original game unchanged</small><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div></div></section>',
     '<div class="coach-board-wrap"><div id="coach-board" class="coach-board" role="group" aria-label="Interactive chessboard"></div></div><p id="coach-arrow-note" class="coach-arrow-note" role="status" hidden></p>',
     '<div class="coach-engine-strip"><span id="coach-engine-status">♟ Analysis ready</span><button id="coach-analyze">✦ Analyze position</button><button id="coach-batch">Review full game</button><button id="coach-batch-cancel" hidden>Cancel review</button></div><div id="coach-review-results" class="coach-review-results" hidden></div><details class="coach-scout-panel"><summary>♜ Tournament preparation · Opponent analysis</summary><section id="coach-tournament-lab" class="coach-scout-content"></section></details>',
     '<div class="coach-playback"><strong>Game replay</strong><small id="coach-ply"></small><div><button id="coach-first" aria-label="Start">|◀</button><button id="coach-prev" aria-label="Back">◀</button><button id="coach-next" aria-label="Next">▶</button><button id="coach-last" aria-label="End">▶|</button></div></div>',
     '<section id="coach-guided" class="coach-guided" hidden><strong>Guided game replay</strong><p id="coach-guided-status" role="status"></p><div id="coach-guided-side" class="coach-lesson-actions"><button id="coach-guide-white" type="button">Study White</button><button id="coach-guide-black" type="button">Study Black</button></div><div class="coach-lesson-actions"><button id="coach-guide-toggle" type="button" hidden>Pause replay</button><button id="coach-guide-restart" type="button" hidden>Restart replay</button><button id="coach-guide-skip" type="button">Manual review</button></div></section>',
-    '<section id="coach-lesson" class="coach-guided coach-lesson" hidden><strong id="coach-lesson-title">Coaching moment</strong><p id="coach-lesson-text"></p><div id="coach-lesson-variant" hidden><small>Separate practice continuation · original game unchanged</small><div id="coach-variant-board" class="coach-board coach-variant-board" role="img" aria-label="Suggested continuation board"></div><p id="coach-variant-status" role="status"></p><div class="coach-lesson-actions"><button id="coach-variant-prev" type="button">Back</button><button id="coach-variant-next" type="button">Next move</button><button id="coach-variant-play" type="button">Play line</button><button id="coach-variant-extend" type="button">Extend line</button></div></div><div class="coach-lesson-actions"><button id="coach-lesson-retry" type="button" hidden>Try a different move</button><button id="coach-lesson-continue" type="button">Continue game</button></div></section>',
     '<div class="coach-moves" id="coach-moves"></div>',
     '<nav class="coach-study-nav" aria-label="Study tools"><button type="button" data-open-import="cedar" aria-controls="coach-import-panel" aria-pressed="false">My Cedar Games</button><button type="button" data-open-import="pgn" aria-controls="coach-import-panel" aria-pressed="true" class="active">⇧ PGN / FEN</button><button type="button" data-open-import="chesscom" aria-controls="coach-import-panel" aria-pressed="false">Chess.com games</button><button type="button" data-open-import="lichess" aria-controls="coach-import-panel" aria-pressed="false">Lichess games</button></nav>',
     '<details id="coach-import-panel" class="coach-import"><summary>Game imports, replay &amp; positions <span aria-hidden="true">⌄</span></summary><div class="coach-import-body">',
@@ -121,6 +125,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     `<div class="coach-live-control"><button type="button" id="coach-live-toggle">${MIC_ICON}<span id="coach-live-label">Start Live Talk</span></button><span id="coach-live-status" role="status" aria-live="polite">Talk with Cedar</span></div>`,
     '<div class="coach-model-selector"><label for="coach-voice-style">Conversation style</label><select id="coach-voice-style" aria-label="Conversation style"><option value="natural">Natural conversation</option></select><small id="coach-voice-style-note">Cedar selects the voice automatically.</small></div><small id="coach-expressive-status" role="status"></small>',
     '<label class="coach-read-aloud"><input id="coach-practice-commentary" type="checkbox" checked> Practice commentary</label>',
+    '<label class="coach-read-aloud"><input id="coach-sync-caption" type="checkbox" checked> Synchronize new replies with speech</label>',
     '<div class="coach-personal-tools"><button type="button" id="coach-tour-open">Arena tour</button><button type="button" id="coach-setup">Coaching preferences</button></div>',
     '<dialog id="coach-setup-dialog" class="coach-setup-dialog" aria-labelledby="coach-setup-title"><form id="coach-setup-form">',
     '<div class="coach-setup-grip" aria-hidden="true"></div><small class="coach-setup-eyebrow">YOUR CEDAR EXPERIENCE</small><h2 id="coach-setup-title">Set up your coach</h2><p>Develop your own style. If you are unsure, take the optional placement check or let Cedar learn as you play.</p>',
@@ -500,9 +505,10 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const container = byId("coach-messages");
     container.innerHTML = messages.map(m => '<div class="coach-bubble ' + m.role + '"><small>'
       + (m.role === "coach" ? "✦ Cedar" : escapeHtml(playerName))
-      + '</small><p>' + (m.role==="coach"?coachReplyHtml(m.text):escapeHtml(m.text)) + "</p></div>").join("");
+      + '</small><p>' + (m===awaitingCaption?"Preparing voice…":m.role==="coach"?coachReplyHtml(m.text):escapeHtml(m.text)) + "</p></div>").join("");
     messages.forEach((message,index)=>{
       const bubble=container.children[index];if(!bubble)return;
+      if(message===awaitingCaption)return;
       if(message.role==="coach"){
         const actions=document.createElement("div");actions.className="coach-bubble-actions";
         const play=document.createElement("button");play.type="button";play.className="coach-message-play";play.textContent="▶ Listen";play.setAttribute("aria-label","Play Cedar message");
@@ -523,11 +529,33 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const card=exampleCards.get(message);if(card)bubble.append(card);
     });
     container.scrollTop = container.scrollHeight;
+    const latest=[...messages].reverse().find(m=>m.role==="coach");
+    const latestText=byId("coach-latest-text");const nextText=latest&&latest===awaitingCaption?"Preparing voice…":latest?.text||"Ask Cedar about your position.";
+    if(latestText.textContent!==nextText){latestText.textContent=nextText;latestText.scrollTop=0;setCoachCollapsed(false);}
+    byId<HTMLButtonElement>("coach-latest-listen").disabled=!latest||latest===awaitingCaption;
+    byId("coach-caption-read").hidden=!awaitingCaption;
     persistSaved();
   };
+  const revealCaption=()=>{if(captionTimer!==null)window.clearTimeout(captionTimer);captionTimer=null;if(!awaitingCaption)return;awaitingCaption=null;if(!dead)renderChat();};
+  const beginCaption=(message?:Message)=>{if(!message)return;if(byId<HTMLInputElement>("coach-sync-caption").checked){awaitingCaption=message;captionTimer=window.setTimeout(revealCaption,6000);}renderChat();};
+  byId("coach-caption-read").onclick=revealCaption;
+  byId("coach-sync-caption").onchange=()=>{if(!byId<HTMLInputElement>("coach-sync-caption").checked)revealCaption();};
+  const liveCard=byId("coach-latest-state").closest<HTMLElement>(".coach-latest")!;
+  const waveBars=Array.from(liveCard.querySelectorAll<HTMLElement>(".coach-latest-wave i"));
+  const paintWave=(levels:number[])=>{if(dead)return;liveCard.classList.toggle("has-wave",levels.length>0);waveBars.forEach((bar,i)=>bar.style.setProperty("--wave-level",String(levels[i]??0)));};
+  const coachState=(state:"idle"|"thinking"|"preparing"|"listening"|"speaking")=>{
+    if(dead)return;liveCard.dataset.state=state;byId("coach-latest-state").textContent={idle:"Ready to coach",thinking:"Thinking…",preparing:"Preparing voice…",listening:"Listening to you",speaking:"Speaking naturally"}[state];
+    if(state==="speaking")revealCaption();
+    else paintWave([]);
+  };
+  const setCoachCollapsed=(collapsed:boolean)=>{byId("coach-latest-body").hidden=collapsed;const toggle=byId("coach-latest-toggle");toggle.setAttribute("aria-expanded",String(!collapsed));toggle.setAttribute("aria-label",collapsed?"Expand Cedar reply":"Collapse Cedar reply");};
+  byId("coach-latest-toggle").onclick=()=>setCoachCollapsed(!byId("coach-latest-body").hidden);
+  byId("coach-latest-listen").onclick=()=>{const latest=[...messages].reverse().find(m=>m.role==="coach");if(latest)say(latest.text,performance.now(),true);};
+  byId("coach-latest-chat").onclick=()=>{const input=byId<HTMLInputElement>("coach-question");input.scrollIntoView({block:"center"});input.focus({preventScroll:true});};
   const cleanSpeech=displayCoachText;
   const sayOnDevice = (text: string) => {
-    if (!("speechSynthesis" in window)) return;
+    if (!("speechSynthesis" in window)) {revealCaption();coachState("idle");return;}
+    const speechEpoch=++deviceSpeechEpoch;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(coachSpeechText(text));
     utterance.lang = "en-US";
@@ -536,15 +564,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       || available.find(v => v.lang.startsWith("en"));
     if (voice) utterance.voice = voice;
     utterance.rate = 1.02;
-    utterance.onend=()=>{if(!dead&&!readAloudTurn)audioStatus.textContent="Playback complete";};
-    utterance.onerror=()=>{if(!dead&&!readAloudTurn)audioStatus.textContent="Audio interrupted or blocked. Tap Listen on the message to replay.";};
-    try{window.speechSynthesis.speak(utterance);}catch{audioStatus.textContent="Audio blocked. Tap Listen to replay."; }
+    utterance.onstart=()=>{if(speechEpoch===deviceSpeechEpoch&&!dead)coachState("speaking");};
+    utterance.onend=()=>{if(!dead&&speechEpoch===deviceSpeechEpoch){revealCaption();audioStatus.textContent="Playback complete";coachState("idle");}};
+    utterance.onerror=()=>{if(!dead&&speechEpoch===deviceSpeechEpoch){revealCaption();audioStatus.textContent="Audio interrupted or blocked. Tap Listen on the message to replay.";coachState("idle");}};
+    try{window.speechSynthesis.speak(utterance);}catch{revealCaption();audioStatus.textContent="Audio blocked. Tap Listen to replay.";coachState("idle"); }
   };
   const stopReadAloud = (clearNotes=true) => {
     if(clearNotes){pendingNotes.length=0;if(noteTimer!==null)window.clearTimeout(noteTimer);noteTimer=null;}
     readAloudTurn?.abort();
     readAloudTurn = null;
-    window.speechSynthesis?.cancel();
+    deviceSpeechEpoch++;window.speechSynthesis?.cancel();revealCaption();coachState("idle");
   };
   const audioStatus = byId("coach-audio-status");
   const startExpressivePreparation = () => {
@@ -579,13 +608,15 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       if (neuralPreparation === preparation) neuralPreparation = null;
     });
   };
-  const say = (text: string, requestedAt = performance.now(), replay = false) => {
+  const say = (text: string, requestedAt = performance.now(), replay = false, message?:Message) => {
     if(dead)return;
+    if(root.querySelector("#coach-tour-dialog[open]")){if(message)renderChat();return;}
     voiceEngaged=true;startVoicePreparation();
     const spoken=coachSpeechText(text,wantsExpressive());
-    if(!spoken)return;
-    if (liveVoice?.active) { if(replay){pendingNotes.length=0;} liveVoice.speakReply(spoken); return; }
-    stopReadAloud(replay);
+    if(!spoken){if(message)renderChat();return;}
+    if (liveVoice?.active) { if(replay){pendingNotes.length=0;} revealCaption();beginCaption(message);liveVoice.speakReply(spoken); return; }
+    stopReadAloud(replay);beginCaption(message);
+    coachState("preparing");
     delete audioStatus.dataset.firstPlaybackMs;
     delete audioStatus.dataset.voiceMode;
     if (!voiceReady) {
@@ -598,17 +629,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     audioStatus.textContent = "Generating audio…";
     void speakNeural(spoken, turn.signal, voicePreference(), (mode) => {
       if (readAloudTurn !== turn) return;
-      audioStatus.dataset.voiceMode = mode;
+      coachState("speaking");audioStatus.dataset.voiceMode = mode;
       audioStatus.dataset.firstPlaybackMs = String(Math.round(performance.now() - requestedAt));
       audioStatus.textContent = mode === "expressive" ? "Enhanced voice connected" : "Standard voice connected";
-    }).then(() => {
-      if (readAloudTurn === turn) audioStatus.textContent = "Playback complete";
+    },levels=>{if(readAloudTurn===turn&&!turn.signal.aborted)paintWave(levels);}).then(() => {
+      if (readAloudTurn === turn) {revealCaption();audioStatus.textContent = "Playback complete";coachState("idle");}
     }).catch(error => {
       if (turn.signal.aborted || readAloudTurn !== turn) return;
       if (error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       const started = error instanceof NeuralVoiceError && error.played;
       audioStatus.textContent = started ? "Playback stopped" : "Using device speech";
-      if (!started) sayOnDevice(text);
+      if (!started) sayOnDevice(text);else {revealCaption();coachState("idle");}
     }).finally(() => { if (readAloudTurn === turn) readAloudTurn = null; });
   };
   byId("coach-replay-voice").addEventListener("click", () => {
@@ -619,7 +650,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     if(dead)return;
     const message:Message={role:"coach",text:cleanSpeech(text)};
     if(action)boardActions.set(message,action);
-    messages.push(message);renderChat();say(text,requestedAt);
+    messages.push(message);say(text,requestedAt,false,message);
   };
   const addEvidencePlayback = (pane: HTMLElement, label: string, text: string) => {
     if (!text.trim()) return;
@@ -653,13 +684,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       pendingNotes.push(text);if(noteTimer===null)noteTimer=window.setTimeout(drainNotes,250);}
   };
   const stopVariant=()=>{variantEpoch++;if(variantTimer!==null)window.clearTimeout(variantTimer);variantTimer=null;variantWorker?.dispose();variantWorker=null;};
-  const hideLesson=()=>{stopVariant();variant=null;lessonMark=null;byId("coach-lesson").hidden=true;};
+  const hideLesson=()=>{stopVariant();variant=null;variantView=false;lessonMark=null;byId("coach-lesson").hidden=true;byId("coach-variant-controls").hidden=true;const toggle=byId("coach-variant-toggle");toggle.textContent="Explore suggested line";toggle.setAttribute("aria-pressed","false");};
   const renderVariant=()=>{
-    if(!variant)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-variant-board");grid.replaceChildren();
+    if(!variant||!variantView)return;const game=new Chess(variant.positions[variant.ply]);const grid=byId("coach-board");grid.replaceChildren();grid.setAttribute("aria-label","Suggested continuation preview, read only");
     const {ranks,files}=boardOrientation(flipped?"black":"white");for(const rank of ranks)for(const file of files){const square=(file+rank) as Square,p=game.get(square),cell=document.createElement("div");cell.className="coach-square "+(("abcdefgh".indexOf(file)+Number(rank))%2===0?"light":"dark");if(p){const slot=document.createElement("span");slot.className="flat-piece-slot";slot.innerHTML=renderFlatPiece(p.color==="w"?"white":"black",PIECE_ROLES[p.type]);cell.append(slot);}grid.append(cell);}
+    const previewTurn=game.turn();
     if(variant.ply<variant.moves.length){
       try{const m=game.move(variant.moves[variant.ply]);drawCoachArrow(grid,m.from,m.to,flipped,"suggestion");}catch{}
     }
+    byId("coach-game-title").textContent="Suggested continuation · preview";
+    byId("coach-turn").textContent=(previewTurn==="w"?"White":"Black")+" to move in preview";
+    byId("coach-arrow-note").hidden=true;
     byId("coach-variant-status").textContent=(variant.ply?variant.moves.slice(0,variant.ply).join(" "):"Starting position")+" · "+variant.ply+" / "+variant.moves.length+(variant.ply===variant.moves.length?(variant.checkmate?" · Checkmate, "+variant.winner+" wins this hypothetical line":variant.draw?" · Draw in this line":" · Search-limited continuation"):"");
     byId<HTMLButtonElement>("coach-variant-prev").disabled=variant.ply===0;byId<HTMLButtonElement>("coach-variant-next").disabled=variant.ply===variant.moves.length;byId<HTMLButtonElement>("coach-variant-extend").disabled=variant.checkmate||variant.draw||variant.moves.length>=40||variantWorker!==null;
   };
@@ -705,6 +740,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
   byId("coach-guide-toggle").onclick=()=>{if(guidePlaying){stopGuide();byId("coach-guided-status").textContent="Replay paused.";}else resumeGuide();};
   byId("coach-guide-restart").onclick=()=>{stopGuide();hideLesson();goto(0);resumeGuide();};
   byId("coach-guide-skip").onclick=()=>{stopGuide();hideLesson();renderBoard();byId("coach-guided-status").textContent="Manual review. Use the replay controls to explore, or resume guided playback.";};
+  byId("coach-variant-toggle").onclick=()=>{if(!variant)return;stopVariant();variantView=!variantView;const toggle=byId("coach-variant-toggle");toggle.setAttribute("aria-pressed",String(variantView));toggle.textContent=variantView?"Return to original position":"Explore suggested line";byId("coach-variant-controls").hidden=!variantView;renderBoard();};
   byId("coach-variant-prev").onclick=()=>{if(variant){stopVariant();variant.ply=Math.max(0,variant.ply-1);renderVariant();}};
   byId("coach-variant-next").onclick=()=>{if(variant){stopVariant();variant.ply=Math.min(variant.moves.length,variant.ply+1);renderVariant();}};
   byId("coach-variant-play").onclick=()=>{if(!variant)return;stopVariant();const epoch=variantEpoch;if(variant.ply===variant.moves.length)variant.ply=0;const step=()=>{if(!variant||epoch!==variantEpoch||dead)return;renderVariant();if(variant.ply<variant.moves.length)variantTimer=window.setTimeout(()=>{if(variant){variant.ply++;step();}},650);};step();};
@@ -777,6 +813,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     const checked=game.isCheck()?game.board().flat().find(p=>p?.type==="k"&&p.color===game.turn())?.square:null;
     const canPlay=!importedReplay&&(!coachedMatch||(!opponentBusy&&!practiceChecking&&!practicePaused&&moves.length<400&&!game.isGameOver()&&game.turn()===(matchSide==="white"?"w":"b")));
     const grid = byId("coach-board");
+    grid.setAttribute("aria-label","Interactive chessboard");
     grid.replaceChildren();
     for (const rank of ranks) for (const file of files) {
       const square = (file + rank) as Square;
@@ -860,7 +897,21 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     });
     for (const id of ["coach-first","coach-prev"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === 0;
     for (const id of ["coach-next","coach-last"]) byId<HTMLButtonElement>(id).disabled = coachedMatch || ply === moves.length;
+    if(variantView&&variant)renderVariant();
   };
+  const disposeDrag=bindPieceDrag(byId("coach-board"),raw=>{
+    const from=raw as Square,game=gameAt(),piece=game.get(from);
+    if(dead||root.querySelector("#coach-tour-dialog[open]")||variantView||importedReplay||!piece||piece.color!==game.turn()||game.isGameOver()||(coachedMatch&&(opponentBusy||practiceChecking||practicePaused||moves.length>=400||game.turn()!==(matchSide==="white"?"w":"b"))))return null;
+    const dragVersion=version,fen=game.fen(),targets=game.moves({square:from,verbose:true}).map(m=>m.to);
+    return {targets,drop:rawTo=>{
+      const to=rawTo as Square;
+      if(dead||variantView||importedReplay||version!==dragVersion||gameAt().fen()!==fen||(coachedMatch&&(opponentBusy||practiceChecking||practicePaused)))return;
+      if(!gameAt().moves({square:from,verbose:true}).some(m=>m.to===to))return;
+      const cell=byId("coach-board").querySelector<HTMLButtonElement>('button[data-square="'+to+'"]');
+      if(!cell||cell.getAttribute("aria-disabled")==="true")return;
+      selected=from;cell.click();
+    }};
+  });
   const endPractice=()=>{
     stopGuide(true);stopPracticeSearch();lastHintAt=-Infinity;ownReviewSide=null;opponentStudy=false;opponentStyle=null;tournamentLab?.cancel();
     matchGeneration++;coachedMatch=false;opponentBusy=false;
@@ -1153,13 +1204,16 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     }
     const queryFen = gameAt().fen();
     const queryVersion = version;
-    chatBusy = true;
+    chatBusy = true;coachState("thinking");
+    // Warm the selected voice while the answer is being prepared, not after it arrives.
+    if(voiceReady){voiceEngaged=true;startVoicePreparation();}
     byId<HTMLButtonElement>("coach-send").disabled = true;
     const abort=new AbortController();activeQuestion=abort;
     const cancel=()=>abort.abort();signal?.addEventListener("abort",cancel,{once:true});
     if(signal?.aborted)abort.abort();
     const current=()=>!dead&&!abort.signal.aborted&&generation===conversationGeneration;
     let timer:number|undefined,review:GameReview|null=null;
+    let incremental=false;const streamed:{message:Message|null;complete:boolean}={message:null,complete:false};
     const fallback=async()=>{
       if(!current())return;
       if(review){reply(reviewSummary(review,importedHeaders.Result),requestedAt);return;}
@@ -1190,7 +1244,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
           level:automaticLevel?estimatedLevel:level,style:automaticStyle?(estimatedLevel==="advanced"?"professional":"friendly"):style,
           assistedPractice:coachedMatch,autoCoaching:automaticLevel||automaticStyle,
           expressiveVoice:Boolean(wantsExpressive()&&(liveVoice?.active||voiceEngaged)&&voiceReady&&expressiveReady),
-          voiceConversation:true,
+          voiceConversation:true,streamReply:true,
           studentColour,modelKey:routeModel(),reasoningEffort:reasoningFor(q),requestKey:crypto.randomUUID(),
           recentMoves:moves.slice(Math.max(0,ply-24),ply),bestMove:best?best.from+best.to:null,dialogue:context,
           gameContext:{initialFen:fens[0],moves:moves.slice(0,400),ply,headers:importedHeaders},
@@ -1199,7 +1253,92 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       });
       if(!current())return;
       if(response.ok){
-        const result=await response.json() as {answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[];boardAction?:{fen:string;uci:string}};
+        type CoachAnswer={answer?:string;engineVerified?:boolean;provider?:string;examples?:LibraryExample[];boardAction?:{fen:string;uci:string}};
+        let result:CoachAnswer;
+        if(response.headers.get("content-type")?.includes("application/x-ndjson")&&response.body){
+          incremental=true;
+          const reader=response.body.getReader(),decoder=new TextDecoder();
+          const playback=new AbortController();const session:{value:ReturnType<CoachLiveVoice["beginProgressive"]>}={value:null};
+          const streamSignal=AbortSignal.any([abort.signal,playback.signal]);
+          let pending="",prefix="",visible="",final:CoachAnswer|null=null,early=false,deviceOnly=!voiceReady;
+          let queue=Promise.resolve();
+          const reveal=(part:string)=>{
+            if(!current()||streamSignal.aborted)return;
+            visible=(visible+" "+cleanSpeech(part)).trim();
+            if(!streamed.message){streamed.message={role:"coach",text:visible};messages.push(streamed.message);}
+            else streamed.message.text=visible;
+            renderChat();
+          };
+          const playDevice=(text:string,onStart:()=>void)=>new Promise<void>(resolve=>{
+            if(streamSignal.aborted||!("speechSynthesis" in window)){resolve();return;}
+            const u=new SpeechSynthesisUtterance(coachSpeechText(text));u.lang="en-US";u.rate=1.02;
+            const voices=window.speechSynthesis.getVoices();u.voice=voices.find(v=>/^(en)/i.test(v.lang)&&/Samantha|Jenny|Aria|Zira|Victoria|female/i.test(v.name))||voices.find(v=>/^en/i.test(v.lang))||null;
+            let ended=false;let timeout:number;
+            const finish=()=>{if(ended)return;ended=true;window.clearTimeout(timeout);streamSignal.removeEventListener("abort",cancel);u.onstart=null;u.onend=null;u.onerror=null;resolve();};
+            const cancel=()=>{window.speechSynthesis.cancel();finish();};
+            timeout=window.setTimeout(cancel,45000);
+            u.onstart=()=>{if(!streamSignal.aborted)onStart();};u.onend=finish;u.onerror=finish;
+            streamSignal.addEventListener("abort",cancel,{once:true});
+            try{window.speechSynthesis.speak(u);}catch{finish();}
+          });
+          const enqueue=(part:string)=>{
+            if(!part.trim())return;
+            queue=queue.then(async()=>{
+              if(!current()||streamSignal.aborted)return;
+              session.value?.segment(part);
+              coachState("preparing");let revealed=false;
+              const show=()=>{if(!revealed){revealed=true;reveal(part);}};
+              const started=()=>{if(!current()||streamSignal.aborted)return;coachState("speaking");show();};
+              if(!byId<HTMLInputElement>("coach-sync-caption").checked)show();
+              const limit=window.setTimeout(show,6000);
+              try{
+                if(deviceOnly)await playDevice(part,started);
+                else{
+                  try{await speakNeural(coachSpeechText(part,wantsExpressive()),streamSignal,voicePreference(),()=>started(),levels=>{if(!streamSignal.aborted)paintWave(levels);});}
+                  catch(error){if(streamSignal.aborted)return;if(error instanceof NeuralVoiceError&&error.played)return;deviceOnly=true;await playDevice(part,started);}
+                }
+              }finally{window.clearTimeout(limit);show();}
+            });
+          };
+          const row=(line:string)=>{
+            if(!line.trim())return;
+            const event=JSON.parse(line);
+            if(event.type==="error")throw Error(event.code||"Coach stream failed");
+            if(event.type==="sentence"&&typeof event.text==="string"&&!early&&current()){
+              prefix=(prefix+" "+event.text).trim();
+              // Start one useful sentence early; avoid spending a voice reservation on tiny fragments.
+              if(prefix.length>=24&&prefix.length<=580){
+                early=true;session.value=liveVoice?.beginProgressive()||null;
+                if(session.value)session.value.signal.addEventListener("abort",()=>playback.abort(),{once:true});
+                readAloudTurn=playback;enqueue(prefix);
+              }
+            }else if(event.type==="done")final=event as CoachAnswer;
+          };
+          try{
+            while(true){const {value,done}=await reader.read();if(done)break;pending+=decoder.decode(value,{stream:true});if(pending.length>65536)throw Error("Coach stream too large");let i;while((i=pending.indexOf("\n"))>=0){row(pending.slice(0,i));pending=pending.slice(i+1);}}
+            pending+=decoder.decode();if(pending.trim())row(pending);
+            const complete=final as CoachAnswer|null;if(!complete?.answer||!current())throw Error("Incomplete coach stream");
+            result=complete;
+            if(timer!==undefined){window.clearTimeout(timer);timer=undefined;}
+            if(early){
+              const canonical=complete.answer.trim().replace(/\s+/g," "),spokenPrefix=prefix.trim().replace(/\s+/g," ");
+              if(canonical.startsWith(spokenPrefix))enqueue(canonical.slice(spokenPrefix.length).trim());
+              await queue;
+              if(!current()||streamSignal.aborted)return;
+              if(!streamed.message){streamed.message={role:"coach",text:cleanSpeech(complete.answer)};messages.push(streamed.message);}else streamed.message.text=cleanSpeech(complete.answer);
+              if(complete.boardAction?.fen===gameAt().fen()&&legalMoveFromUci(complete.boardAction.fen,complete.boardAction.uci))boardActions.set(streamed.message,complete.boardAction);
+              streamed.complete=true;renderChat();
+              if(complete.examples?.length)showTeachingExamples(complete.examples);
+              turnStatus().textContent="Online coach";
+              return;
+            }
+          }finally{
+            playback.abort();await reader.cancel().catch(()=>{});reader.releaseLock();
+            if(readAloudTurn===playback)readAloudTurn=null;
+            session.value?.finish();
+            if(early&&!dead&&!abort.signal.aborted&&!liveVoice?.active)coachState("idle");
+          }
+        }else result=await response.json() as CoachAnswer;
         if(!current())return;
         if(typeof result.answer==="string"&&result.answer.trim()){
           if(queryVersion!==version&&intent==="position"){
@@ -1234,15 +1373,17 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       await fallback();
     }catch{
       if(!dead&&generation===conversationGeneration&&activeQuestion===abort&&!signal?.aborted){
+        if(incremental){turnStatus().textContent="Online response interrupted. Ask again when ready.";return;}
         // A timed-out online response must not be silently dropped.
         if(abort.signal.aborted){turnStatus().textContent="Online request timed out. Your question remains in the chat.";reply("I couldn’t finish the online response in time. Ask again, or select a local position review.",requestedAt);}
         else{turnStatus().textContent="Connection interrupted · local coaching";await fallback();}
       }
     }finally{
+      if(incremental&&!streamed.complete&&streamed.message&&!dead&&generation===conversationGeneration&&messages.includes(streamed.message)){streamed.message.text+="\n[Response interrupted before completion.]";renderChat();}
       if(timer!==undefined)window.clearTimeout(timer);
       signal?.removeEventListener("abort",cancel);
       if(batchAbort===abort){batchAbort=null;if(!dead)byId("coach-batch-cancel").hidden=true;}
-      if(activeQuestion===abort){activeQuestion=null;chatBusy=false;if(!dead){byId<HTMLButtonElement>("coach-send").disabled=false;void refreshAccount();}}
+      if(activeQuestion===abort){activeQuestion=null;chatBusy=false;if(!dead){if(liveCard.dataset.state==="thinking")coachState(liveVoice?.active?"listening":"idle");byId<HTMLButtonElement>("coach-send").disabled=false;void refreshAccount();}}
     }
   };
 
@@ -1261,12 +1402,14 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
       const statusNode = byId("coach-live-status");
       label.textContent = active ? "End Live Talk" : "Start Live Talk";
       statusNode.textContent = status;
+      if(!active||/^(Listening|Microphone reconnecting|Voice stopped)/i.test(status))revealCaption();
+      coachState(!active?"idle":/^Speaking/i.test(status)?"speaking":/^Preparing/i.test(status)?"preparing":/^Thinking/i.test(status)?"thinking":/^Listening/i.test(status)?"listening":"idle");
       byId("coach-live-toggle").classList.toggle("is-active", active);
       const mic=byId<HTMLButtonElement>("coach-mic");mic.disabled=active;mic.title=active?"Live Talk is already listening":"Dictate one question";
     },
     () => voiceReady ? (text, signal) => speakNeural(text, signal, voicePreference(),mode=>{
-      if(!signal.aborted){byId("coach-live-status").textContent=mode==="expressive"?"Speaking · Chatterbox":"Speaking · Kokoro";audioStatus.dataset.voiceMode=mode;}
-    }).catch(error => {
+      if(!signal.aborted){coachState("speaking");byId("coach-live-status").textContent=mode==="expressive"?"Speaking · Chatterbox":"Speaking · Kokoro";audioStatus.dataset.voiceMode=mode;}
+    },levels=>{if(!signal.aborted)paintWave(levels);}).catch(error => {
       if (!signal.aborted && error instanceof NeuralVoiceError && error.code==="voice_limit") showUsageNotice(error.code);
       throw error;
     }) : null,
@@ -1598,7 +1741,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     setupStatus.textContent = "";
     if (!setup.open) setup.showModal();
   };
-  const tour=mountCoachTour(root,playerId,openSetup);
+  const tour=mountCoachTour(root,playerId,openSetup,()=>{if(liveVoice?.active){liveVoice.interrupt();liveVoice.stop();}if(recognition){const r=recognition;recognition=null;r.onresult=null;r.onerror=null;r.onend=null;try{r.stop();}catch{}}stopReadAloud();});
   const startOnboarding=()=>{if(dead||setup.open||tour.open)return;if(tour.completed)openSetup();else tour.start();};
   byId("coach-tour-open").addEventListener("click",()=>{if(!setup.open)tour.start();});
   byId("coach-setup").addEventListener("click", openSetup);
@@ -1717,7 +1860,7 @@ export function mountCoachClassroom(root: HTMLElement, playerName: string, playe
     tour.dispose();setup.close();
     neuralPreparation?.abort();expressiveTurn?.abort();
     document.removeEventListener("visibilitychange",stopHiddenVoice);window.removeEventListener("pagehide",onPageHide);
-    dead = true; paymentControls?.dispose(); liveVoice?.stop(); stopDictation();
+    disposeDrag();dead = true; paymentControls?.dispose(); liveVoice?.stop(); stopDictation();
     window.speechSynthesis?.cancel();
     engine.dispose(); document.body.classList.remove("coach-mode");
   };

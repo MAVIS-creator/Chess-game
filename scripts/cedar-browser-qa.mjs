@@ -2,8 +2,15 @@
 import {createServer} from 'vite';import {chromium} from 'playwright';import fs from 'node:fs/promises';
 const output=process.env.CEDAR_QA_OUTPUT||'/tmp/cedar-browser-qa';await fs.mkdir(output,{recursive:true});
 process.env.VITE_SUPABASE_URL='https://cedar-fixture.supabase.co';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-public';
-const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title><link rel="stylesheet" href="/cedar-site-shell.css"></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
+const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title><script src="/cedar-appearance.js"></script><link rel="stylesheet" href="/cedar-site-shell.css"></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});const results=[];let failures=0;
+const drag=async(page,selector,from,to,touch=false)=>{
+ const grid=page.locator(selector);await grid.scrollIntoViewIfNeeded();
+ const a=await grid.locator('[data-square="'+from+'"]').boundingBox(),b=await grid.locator('[data-square="'+to+'"]').boundingBox();
+ if(!a||!b)throw Error('Missing drag squares');const x=a.x+a.width/2,y=a.y+a.height/2,tx=b.x+b.width/2,ty=b.y+b.height/2;
+ if(touch){const c=await page.context().newCDPSession(page);await c.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});try{await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=5;i++)await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(tx-x)*i/5,y:y+(ty-y)*i/5}]});await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.send('Emulation.setTouchEmulationEnabled',{enabled:false});await c.detach();}}
+ else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:8});await page.mouse.up();}
+};
 try{
  for(const width of [360,390,430,768,1280]){
   const page=await browser.newPage({viewport:{width,height:950}});const errors=[];const boardRequests=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -20,6 +27,10 @@ try{
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Board state fixture'){
     boardRequests.push(route.request().postDataJSON());
     return route.fulfill({json:{answer:'Board context captured.'}});
+   }
+   if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Streaming fixture'){
+    if(!route.request().postDataJSON().streamReply)throw Error('Missing opt-in to streaming');
+    return route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'sentence',text:'A knight can attack two pieces at once.'})+'\n'+JSON.stringify({type:'done',answer:'A knight can attack two pieces at once. That tactic is called a fork.'})+'\n'});
    }
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Arrow fixture')return route.fulfill({json:{answer:'Try **Nf3**.',boardAction:{fen:route.request().postDataJSON().fen,uci:'g1f3'}}});
    if(path==='/api/coach'&&route.request().method()==='POST'&&route.request().postDataJSON()?.question==='Show a teaching example')return route.fulfill({json:{answer:'Here is an example game.',examples:[{type:'game',title:'Example White vs Example Black',pgn:'1. e4 e5 *'}]}});
@@ -44,7 +55,10 @@ try{
    await page.waitForTimeout(180);
    if(view==='play'){await page.waitForFunction(()=>Boolean(window.__WOODEN_CHESS_DEBUG__),{timeout:45000});const pieces=await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().pieces.filter(p=>!p.captured).length);if(pieces!==32||await page.locator('.flat-board .flat-square').count()!==64||await page.locator('.flat-board-shell .flat-coordinate').count()!==16)throw Error('2D initial position is not ready');
     await page.getByRole('button',{name:'Open game options'}).click();await page.getByRole('button',{name:'↻ Flip board'}).click();if(await page.locator('.flat-square').first().getAttribute('data-square')!=='h1')throw Error('2D flip orientation');
+    const matchAppearance=page.getByRole('combobox',{name:'Appearance'});await matchAppearance.waitFor();await matchAppearance.selectOption('dark');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');await matchAppearance.selectOption('light');
     await page.getByRole('button',{name:'Close settings'}).click();
+    await drag(page,'.flat-board','e2','e5');
+    if(await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().moveCount)!==0)throw Error('Illegal match drag changed position');
     await page.evaluate(()=>{const d=window.__WOODEN_CHESS_DEBUG__;for(const move of ['f2f3','e7e5','g2g4','d8h4'])if(!d.controller.applyUciMove(move))throw Error('Fixture move rejected');d.sync();});
     await page.locator('.cedar-match-result').waitFor();if(!await page.getByRole('button',{name:'Review with Cedar'}).isVisible())throw Error('Post-match Cedar review missing');const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
    }
@@ -52,7 +66,20 @@ try{
    if(view==='coach'){
     if(await page.locator('#coach-library-search, #coach-library-query, #coach-library').count())throw Error('Manual knowledge search is still visible');
     const tour=page.locator('#coach-tour-dialog');await tour.waitFor({timeout:100100});
-    const visited=[];for(let i=0;i<10;i++){visited.push(await tour.locator('#coach-tour-title').textContent());await tour.locator('#coach-tour-next').click();}
+    const visited=[];for(let i=0;i<10;i++){
+      visited.push(await tour.locator('#coach-tour-title').textContent());
+      if(await page.locator('.coach-tour-highlight').count()!==1)throw Error('Tour must highlight exactly one interface target');
+      if(await tour.evaluate(e=>e.matches(':modal')))throw Error('Tour obscures the whole interface with a modal');
+      if(i===1){
+        const before=await page.locator('#coach-ply').textContent();
+        if(await tour.locator('.coach-tour-demo-square').count()!==64)throw Error('Sample board does not have 64 squares');
+        await tour.locator('#coach-tour-demo-next').click();
+        if(await tour.locator('.coach-tour-demo-board .coach-move-arrow').getAttribute('data-to')!=='e4')throw Error('Sample arrow missing');
+        if(await page.locator('#coach-ply').textContent()!==before)throw Error('Tutorial modified the actual game');
+        await tour.locator('#coach-tour-mute').click();if(await tour.locator('#coach-tour-mute').getAttribute('aria-pressed')!=='true')throw Error('Narration mute not applied');
+      }
+      await tour.locator('#coach-tour-next').click();
+    }
     if(!visited.includes('Import from Chess.com')||!visited.includes('Import from Lichess'))throw Error('Import tutorials missing');
     const setup=page.getByRole('dialog',{name:'Set up your coach'});
     await setup.waitFor({timeout:10000});
@@ -68,6 +95,19 @@ try{
     if(!fits)throw Error('Coaching setup exceeds viewport');
     await setup.getByRole('button',{name:'Save preferences'}).click();
     await setup.waitFor({state:'hidden'});
+    const appearance=page.getByRole('combobox',{name:'Appearance'});await appearance.waitFor();
+    const square=page.locator('#coach-board .coach-square.light').first();
+    const beforeSquare=await square.evaluate(e=>getComputedStyle(e).backgroundColor);
+    await appearance.selectOption('dark');
+    if(await page.locator('html').getAttribute('data-cedar-theme')!=='dark')throw Error('Dark appearance not applied');
+    if(await page.locator('.coach-latest').evaluate(e=>getComputedStyle(e).backgroundColor)!=='rgb(25, 43, 36)')throw Error('Coach card did not adopt dark surface');
+    if(await square.evaluate(e=>getComputedStyle(e).backgroundColor)!==beforeSquare)throw Error('Appearance changed the chessboard squares');
+    if(await page.evaluate(()=>localStorage.getItem('cedar:appearance:v1'))!=='dark')throw Error('Appearance was not persisted');
+    await page.emulateMedia({colorScheme:'light'});await appearance.selectOption('auto');
+    await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
+    await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');
+    await appearance.selectOption('light');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='light');
+    await page.emulateMedia({colorScheme:'light'});
     await page.locator('[data-open-import="pgn"]').click();
     for(const selector of ['#coach-import-pgn','#coach-export','#coach-import-fen','[data-open-import="chesscom"]','[data-import-tab="lichess"]']){
       const style=await page.locator(selector).evaluate(el=>({height:el.getBoundingClientRect().height,radius:parseFloat(getComputedStyle(el).borderRadius),cursor:getComputedStyle(el).cursor}));
@@ -86,8 +126,14 @@ try{
     await page.locator('[data-open-import="pgn"]').click();
     await page.locator('#coach-import-panel > summary').click();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar:coach-practice-preferences:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'null')?.focus==='tactics'))throw Error('Coach preferences were not saved locally');
-    await page.locator('#coach-board [data-square="e2"]').click();
-    await page.locator('#coach-board [data-square="e4"]').click();
+    if(width===1280||width===390){
+      await drag(page,'#coach-board','e2','e5',width===390);
+      if(await page.locator('#coach-ply').textContent()!=='0 / 0 plies')throw Error('Illegal coach drag changed position');
+      await drag(page,'#coach-board','e2','e4',width===390);
+    }else{
+      await page.locator('#coach-board [data-square="e2"]').click();
+      await page.locator('#coach-board [data-square="e4"]').click();
+    }
     await page.waitForFunction(()=>document.querySelector('#coach-ply')?.textContent==='2 / 2 plies',undefined,{timeout:15000});
     if(await page.locator('#coach-turn').textContent()!=='White to move')throw Error('Cedar did not return the turn to the player');
     await page.locator('#coach-reset').click();
@@ -100,7 +146,46 @@ try{
     if(await page.locator('#coach-board button').first().getAttribute('data-square')!=='h1')throw Error('Black board orientation');
     if((await labels()).length!==16)throw Error('Flipped board lost coordinates');
     await page.locator('#coach-flip').click();
-    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();await page.getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
+    // Hold device playback to verify that both reply surfaces wait for the real start event.
+    await page.evaluate(()=>{const synth=window.speechSynthesis;window.__qaOriginalSpeak=synth.speak;synth.speak=u=>{window.__qaHeldUtterance=u;};});
+    await page.getByRole('textbox',{name:'Ask Cedar a chess question'}).fill('Explain a fork');await page.getByRole('button',{name:'Send question'}).click();
+    await page.locator('#coach-caption-read').waitFor();
+    await page.waitForFunction(()=>Boolean(window.__qaHeldUtterance));
+    if(await page.locator('#coach-latest-text').textContent()!=='Preparing voice…')throw Error('Caption appeared before playback');
+    if(await page.locator('#coach-messages').getByText('A fork attacks two or more targets with one piece.',{exact:false}).count())throw Error('Chat reply appeared before playback');
+    await page.evaluate(()=>window.__qaHeldUtterance.onstart?.());
+    await page.locator('#coach-messages').getByText('A fork attacks two or more targets with one piece.',{exact:false}).waitFor();
+    if(!(await page.locator('#coach-latest-text').textContent()).includes('A fork attacks two or more targets with one piece.'))throw Error('Coach bar caption was not revealed with speech');
+    await page.evaluate(()=>{window.__qaHeldUtterance.onend?.();window.speechSynthesis.speak=window.__qaOriginalSpeak;});
+    await page.locator('#coach-latest-toggle').click();if(await page.locator('#coach-latest-body').isVisible())throw Error('Coach card failed to collapse');
+    await page.locator('#coach-latest-toggle').click();if(!await page.locator('#coach-latest-body').isVisible())throw Error('Coach card failed to expand');
+    const boardRect=await page.locator('#coach-board').boundingBox();if(!boardRect||Math.abs(boardRect.width-boardRect.height)>2)throw Error('Coach board is not square');
+    // Other fixture checks exercise text-only delivery without depending on browser speech availability.
+    if(width===1280){
+      await page.evaluate(()=>{
+        const synth=window.speechSynthesis;window.__qaOriginalSpeak=synth.speak;window.__qaStreamUtterances=[];synth.speak=u=>window.__qaStreamUtterances.push(u);
+        const originalFetch=window.fetch;window.__qaOriginalFetch=originalFetch;
+        window.fetch=(input,init)=>{if(String(input).endsWith('/api/coach')&&JSON.parse(init?.body||'{}').question==='Streaming fixture'){
+          if(!JSON.parse(init.body).streamReply)throw Error('Streaming not requested');
+          const encoder=new TextEncoder();return Promise.resolve(new Response(new ReadableStream({start(controller){
+            controller.enqueue(encoder.encode(JSON.stringify({type:'sentence',text:'A knight can attack two pieces at once.'})+'\n'));
+            window.__qaReleaseFinal=()=>{controller.enqueue(encoder.encode(JSON.stringify({type:'done',answer:'A knight can attack two pieces at once. That tactic is called a fork.'})+'\n'));controller.close();};
+          }}),{headers:{'Content-Type':'application/x-ndjson'}}));
+        }return originalFetch(input,init);};
+      });
+      await page.locator('#coach-question').fill('Streaming fixture');await page.locator('#coach-send').click();
+      await page.waitForFunction(()=>window.__qaStreamUtterances.length===1);
+      await page.evaluate(()=>window.__qaStreamUtterances[0].onstart?.());
+      if(!(await page.locator('#coach-latest-text').textContent()).includes('A knight can attack two pieces at once.'))throw Error('First streaming sentence not displayed');
+      if((await page.locator('#coach-latest-text').textContent()).includes('That tactic'))throw Error('Second caption appeared before playback');
+      await page.evaluate(()=>{window.__qaReleaseFinal();window.__qaStreamUtterances[0].onend?.();});
+      await page.waitForFunction(()=>window.__qaStreamUtterances.length===2);
+      await page.evaluate(()=>window.__qaStreamUtterances[1].onstart?.());
+      if(!(await page.locator('#coach-latest-text').textContent()).includes('That tactic is called a fork.'))throw Error('Second streaming sentence not displayed');
+      await page.evaluate(()=>{window.__qaStreamUtterances[1].onend?.();window.speechSynthesis.speak=window.__qaOriginalSpeak;window.fetch=window.__qaOriginalFetch;});
+      await page.locator('#coach-send').waitFor();await page.waitForFunction(()=>!document.querySelector('#coach-send').disabled);
+    }
+    await page.locator('#coach-sync-caption').uncheck();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar-coach-history:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'[]').some(c=>c.messages.some(m=>m.text==='Explain a fork'))))throw Error('Conversation was not automatically saved');
     if(await page.locator('#coach-voice-preference, #coach-neural').count())throw Error('Voice selection is exposed');
     const question=page.getByRole('textbox',{name:'Ask Cedar a chess question'});
@@ -178,7 +263,7 @@ try{
     await page.locator('#coach-live-toggle').click();
     await page.waitForFunction(()=>Boolean(window.__qaRecognition));
     await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Explain a pin'}]]}));
-    await page.getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
+    await page.locator('#coach-messages').getByText('A pin occurs when moving a piece', {exact:false}).waitFor();
     if(await page.evaluate(()=>window.__qaMicStarts)!==2)throw Error('A reply restarted the microphone');
     await page.evaluate(()=>window.__qaRecognition.onresult({results:[[{transcript:'Wait please'}]]}));
     if(await page.evaluate(()=>window.__qaMicStarts)!==2)throw Error('Interruption restarted the microphone');

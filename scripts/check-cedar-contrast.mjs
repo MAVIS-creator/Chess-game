@@ -18,7 +18,13 @@ const pairs=[
   ["Blue secondary button text","#ffffff","#1768ab",4.5],
   ["Green link on white","#11734e","#ffffff",4.5],
   ["Pending bank review text","#79560e","#ffffff",4.5],
-  ["Danger text on white","#a73444","#ffffff",4.5]
+  ["Danger text on white","#a73444","#ffffff",4.5],
+  ["Dark body text","#e4f0e9","#101d19",4.5],
+  ["Dark muted text","#b5c9bf","#192b24",4.5],
+  ["Dark green accent","#80d9a9","#203b30",4.5],
+  ["Dark blue accent","#91cafa","#20353f",4.5],
+  ["Dark danger","#ffb2a9","#402725",4.5],
+  ["Dark warning","#f7cf83","#3d3221",4.5]
 ];
 function luminance(hex){
   const cleaned=hex.replace("#","");
@@ -51,4 +57,4 @@ for(const path of cssPaths){
  }
 }
 if(failures){console.error("Cedar contrast-token test failed ("+failures+")");process.exit(1);}
-console.log("Cedar: all "+pairs.length+" sample light-theme contrast pairs pass WCAG AA normal text. Live browser checks still required.");
+console.log("Cedar: all "+pairs.length+" sample light and dark theme contrast pairs pass WCAG AA normal text. Live browser checks still required.");

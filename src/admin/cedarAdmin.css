@@ -1,20 +1,20 @@
 /* Cedar Chess administration — unified light design system */
 body.cedar-admin-mode {
-  color-scheme: light;
+  color-scheme: var(--cedar-scheme, light);
   overflow: auto;
-  background: #F5F8FA !important;
-  color: #183747 !important;
+  background: var(--cedar-tone-canvas, #F5F8FA) !important;
+  color: var(--cedar-tone-ink, #183747) !important;
 }
 .cedar-admin-mode #app {
   min-height: 100dvh;
-  background: #F5F8FA !important;
+  background: var(--cedar-tone-canvas, #F5F8FA) !important;
 }
 .ca-shell {
   width: min(1280px, 100%);
   margin: 0 auto;
   padding: clamp(12px, 2vw, 24px);
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
 }
 .ca-shell * { box-sizing: border-box; }
 
@@ -24,8 +24,8 @@ body.cedar-admin-mode {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 18px;
-  background: #FFFFFF;
-  border: 1px solid #DCE6ED;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(24, 55, 71, 0.05);
 }
@@ -36,22 +36,22 @@ body.cedar-admin-mode {
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: #E6F4EF;
-  border: 1px solid #C7E4D8;
-  color: #13795B;
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  border: 1px solid var(--cedar-tone-border, #C7E4D8);
+  color: var(--cedar-tone-green-text, #13795B);
   font-size: 22px;
 }
 .ca-brand div { display: flex; flex-direction: column; gap: 2px; }
 .ca-brand strong {
   font: 700 14.5px Inter, system-ui, sans-serif;
   letter-spacing: -0.015em;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
 }
 .ca-brand small {
   font-size: 10.5px;
   letter-spacing: 0.08em;
   font-weight: 600;
-  color: #445f70;
+  color: var(--cedar-tone-muted, #445f70);
 }
 
 .ca-header-actions {
@@ -63,10 +63,10 @@ body.cedar-admin-mode {
 }
 #ca-role {
   padding: 6px 11px;
-  background: #E6F4EF;
-  border: 1px solid #C7E4D8;
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  border: 1px solid var(--cedar-tone-border, #C7E4D8);
   border-radius: 999px;
-  color: #0B4A37;
+  color: var(--cedar-tone-green-text, #0B4A37);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -74,9 +74,9 @@ body.cedar-admin-mode {
 .ca-header button,
 .ca-button,
 .ca-nav button {
-  color: #176DA5;
-  background: #FFFFFF;
-  border: 1px solid #C3D5E1;
+  color: var(--cedar-tone-blue-text, #176DA5);
+  background: var(--cedar-tone-surface, #FFFFFF);
+  border: 1px solid var(--cedar-tone-border-strong, #C3D5E1);
   border-radius: 8px;
   font: 600 13px Inter, system-ui, sans-serif;
   min-height: 38px;
@@ -86,7 +86,7 @@ body.cedar-admin-mode {
 .ca-button:hover,
 .ca-header button:hover,
 .ca-nav button:hover {
-  background: #E7F2F9;
+  background: var(--cedar-tone-blue-soft, #E7F2F9);
   border-color: #176DA5;
 }
 .ca-button:focus-visible,
@@ -100,9 +100,9 @@ body.cedar-admin-mode {
   outline-offset: 2px;
 }
 .ca-button.danger {
-  color: #991B1B;
-  border-color: #FECACA;
-  background: #FEF2F2;
+  color: var(--cedar-tone-danger-text, #991B1B);
+  border-color: var(--cedar-tone-danger-border, #FECACA);
+  background: var(--cedar-tone-danger-soft, #FEF2F2);
 }
 .ca-button.danger:hover {
   color: #FFFFFF;
@@ -114,7 +114,7 @@ body.cedar-admin-mode {
 .ca-hero { padding: 18px 2px 16px; }
 .ca-hero small {
   display: block;
-  color: #13795B;
+  color: var(--cedar-tone-green-text, #13795B);
   letter-spacing: 0.08em;
   font-size: 11px;
   font-weight: 700;
@@ -125,12 +125,12 @@ body.cedar-admin-mode {
   letter-spacing: -0.02em;
   font-size: clamp(1.5rem, 2.8vw, 2.1rem);
   line-height: 1.18;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 6px 0 8px;
 }
 .ca-hero p {
   max-width: 66ch;
-  color: #445f70;
+  color: var(--cedar-tone-muted, #445f70);
   line-height: 1.6;
   font-size: 14px;
   margin: 0;
@@ -153,9 +153,9 @@ body.cedar-admin-mode {
   position: sticky;
   top: 12px;
   padding: 10px;
-  border: 1px solid #DCE6ED;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--cedar-tone-surface, #FFFFFF);
   box-shadow: 0 1px 3px rgba(24, 55, 71, 0.05);
 }
 .ca-nav:empty { display: none; }
@@ -163,19 +163,19 @@ body.cedar-admin-mode {
   font: 700 11px Inter, system-ui, sans-serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #445f70;
+  color: var(--cedar-tone-muted, #445f70);
   padding: 10px 8px 3px;
 }
 .ca-nav button {
   text-align: left;
   border-color: transparent;
   background: transparent;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   border-radius: 8px;
   white-space: normal;
   min-height: 38px;
 }
-.ca-nav button:hover { background: #F5F8FA; border-color: transparent; }
+.ca-nav button:hover { background: var(--cedar-tone-canvas, #F5F8FA); border-color: transparent; }
 .ca-nav button.active {
   background: #13795B;
   color: #FFFFFF;
@@ -185,12 +185,12 @@ body.cedar-admin-mode {
 .ca-main { min-width: 0; }
 .ca-main > #ca-section-title {
   font: 700 1.35rem Inter, system-ui, sans-serif;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 0 0 10px;
 }
 #ca-message {
   font: 600 13.5px Inter, system-ui, sans-serif;
-  color: #176DA5;
+  color: var(--cedar-tone-blue-text, #176DA5);
   min-height: 18px;
   margin: 0 0 12px;
 }
@@ -209,9 +209,9 @@ body.cedar-admin-mode {
   gap: 12px;
 }
 .ca-stat {
-  border: 1px solid #DCE6ED;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--cedar-tone-surface, #FFFFFF);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -220,29 +220,29 @@ body.cedar-admin-mode {
 }
 .ca-stat strong {
   font: 700 clamp(1.5rem, 2.5vw, 2rem) Inter, system-ui, sans-serif;
-  color: #13795B;
+  color: var(--cedar-tone-green-text, #13795B);
   font-variant-numeric: tabular-nums;
 }
-.ca-stat small { color: #445f70; font-size: 12px; font-weight: 600; }
+.ca-stat small { color: var(--cedar-tone-muted, #445f70); font-size: 12px; font-weight: 600; }
 
 .ca-card {
   padding: clamp(16px, 2vw, 22px);
   border-radius: 12px;
-  border: 1px solid #DCE6ED;
-  background: #FFFFFF;
-  color: #183747;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
+  background: var(--cedar-tone-surface, #FFFFFF);
+  color: var(--cedar-tone-ink, #183747);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .ca-card h2 {
   font: 700 16px Inter, system-ui, sans-serif;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
   margin: 0 0 8px;
 }
 .ca-card p, .ca-muted {
   font-size: 13.5px;
   line-height: 1.6;
-  color: #445f70;
+  color: var(--cedar-tone-muted, #445f70);
   margin: 4px 0 12px;
 }
 .ca-row {
@@ -251,7 +251,7 @@ body.cedar-admin-mode {
   justify-content: space-between;
   gap: 10px;
   padding: 11px 0;
-  border-bottom: 1px solid #DCE6ED;
+  border-bottom: 1px solid var(--cedar-tone-border, #DCE6ED);
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -263,15 +263,15 @@ body.cedar-admin-mode {
   flex: 1 1 180px;
   min-width: 0;
 }
-.ca-row strong { font-size: 13.5px; font-weight: 600; color: #183747; }
-.ca-row small { font-size: 12.5px; color: #445f70; line-height: 1.45; overflow-wrap: anywhere; }
+.ca-row strong { font-size: 13.5px; font-weight: 600; color: var(--cedar-tone-ink, #183747); }
+.ca-row small { font-size: 12.5px; color: var(--cedar-tone-muted, #445f70); line-height: 1.45; overflow-wrap: anywhere; }
 .ca-chip {
   flex: 0 1 auto;
   border-radius: 999px;
   padding: 4px 10px;
-  border: 1px solid #C7E4D8;
-  background: #E6F4EF;
-  color: #0B4A37;
+  border: 1px solid var(--cedar-tone-border, #C7E4D8);
+  background: var(--cedar-tone-green-soft, #E6F4EF);
+  color: var(--cedar-tone-green-text, #0B4A37);
   font-size: 12px;
   font-weight: 600;
   max-width: 100%;
@@ -284,13 +284,13 @@ body.cedar-admin-mode {
   min-width: 0;
   margin: 10px 0;
 }
-.ca-field span { color: #183747; font-size: 12.5px; font-weight: 600; }
+.ca-field span { color: var(--cedar-tone-ink, #183747); font-size: 12.5px; font-weight: 600; }
 .ca-field input,
 .ca-field select {
   border-radius: 8px;
-  background: #FFFFFF;
-  color: #183747;
-  border: 1px solid #C3D5E1;
+  background: var(--cedar-tone-surface, #FFFFFF);
+  color: var(--cedar-tone-ink, #183747);
+  border: 1px solid var(--cedar-tone-border-strong, #C3D5E1);
   min-height: 40px;
   padding: 8px 11px;
   width: 100%;
@@ -305,23 +305,23 @@ body.cedar-admin-mode {
 .ca-actions .ca-button { flex: 1 1 140px; }
 
 .ca-details {
-  border: 1px solid #DCE6ED;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
   border-radius: 10px;
   margin: 10px 0;
   overflow: hidden;
-  background: #F5F8FA;
+  background: var(--cedar-tone-canvas, #F5F8FA);
 }
 .ca-details summary {
   cursor: pointer;
   padding: 12px 14px;
   font-weight: 700;
   font-size: 13.5px;
-  color: #183747;
+  color: var(--cedar-tone-ink, #183747);
 }
 .ca-detail-body {
   padding: 10px 14px 14px;
-  border-top: 1px solid #DCE6ED;
-  background: #FFFFFF;
+  border-top: 1px solid var(--cedar-tone-border, #DCE6ED);
+  background: var(--cedar-tone-surface, #FFFFFF);
 }
 .ca-thread {
   display: grid;
@@ -331,21 +331,21 @@ body.cedar-admin-mode {
   padding: 6px 0 12px;
 }
 .ca-message {
-  border: 1px solid #DCE6ED;
-  background: #F5F8FA;
+  border: 1px solid var(--cedar-tone-border, #DCE6ED);
+  background: var(--cedar-tone-canvas, #F5F8FA);
   border-radius: 12px;
   padding: 12px 14px;
   max-width: min(100%, 560px);
 }
-.ca-message.staff { background: #E6F4EF; border-color: #C7E4D8; justify-self: end; }
-.ca-message.student { background: #E7F2F9; border-color: #C3D5E1; justify-self: start; }
-.ca-message small { color: #445f70; font-weight: 700; font-size: 11.5px; }
-.ca-message.staff small { color: #0B4A37; }
-.ca-message p { margin: 5px 0 0; color: #183747; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.ca-message.staff { background: var(--cedar-tone-green-soft, #E6F4EF); border-color: var(--cedar-tone-border, #C7E4D8); justify-self: end; }
+.ca-message.student { background: var(--cedar-tone-blue-soft, #E7F2F9); border-color: var(--cedar-tone-border-strong, #C3D5E1); justify-self: start; }
+.ca-message small { color: var(--cedar-tone-muted, #445f70); font-weight: 700; font-size: 11.5px; }
+.ca-message.staff small { color: var(--cedar-tone-green-text, #0B4A37); }
+.ca-message p { margin: 5px 0 0; color: var(--cedar-tone-ink, #183747); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 .ca-footer {
-  color: #445f70;
+  color: var(--cedar-tone-muted, #445f70);
   text-align: center;
-  border-top: 1px solid #DCE6ED;
+  border-top: 1px solid var(--cedar-tone-border, #DCE6ED);
   padding: 20px 0;
   margin-top: 24px;
   font-size: 12.5px;

@@ -286,12 +286,19 @@ export default async function handler(req, res) {
   let providerSent = false;
   let answer = "";
   const effort=coachReasoningEffort(data.reasoningEffort,reservation.tier);
+  // Opt-in incremental conversation, only on the confirmed free Groq route.
+  // Position/game answers retain final evidence validation before display.
+  const streaming=data.streamReply===true&&provider==="groq"&&intent==="conversation"&&typeof res.write==="function";
+  let streamStarted=false;
+  const emit=row=>{if(!streamStarted||res.destroyed||res.writableEnded)return;res.write(JSON.stringify(row)+"\n");};
+  const finish=(status,payload)=>{if(!streamStarted)return sendJson(res,status,payload);if(!res.destroyed&&!res.writableEnded){emit({type:status===200?"done":"error",...payload});res.end();}};
   let providerStatus=null;
   let failureStage="transport";
   let errorCode = 503;
   let errorMessage = "Coach temporarily unavailable.";
   try {
     const body=freeCoachBody(provider,configuredModel,system,context,maxOutputTokens,effort);
+    if(streaming)body.stream=true;
     providerSent=true;
     const response=await fetch(config.url,{
       method:"POST",
@@ -307,7 +314,27 @@ export default async function handler(req, res) {
         "The AI provider reached its limit. Your credits were refunded." :
         "The AI model could not complete the response. Credits will be refunded.";
     } else {
-      const result=await response.json();
+      let result;
+      if(streaming&&response.body&&response.headers.get("content-type")?.includes("text/event-stream")){
+        res.statusCode=200;res.setHeader("Content-Type","application/x-ndjson; charset=utf-8");res.setHeader("Cache-Control","no-store, no-transform");res.setHeader("X-Accel-Buffering","no");streamStarted=true;res.flushHeaders?.();
+        const reader=response.body.getReader(),decoder=new TextDecoder();let pending="",raw="",sent=0,usage={},finished=false,seenDone=false;
+        const release=()=>{
+          // Only complete ordinary sentences; never stream internal markers, raw code or reasoning.
+          while(sent<raw.length){const tail=raw.slice(sent);const match=/^([\s\S]*?[.!?])(?=\s|$)/.exec(tail);if(!match||!raw.slice(sent+match[0].length).length)break;
+            const piece=match[0];if(/\[|\]|`|https?:|[<>]/i.test(piece))break;
+            sent+=piece.length;const sentence=piece.trim();if(sentence)emit({type:"sentence",text:sentence});
+          }
+        };
+        const event=line=>{if(!line.startsWith("data:"))return;const payload=line.slice(5).trim();if(!payload)return;if(payload==="[DONE]"){seenDone=true;return;}const row=JSON.parse(payload);if(row.error)throw Error("Provider stream failed");
+          const choice=row.choices?.[0];const delta=choice?.delta?.content;
+          if(typeof delta==="string"&&raw.length<1800){raw+=delta.slice(0,1800-raw.length);release();}
+          if(choice?.finish_reason)finished=true;
+          if(row.usage)usage=row.usage;else if(row.x_groq?.usage)usage=row.x_groq.usage;
+        };
+        try{while(true){const {value,done}=await reader.read();if(done)break;pending+=decoder.decode(value,{stream:true});if(pending.length>262144)throw Error("Provider event exceeds bound");let i;while((i=pending.indexOf("\n"))>=0){event(pending.slice(0,i).trimEnd());pending=pending.slice(i+1);}}pending+=decoder.decode();if(pending.trim())event(pending.trimEnd());if(!seenDone||!finished)throw Error("Incomplete provider stream");}
+        finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+        result={choices:[{message:{content:raw}}],usage};
+      }else result=await response.json();
       // A reported nonzero cost is an anomaly, never a reason to retry paid.
       if(provider==="openrouter"&&result?.usage?.cost!=null&&Number(result.usage.cost)!==0){
         console.error("Cedar free-only provider reported a nonzero cost; investigate before enabling further usage.");
@@ -340,11 +367,11 @@ export default async function handler(req, res) {
     outcome:succeeded?'success':providerSent?'uncertain':'not_sent',
     inputTokens:Number.isSafeInteger(inputTokens)?inputTokens:null,
     outputTokens:Number.isSafeInteger(outputTokens)?outputTokens:null,seconds:0}); }
-  catch { return sendJson(res,503,{error:"Accounting settlement pending; do not retry this turn.",code:"settlement_pending",fallback:true}); }
-  if (!succeeded) {console.warn("cedar_coach_provider_failed",{requestKey,provider,providerStatus,kind,effort,failureStage,status:errorCode});return sendJson(res,errorCode,{error:errorMessage,code:errorCode===429?"provider_rate_limit":"service_unavailable",fallback:true});}
+  catch { return finish(503,{error:"Accounting settlement pending; do not retry this turn.",code:"settlement_pending",fallback:true}); }
+  if (!succeeded) {console.warn("cedar_coach_provider_failed",{requestKey,provider,providerStatus,kind,effort,failureStage,status:errorCode});return finish(errorCode,{error:errorMessage,code:errorCode===429?"provider_rate_limit":"service_unavailable",fallback:true});}
   const teaching=selectTeachingExamples(answer,context.retrieved_chess_library&&library?{context:context.retrieved_chess_library,examples:library.examples}:null,knowledgeQuery||question);
   const boardTeaching=extractCoachBoardAction(teaching.answer,position.fen());
-  return sendJson(res,200,{
+  return finish(200,{
     answer:boardTeaching.answer||"Let’s work through the example together.",
     boardAction:boardTeaching.boardAction,
     sources:theory.map(({sourceId,title,attribution,page,license,sourceUrl,sourceSha256})=>({id:sourceId,title,attribution,page,license,sourceUrl,sourceSha256})),

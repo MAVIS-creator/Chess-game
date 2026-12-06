@@ -127,8 +127,9 @@ const markup = ([slug,, ,title,intro,section,body]) =>
 const analytics = '<script type="module" src="/cedar-consent.js"></script><script type="module" src="/cedar-public-tools.js"></script>';
 const sharedCss = '<link rel="stylesheet" href="/cedar-site-shell.css">';
 const css = '<link rel="stylesheet" href="/cedar-public-static.css">'+sharedCss;
+const appearance = '<meta name="theme-color" content="#f4f9fc"><script src="/cedar-appearance.js"></script>';
 const favicon = '<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/cedar-email-logo.png">';
-const layout = (meta, body) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+meta+favicon+css+'</head><body class="cedar-static"><a class="skip" href="#content">Skip to content</a>'+body+analytics+'</body></html>';
+const layout = (meta, body) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+meta+favicon+appearance+css+'</head><body class="cedar-static"><a class="skip" href="#content">Skip to content</a>'+body+analytics+'</body></html>';
 const shell = await readFile('dist/index.html','utf8');
 const ensureHeadCss = (html, tag) => html.includes('/cedar-site-shell.css') ? html.replace('</head>', tag.replace(sharedCss, '') + '</head>') : html.replace('</head>', tag + '</head>');
 const shellWith = meta => shell.replace(/<meta\s+name="description"[^>]*>/i,'').replace(/<title>[^<]*<\/title>/i,meta);

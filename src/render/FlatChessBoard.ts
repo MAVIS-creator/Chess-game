@@ -2,6 +2,7 @@ import type { GamePieceState, MoveSummary, PieceColor, SquareId } from "../game/
 import { FILES, RANKS } from "../game/types";
 import { renderFlatPiece } from "./flatPieceArtwork";
 import { boardOrientation } from "./boardCoordinates";
+import {bindPieceDrag,type DragOffer} from "./pieceDrag";
 
 export class FlatChessBoard {
   private readonly boardElement: HTMLDivElement;
@@ -9,6 +10,8 @@ export class FlatChessBoard {
   private readonly fileRail: HTMLDivElement;
   private readonly squareElements = new Map<SquareId, HTMLButtonElement>();
   private onSquareSelect: ((square: SquareId) => void) | null = null;
+  private dragOffer:((from:SquareId)=>DragOffer|null)|null=null;
+  private readonly disposeDrag:()=>void;
   private flipped = false;
   private lastPieces: GamePieceState[] = [];
   private lastSelected: SquareId | null = null;
@@ -38,6 +41,7 @@ export class FlatChessBoard {
     this.fileRail.setAttribute("aria-hidden", "true");
     shell.append(this.rankRail, this.boardElement, this.fileRail);
     this.mount.appendChild(shell);
+    this.disposeDrag=bindPieceDrag(this.boardElement,from=>this.dragOffer?.(from as SquareId)??null);
     this.renderBoard();
   }
 
@@ -51,6 +55,8 @@ export class FlatChessBoard {
   setSquareSelectHandler(handler: (square: SquareId) => void) {
     this.onSquareSelect = handler;
   }
+
+  setDragOfferHandler(handler:(from:SquareId)=>DragOffer|null){this.dragOffer=handler;}
 
   setPlayerColor(color: PieceColor) {
     const shouldFlip = color === "black";
@@ -154,6 +160,7 @@ export class FlatChessBoard {
   }
 
   dispose() {
+    this.disposeDrag();
     this.mount.innerHTML = "";
     this.mount.classList.remove("flat-board-host");
   }

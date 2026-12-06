@@ -123,7 +123,7 @@ export class CoachLiveVoice {
     const synth=this.neural?.();
     this.speaking=true;
     if(synth){
-      this.onStatus("Speaking · you can say wait or ask a question",true);
+      this.onStatus("Preparing voice…",true);
       const current=()=>this.enabled&&epoch===this.epoch&&!signal.aborted;
       const done=()=>{if(current())this.finishSpeaking();};
       void synth(text,signal).then(done,error=>{
@@ -136,6 +136,17 @@ export class CoachLiveVoice {
       return;
     }
     this.speakBrowser(text,epoch);
+  }
+  /** A streaming answer shares the existing recognition turn. Do not abort
+   * the model request when the first audio segment begins. */
+  beginProgressive():{signal:AbortSignal;segment:(text:string)=>void;finish:()=>void}|null {
+    if(!this.enabled)return null;
+    if(!this.turn||this.turn.signal.aborted)this.turn=new AbortController();
+    const signal=this.turn.signal,epoch=this.epoch;
+    const current=()=>this.enabled&&this.epoch===epoch&&!signal.aborted;
+    this.thinking=false;this.speaking=true;
+    this.onStatus("Preparing voice…",true);
+    return {signal,segment:text=>{if(!current())return;this.playbackText=coachSpeechText(text);this.lastPlaybackAt=Date.now();},finish:()=>{if(current())this.finishSpeaking();}};
   }
   private finishSpeaking(){
     this.speaking=false;this.lastPlaybackAt=Date.now();
@@ -152,7 +163,8 @@ export class CoachLiveVoice {
       /samantha|jenny|aria|zira|victoria|female|ava/i.test(v.name));
     utterance.voice = preferred || voices.find(v => /^en/i.test(v.lang)) || null;
     this.speaking = true;
-    this.onStatus("Speaking · device speech fallback", true);
+    this.onStatus("Preparing device voice…", true);
+    utterance.onstart=()=>{if(this.enabled&&epoch===this.epoch)this.onStatus("Speaking · device speech fallback",true);};
     const done = () => {
       if (!this.enabled || epoch!==this.epoch) return;
       this.finishSpeaking();
