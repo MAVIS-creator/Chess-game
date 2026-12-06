@@ -4,6 +4,13 @@ const output=process.env.CEDAR_QA_OUTPUT||'/tmp/cedar-browser-qa';await fs.mkdir
 process.env.VITE_SUPABASE_URL='https://cedar-fixture.supabase.co';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-public';
 const server=await createServer({server:{host:'127.0.0.1',port:5181,strictPort:true},plugins:[{name:'cedar-fixture-page',configureServer(s){s.middlewares.use('/__qa',(_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cedar offline QA</title><script src="/cedar-appearance.js"></script><link rel="stylesheet" href="/cedar-site-shell.css"></head><body><div id="app"></div><script type="module">import "/src/styles.css";import "/src/cedarTheme.css";import "/src/coach/coach.css";window.ready=true;</script></body></html>');});}}]});await server.listen();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});const results=[];let failures=0;
+const drag=async(page,selector,from,to,touch=false)=>{
+ const grid=page.locator(selector);await grid.scrollIntoViewIfNeeded();
+ const a=await grid.locator('[data-square="'+from+'"]').boundingBox(),b=await grid.locator('[data-square="'+to+'"]').boundingBox();
+ if(!a||!b)throw Error('Missing drag squares');const x=a.x+a.width/2,y=a.y+a.height/2,tx=b.x+b.width/2,ty=b.y+b.height/2;
+ if(touch){const c=await page.context().newCDPSession(page);await c.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});try{await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=5;i++)await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(tx-x)*i/5,y:y+(ty-y)*i/5}]});await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.send('Emulation.setTouchEmulationEnabled',{enabled:false});await c.detach();}}
+ else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:8});await page.mouse.up();}
+};
 try{
  for(const width of [360,390,430,768,1280]){
   const page=await browser.newPage({viewport:{width,height:950}});const errors=[];const boardRequests=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -50,6 +57,8 @@ try{
     await page.getByRole('button',{name:'Open game options'}).click();await page.getByRole('button',{name:'↻ Flip board'}).click();if(await page.locator('.flat-square').first().getAttribute('data-square')!=='h1')throw Error('2D flip orientation');
     const matchAppearance=page.getByRole('combobox',{name:'Appearance'});await matchAppearance.waitFor();await matchAppearance.selectOption('dark');await page.waitForFunction(()=>document.documentElement.dataset.cedarTheme==='dark');await matchAppearance.selectOption('light');
     await page.getByRole('button',{name:'Close settings'}).click();
+    await drag(page,'.flat-board','e2','e5');
+    if(await page.evaluate(()=>window.__WOODEN_CHESS_DEBUG__.controller.getSnapshot().moveCount)!==0)throw Error('Illegal match drag changed position');
     await page.evaluate(()=>{const d=window.__WOODEN_CHESS_DEBUG__;for(const move of ['f2f3','e7e5','g2g4','d8h4'])if(!d.controller.applyUciMove(move))throw Error('Fixture move rejected');d.sync();});
     await page.locator('.cedar-match-result').waitFor();if(!await page.getByRole('button',{name:'Review with Cedar'}).isVisible())throw Error('Post-match Cedar review missing');const rects=await page.evaluate(()=>{const b=document.querySelector('.flat-board').getBoundingClientRect(),r=document.querySelector('.cedar-match-result').getBoundingClientRect();return {overlap:b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top};});if(rects.overlap)throw Error('Result overlaps board');
    }
@@ -104,8 +113,14 @@ try{
     await page.locator('[data-open-import="pgn"]').click();
     await page.locator('#coach-import-panel > summary').click();
     if(!await page.evaluate(()=>JSON.parse(localStorage.getItem('cedar:coach-practice-preferences:v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')||'null')?.focus==='tactics'))throw Error('Coach preferences were not saved locally');
-    await page.locator('#coach-board [data-square="e2"]').click();
-    await page.locator('#coach-board [data-square="e4"]').click();
+    if(width===1280||width===390){
+      await drag(page,'#coach-board','e2','e5',width===390);
+      if(await page.locator('#coach-ply').textContent()!=='0 / 0 plies')throw Error('Illegal coach drag changed position');
+      await drag(page,'#coach-board','e2','e4',width===390);
+    }else{
+      await page.locator('#coach-board [data-square="e2"]').click();
+      await page.locator('#coach-board [data-square="e4"]').click();
+    }
     await page.waitForFunction(()=>document.querySelector('#coach-ply')?.textContent==='2 / 2 plies',undefined,{timeout:15000});
     if(await page.locator('#coach-turn').textContent()!=='White to move')throw Error('Cedar did not return the turn to the player');
     await page.locator('#coach-reset').click();
