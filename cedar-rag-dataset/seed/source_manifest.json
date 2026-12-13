@@ -1,0 +1,38 @@
+[
+  {
+    "source_id": "rules",
+    "title": "Chess Rules Cheat Sheet",
+    "filename": "chess-rules-cheat-sheet-A4.pdf",
+    "sha256": "a754116d20997be547516bfe4804d37fc1019bc5269d6db8dda50466015214ca",
+    "physical_pdf_pages": 1,
+    "pages_with_text": 1,
+    "pages_without_text": 0,
+    "chunks": 2,
+    "rights_status": "personal_classroom_club_permission_only",
+    "runtime_enabled": false
+  },
+  {
+    "source_id": "geller",
+    "title": "The Application of Chess Theory",
+    "filename": "The_Application_of_Chess_Theory.pdf",
+    "sha256": "f73cd74f75ac2f9b57ac6c7b793db3086318a96988723256a18fc1d9df5a2fa2",
+    "physical_pdf_pages": 270,
+    "pages_with_text": 269,
+    "pages_without_text": 1,
+    "chunks": 1004,
+    "rights_status": "copyright_permission_unverified",
+    "runtime_enabled": false
+  },
+  {
+    "source_id": "silman",
+    "title": "The Complete Book of Chess Strategy",
+    "filename": "Complete Book of Chess Strategy Grandmaster Techniques from A to Z.pdf",
+    "sha256": "a8f7deb790650b106222fcd0ef980f45a8557530805e8ca098c22579fff9b33d",
+    "physical_pdf_pages": 388,
+    "pages_with_text": 376,
+    "pages_without_text": 12,
+    "chunks": 581,
+    "rights_status": "copyright_permission_unverified",
+    "runtime_enabled": false
+  }
+]

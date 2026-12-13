@@ -1,0 +1,23 @@
+{
+  "package": "Cedar Production Game & Knowledge RAG",
+  "seed_records": 177,
+  "download_targets": [
+    "https://database.lichess.org/lichess_db_puzzle.csv.zst",
+    "https://database.lichess.org/broadcast/list.txt"
+  ],
+  "puzzle_target": "full dataset (no sampling)",
+  "broadcast_target": "all available months by default",
+  "verified_locally": [
+    "rules",
+    "FTS",
+    "CSV ingestion",
+    "duplicate prevention",
+    "JavaScript adapter"
+  ],
+  "not_verified_locally": [
+    "python-chess legal game and puzzle checks",
+    "full dataset ingestion",
+    "GCP deployment",
+    "production UI integration"
+  ]
+}
